@@ -52,7 +52,7 @@ Request body:
 
 Example curl:
 
-    curl -X POST http://localhost:8080/api/experiment/run \
+    curl -X POST http://localhost:8080/api/experiments/run \
       -H "Content-Type: application/json" \
       -d '{"fullClassName":"com.example.llmdyn.EmailValidator","prompt":"Create a Spring service with a method to validate email format using regex"}'
 
@@ -97,3 +97,11 @@ Response:
 ## License
 
 See the repository for license details.
+
+
+###  Install Ollama (Recommended for Free Usage)
+
+**Linux/macOS:**
+```bash
+curl -fsSL https://ollama.ai/install.sh | sh
+ollama pull deepseek-coder:6.7b
