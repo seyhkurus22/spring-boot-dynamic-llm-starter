@@ -1,0 +1,62 @@
+package com.example.llmdyn.llm;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
+@Service
+public class ChatGPTService {
+
+    @Value("${llm.providers.openai.api-key}")
+    private String apiKey;
+
+    @Value("${llm.providers.openai.base-url:https://api.openai.com/v1}")
+    private String openaiBaseUrl;
+
+    @Value("${llm.providers.openai.model:gpt-4}")
+    private String model;
+
+    @Value("${llm.providers.openai.temperature:0.1}")
+    private double temperature;
+
+    private final HttpClient httpClient = HttpClient.newHttpClient();
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    public String callChatGPT(String prompt) throws Exception {
+        String systemPrompt = "You are an expert Spring Boot developer. Provide clean, well-documented code.";
+
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("model", model);
+        payload.put("temperature", temperature);
+
+        ArrayNode messages = payload.putArray("messages");
+
+        ObjectNode systemMessage = messages.addObject();
+        systemMessage.put("role", "system");
+        systemMessage.put("content", systemPrompt);
+
+        ObjectNode userMessage = messages.addObject();
+        userMessage.put("role", "user");
+        userMessage.put("content", prompt);
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(openaiBaseUrl + "/chat/completions"))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + apiKey)
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
+                .build();
+
+        HttpResponse<String> resp = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+        JsonNode responseNode = objectMapper.readTree(resp.body());
+        return responseNode.get("choices").get(0).get("message").get("content").asText();
+    }
+}

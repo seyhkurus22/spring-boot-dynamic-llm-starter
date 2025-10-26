@@ -1,7 +1,6 @@
-
 package com.example.llmdyn.controller;
 
-import com.example.llmdyn.llm.LLMService;
+import com.example.llmdyn.llm.ChatGPTService;
 import com.example.llmdyn.runtime.DynamicCodeExecutor;
 import com.example.llmdyn.service.ProjectContextService;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,21 +9,23 @@ import org.springframework.web.bind.annotation.*;
 
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/experiments")
 public class ExperimentController {
 
-    private final LLMService llmService;
+    private final ChatGPTService chatGPTService;
     private final DynamicCodeExecutor dynamicCodeExecutor;
     private final ProjectContextService projectContextService;
 
     @Value("${dynamic.compile.output:./generated-classes}")
     private String compileOutput;
 
-    public ExperimentController(LLMService llmService, DynamicCodeExecutor dynamicCodeExecutor,
+    public ExperimentController(ChatGPTService chatGPTService, DynamicCodeExecutor dynamicCodeExecutor,
                                 ProjectContextService projectContextService) {
-        this.llmService = llmService;
+        this.chatGPTService = chatGPTService;
         this.dynamicCodeExecutor = dynamicCodeExecutor;
         this.projectContextService = projectContextService;
     }
@@ -38,11 +39,40 @@ public class ExperimentController {
         String projectContext = projectContextService.getProjectContext();
         String enhancedPrompt = "Project Context:\n" + projectContext +
                 "\n\nUser Request:\n" + prompt +
-                "\n\nPlease generate Java code that fits with the existing project structure and dependencies.";
+                "\n\nIMPORTANT: " +
+                "1. The class MUST be named exactly: " + fullClassName +
+                "2. Return ONLY the raw Java code without any explanations, markdown formatting, or code blocks. " +
+                "3. Do not include ```java or ``` markers. " +
+                "4. Just provide the pure Java source code that can be directly compiled.";
 
-        String llmResp = llmService.callLLM(enhancedPrompt);
-        String sourceCode = llmResp;
+        String llmResp = chatGPTService.callChatGPT(enhancedPrompt);
+        String sourceCode = extractJavaCode(llmResp);
         String result = dynamicCodeExecutor.compileLoadAndRegister(fullClassName, sourceCode, Path.of(compileOutput));
         return ResponseEntity.ok(Map.of("result", result));
+    }
+
+
+    private String extractJavaCode(String response) {
+        // Remove leading/trailing whitespace
+        response = response.trim();
+
+        // Try to extract from ```java blocks
+        Pattern pattern = Pattern.compile("```java\\s*\\n(.*?)\\n```", Pattern.DOTALL);
+        Matcher matcher = pattern.matcher(response);
+
+        if (matcher.find()) {
+            return matcher.group(1).trim();
+        }
+
+        // Try to extract from generic ``` blocks
+        Pattern genericPattern = Pattern.compile("```\\s*\\n(.*?)\\n```", Pattern.DOTALL);
+        Matcher genericMatcher = genericPattern.matcher(response);
+
+        if (genericMatcher.find()) {
+            return genericMatcher.group(1).trim();
+        }
+
+        // Return as-is if no code blocks found
+        return response;
     }
 }
