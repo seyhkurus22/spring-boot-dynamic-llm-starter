@@ -52,6 +52,26 @@ public class ExperimentController {
     }
 
 
+    @PostMapping("/test")
+    public ResponseEntity<?> testService(@RequestBody Map<String, Object> body) throws Exception {
+        String fullClassName = (String) body.get("fullClassName");
+        String methodName = (String) body.get("methodName");
+        Object[] args = body.get("args") != null ?
+                ((java.util.List<?>) body.get("args")).toArray() : new Object[0];
+        Object expectedResult = body.get("expectedResult");
+
+        Object actualResult = dynamicCodeExecutor.executeMethod(fullClassName, methodName, args);
+
+        boolean success = expectedResult != null && expectedResult.equals(actualResult);
+
+        return ResponseEntity.ok(Map.of(
+                "success", success,
+                "actualResult", actualResult,
+                "expectedResult", expectedResult != null ? expectedResult : "not provided"
+        ));
+    }
+
+
     private String extractJavaCode(String response) {
         // Remove leading/trailing whitespace
         response = response.trim();
