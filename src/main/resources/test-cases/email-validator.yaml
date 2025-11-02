@@ -1,0 +1,12 @@
+prompt: "Create a Spring service with a method to validate email format using regex"
+fullClassName: "com.example.llmdyn.EmailValidatorService"
+tests:
+  - methodName: "isValidEmail"
+    args: ["test@example.com"]
+    expectedResult: true
+  - methodName: "isValidEmail"
+    args: ["invalid-email"]
+    expectedResult: false
+  - methodName: "isValidEmail"
+    args: ["user@domain.co.uk"]
+    expectedResult: true

@@ -2,52 +2,53 @@ package com.example.llmdyn.controller;
 
 import com.example.llmdyn.llm.ChatGPTService;
 import com.example.llmdyn.runtime.DynamicCodeExecutor;
+import com.example.llmdyn.service.CodeGenerationService;
+import com.example.llmdyn.service.DynamicTestExecutionService;
 import com.example.llmdyn.service.ProjectContextService;
+import com.example.llmdyn.service.TestCaseExecutorService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/experiments")
+
 public class ExperimentController {
 
     private final ChatGPTService chatGPTService;
     private final DynamicCodeExecutor dynamicCodeExecutor;
     private final ProjectContextService projectContextService;
+    private final DynamicTestExecutionService dynamicTestExecutionService;
+    private final TestCaseExecutorService testCaseExecutorService;
+    private final CodeGenerationService codeGenerationService;
+
 
     @Value("${dynamic.compile.output:./generated-classes}")
     private String compileOutput;
 
-    public ExperimentController(ChatGPTService chatGPTService, DynamicCodeExecutor dynamicCodeExecutor,
-                                ProjectContextService projectContextService) {
+    public ExperimentController(ChatGPTService chatGPTService, DynamicCodeExecutor dynamicCodeExecutor, ProjectContextService projectContextService, DynamicTestExecutionService dynamicTestExecutionService, TestCaseExecutorService testCaseExecutorService, CodeGenerationService codeGenerationService) {
         this.chatGPTService = chatGPTService;
         this.dynamicCodeExecutor = dynamicCodeExecutor;
         this.projectContextService = projectContextService;
+        this.dynamicTestExecutionService = dynamicTestExecutionService;
+        this.testCaseExecutorService = testCaseExecutorService;
+        this.codeGenerationService = codeGenerationService;
     }
+
 
     @PostMapping("/run")
     public ResponseEntity<?> runExperiment(@RequestBody Map<String, String> body) throws Exception {
         String fullClassName = body.get("fullClassName");
         String prompt = body.get("prompt");
 
-        // Get project context and enhance the prompt
-        String projectContext = projectContextService.getProjectContext();
-        String enhancedPrompt = "Project Context:\n" + projectContext +
-                "\n\nUser Request:\n" + prompt +
-                "\n\nIMPORTANT: " +
-                "1. The class MUST be named exactly: " + fullClassName +
-                "2. Return ONLY the raw Java code without any explanations, markdown formatting, or code blocks. " +
-                "3. Do not include ```java or ``` markers. " +
-                "4. Just provide the pure Java source code that can be directly compiled.";
-
-        String llmResp = chatGPTService.callChatGPT(enhancedPrompt);
-        String sourceCode = extractJavaCode(llmResp);
-        String result = dynamicCodeExecutor.compileLoadAndRegister(fullClassName, sourceCode, Path.of(compileOutput));
+        String result = codeGenerationService.generateAndCompile(fullClassName, prompt);
         return ResponseEntity.ok(Map.of("result", result));
     }
 
@@ -60,39 +61,33 @@ public class ExperimentController {
                 ((java.util.List<?>) body.get("args")).toArray() : new Object[0];
         Object expectedResult = body.get("expectedResult");
 
-        Object actualResult = dynamicCodeExecutor.executeMethod(fullClassName, methodName, args);
-
-        boolean success = expectedResult != null && expectedResult.equals(actualResult);
+        DynamicTestExecutionService.TestResult result =
+                dynamicTestExecutionService.executeTest(fullClassName, methodName, args, expectedResult);
 
         return ResponseEntity.ok(Map.of(
-                "success", success,
-                "actualResult", actualResult,
-                "expectedResult", expectedResult != null ? expectedResult : "not provided"
+                "success", result.isSuccess(),
+                "actualResult", result.getActualResult(),
+                "expectedResult", result.getExpectedResult() != null ? result.getExpectedResult() : "not provided"
         ));
     }
 
 
-    private String extractJavaCode(String response) {
-        // Remove leading/trailing whitespace
-        response = response.trim();
 
-        // Try to extract from ```java blocks
-        Pattern pattern = Pattern.compile("```java\\s*\\n(.*?)\\n```", Pattern.DOTALL);
-        Matcher matcher = pattern.matcher(response);
+    @GetMapping("/test-cases/execute")
+    public ResponseEntity<?> executeAllTestCases() throws Exception {
+        List<TestCaseExecutorService.TestCaseResult> results = testCaseExecutorService.executeAllTestCases();
 
-        if (matcher.find()) {
-            return matcher.group(1).trim();
-        }
+        Map<String, Object> summary = new HashMap<>();
+        int totalPassed = results.stream().mapToInt(TestCaseExecutorService.TestCaseResult::getPassed).sum();
+        int totalFailed = results.stream().mapToInt(TestCaseExecutorService.TestCaseResult::getFailed).sum();
 
-        // Try to extract from generic ``` blocks
-        Pattern genericPattern = Pattern.compile("```\\s*\\n(.*?)\\n```", Pattern.DOTALL);
-        Matcher genericMatcher = genericPattern.matcher(response);
+        summary.put("totalTestCases", results.size());
+        summary.put("totalPassed", totalPassed);
+        summary.put("totalFailed", totalFailed);
+        summary.put("results", results);
 
-        if (genericMatcher.find()) {
-            return genericMatcher.group(1).trim();
-        }
-
-        // Return as-is if no code blocks found
-        return response;
+        return ResponseEntity.ok(summary);
     }
+
+
 }
