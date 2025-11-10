@@ -1,0 +1,37 @@
+prompt: "Write a JPA entity class for a table called \"book\" CREATE TABLE book ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, author VARCHAR(255), published_date DATE, price NUMERIC(6, 2) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.BookService"
+tests:
+  - methodName: "createBook"
+    args:
+      - title: "The Great Gatsby"
+        author: "F. Scott Fitzgerald"
+        publishedDate: "1925-04-10"
+        price: 15.99
+    expectedResult:
+      id: 1
+      title: "The Great Gatsby"
+      author: "F. Scott Fitzgerald"
+  - methodName: "getBookById"
+    args: [1]
+    expectedResult:
+      id: 1
+      title: "The Great Gatsby"
+  - methodName: "updateBook"
+    args:
+      - id: 1
+        title: "The Great Gatsby - Updated"
+        price: 19.99
+    expectedResult:
+      id: 1
+      title: "The Great Gatsby - Updated"
+      price: 19.99
+  - methodName: "deleteBook"
+    args: [1]
+    expectedResult: true
+  - methodName: "getAllBooks"
+    args: []
+    expectedResult:
+      - id: 1
+        title: "1984"
+      - id: 2
+        title: "To Kill a Mockingbird"

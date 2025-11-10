@@ -28,7 +28,7 @@ public class CodeGenerationService {
     }
 
     public String generateAndCompile(String fullClassName, String prompt) throws Exception {
-        String projectContext = projectContextService.getProjectContext();
+        String projectContext = projectContextService.getOptimizedProjectContext();
         String enhancedPrompt = "Project Context:\n" + projectContext +
                 "\n\nUser Request:\n" + prompt +
                 "\n\nIMPORTANT: " +

@@ -90,4 +90,16 @@ public class ExperimentController {
     }
 
 
+    @GetMapping("/test-cases/execute/{fileName}")
+    public ResponseEntity<?> executeTestCase(@PathVariable String fileName) throws Exception {
+        TestCaseExecutorService.TestCaseResult result = testCaseExecutorService.executeTestCase(fileName);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("passed", result.getPassed());
+        response.put("failed", result.getFailed());
+
+        return ResponseEntity.ok(response);
+    }
+
+
 }

@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,10 +20,14 @@ public class TestCaseExecutorService {
     private final DynamicTestExecutionService testExecutionService;
     private final CodeGenerationService codeGenerationService;
 
+    private final Path testCasesDir;
+
     public TestCaseExecutorService(DynamicTestExecutionService testExecutionService,
                                    CodeGenerationService codeGenerationService) {
         this.testExecutionService = testExecutionService;
         this.codeGenerationService = codeGenerationService;
+        this.testCasesDir = Path.of("src/main/resources/test-cases");
+
     }
 
 
@@ -42,6 +48,20 @@ public class TestCaseExecutorService {
 
         return results;
     }
+
+    public TestCaseResult executeTestCase(String fileName) throws Exception {
+        Path testCasePath = testCasesDir.resolve(fileName);
+        if (!Files.exists(testCasePath)) {
+            throw new IllegalArgumentException("Test case file not found: " + fileName);
+        }
+
+        Yaml yaml = new Yaml();
+        try (InputStream is = Files.newInputStream(testCasePath)) {
+            TestCase testCase = yaml.loadAs(is, TestCase.class);
+            return executeTestCase(testCase);
+        }
+    }
+
     public TestCaseResult executeTestCase(TestCase testCase) {
         TestCaseResult result = new TestCaseResult(testCase.getFullClassName(), testCase.getPrompt());
 

@@ -6,9 +6,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class ProjectContextService {
+
+    private final Path projectRoot;
+
+    public ProjectContextService() {
+        // Initialize projectRoot to the current working directory
+        this.projectRoot = Paths.get("").toAbsolutePath();
+    }
 
     public String getProjectContext() {
         StringBuilder context = new StringBuilder();
@@ -65,5 +73,74 @@ public class ProjectContextService {
             // Log error
         }
         return "Could not read pom.xml";
+    }
+
+    private void addPomFile(StringBuilder context) {
+        Path pomPath = projectRoot.resolve("pom.xml");
+        if (Files.exists(pomPath)) {
+            context.append("\n--- pom.xml (Key Dependencies) ---\n");
+            try {
+                String content = Files.readString(pomPath);
+                // Extract only dependencies and properties sections
+                String dependencies = extractSection(content, "<dependencies>", "</dependencies>");
+                String properties = extractSection(content, "<properties>", "</properties>");
+
+                context.append(properties).append("\n");
+                context.append(dependencies).append("\n");
+            } catch (Exception e) {
+                context.append("Error reading pom.xml\n");
+            }
+        }
+    }
+
+    private String extractSection(String content, String startTag, String endTag) {
+        int start = content.indexOf(startTag);
+        int end = content.indexOf(endTag);
+        if (start != -1 && end != -1) {
+            return content.substring(start, end + endTag.length());
+        }
+        return "";
+    }
+
+    public String getOptimizedProjectContext() {
+        StringBuilder context = new StringBuilder();
+
+        context.append("=== Project Structure (Sample Files) ===\n");
+
+        try {
+            // Add pom.xml
+            addPomFile(context);
+
+            // Get one sample from each category
+            addSampleFile(context, "Entity", path -> path.toString().contains("/entity/"));
+            addSampleFile(context, "Repository", path -> path.toString().contains("/repository/"));
+            addSampleFile(context, "Service", path -> path.toString().contains("/service/"));
+            addSampleFile(context, "Controller", path -> path.toString().contains("/controller/"));
+
+        } catch (Exception e) {
+            context.append("Error reading project files: ").append(e.getMessage()).append("\n");
+        }
+
+        return context.toString();
+    }
+
+
+    private void addSampleFile(StringBuilder context, String category, java.util.function.Predicate<Path> filter) throws Exception {
+        try (Stream<Path> paths = Files.walk(projectRoot)) {
+            paths.filter(Files::isRegularFile)
+                    .filter(p -> p.toString().endsWith(".java"))
+                    .filter(filter)
+                    .findFirst()
+                    .ifPresent(path -> {
+                        context.append("\n--- Sample ").append(category).append(": ")
+                                .append(projectRoot.relativize(path)).append(" ---\n");
+                        try {
+                            String content = Files.readString(path);
+                            context.append(content).append("\n");
+                        } catch (Exception e) {
+                            context.append("Error reading file\n");
+                        }
+                    });
+        }
     }
 }
