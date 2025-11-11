@@ -10,12 +10,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/experiments")
@@ -43,14 +40,14 @@ public class ExperimentController {
     }
 
 
-    @PostMapping("/run")
+   /* @PostMapping("/run")
     public ResponseEntity<?> runExperiment(@RequestBody Map<String, String> body) throws Exception {
         String fullClassName = body.get("fullClassName");
         String prompt = body.get("prompt");
 
-        String result = codeGenerationService.generateAndCompile(fullClassName, prompt);
+        String result = codeGenerationService.generateAndCompile(fullClassName, prompt, testCase.getTests());
         return ResponseEntity.ok(Map.of("result", result));
-    }
+    }*/
 
 
     @PostMapping("/test")

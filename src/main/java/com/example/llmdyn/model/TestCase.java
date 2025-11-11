@@ -5,7 +5,6 @@ import java.util.List;
 public class TestCase {
     private String prompt;
     private String fullClassName;
-    private String methodSignature;
     private List<TestScenario> tests;
 
     public String getPrompt() { return prompt; }
@@ -16,14 +15,6 @@ public class TestCase {
 
     public List<TestScenario> getTests() { return tests; }
     public void setTests(List<TestScenario> tests) { this.tests = tests; }
-
-    public String getMethodSignature() {
-        return methodSignature;
-    }
-
-    public void setMethodSignature(String methodSignature) {
-        this.methodSignature = methodSignature;
-    }
 
     public static class TestScenario {
         private String methodName;

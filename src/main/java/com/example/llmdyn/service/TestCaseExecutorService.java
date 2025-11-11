@@ -69,7 +69,8 @@ public class TestCaseExecutorService {
             // Generate and compile code
             String compilationResult = codeGenerationService.generateAndCompile(
                     testCase.getFullClassName(),
-                    testCase.getPrompt()
+                    testCase.getPrompt(),
+                    testCase.getTests()
             );
 
             if (!"SUCCESS".equals(compilationResult)) {

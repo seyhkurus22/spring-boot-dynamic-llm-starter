@@ -1,13 +1,16 @@
 package com.example.llmdyn.service;
 
 import com.example.llmdyn.llm.ChatGPTService;
+import com.example.llmdyn.model.TestCase;
 import com.example.llmdyn.runtime.DynamicCodeExecutor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 public class CodeGenerationService {
@@ -27,15 +30,31 @@ public class CodeGenerationService {
         this.projectContextService = projectContextService;
     }
 
-    public String generateAndCompile(String fullClassName, String prompt) throws Exception {
+    public String generateAndCompile(String fullClassName, String prompt, List<TestCase.TestScenario> testCases) throws Exception {
         String projectContext = projectContextService.getOptimizedProjectContext();
+
+        String methodNames = "";
+        if (testCases != null && !testCases.isEmpty()) {
+            methodNames = testCases.stream()
+                    .map(TestCase.TestScenario::getMethodName)
+                    .distinct()
+                    .collect(Collectors.joining(", "));
+        }
+
+
         String enhancedPrompt = "Project Context:\n" + projectContext +
                 "\n\nUser Request:\n" + prompt +
                 "\n\nIMPORTANT: " +
                 "1. The class MUST be named exactly: " + fullClassName +
-                "2. Return ONLY the raw Java code without any explanations, markdown formatting, or code blocks. " +
-                "3. Do not include ```java or ``` markers. " +
-                "4. Just provide the pure Java source code that can be directly compiled.";
+                "\n2. For JPA entities, repositories, services, and controllers:" +
+                "\n   - Entity must have @Entity, @Table, @Id, @GeneratedValue annotations" +
+                "\n   - Repository must extend JpaRepository" +
+                "\n   - Service must be annotated with @Service and have @Transactional methods" +
+                "\n   - Service methods should accept/return entity objects or DTOs" +
+                (!methodNames.isEmpty() ? "\n   - Required method names: " + methodNames : "") +
+                "\n3. Return ONLY the raw Java code without any explanations, markdown formatting, or code blocks." +
+                "\n4. Do not include ```java or ``` markers." +
+                "\n5. Just provide the pure Java source code that can be directly compiled.";
 
         String llmResponse = chatGPTService.callChatGPT(enhancedPrompt);
         String sourceCode = extractJavaCode(llmResponse);

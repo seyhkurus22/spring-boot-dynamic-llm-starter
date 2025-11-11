@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -81,6 +83,14 @@ public class ProjectContextService {
             context.append("\n--- pom.xml (Key Dependencies) ---\n");
             try {
                 String content = Files.readString(pomPath);
+
+                // Extract Spring Boot version
+                String parent = extractSection(content, "<parent>", "</parent>");
+                String springBootVersion = extractSpringBootVersion(parent);
+                if (!springBootVersion.isEmpty()) {
+                    context.append("Spring Boot Version: ").append(springBootVersion).append("\n\n");
+                }
+
                 // Extract only dependencies and properties sections
                 String dependencies = extractSection(content, "<dependencies>", "</dependencies>");
                 String properties = extractSection(content, "<properties>", "</properties>");
@@ -91,6 +101,15 @@ public class ProjectContextService {
                 context.append("Error reading pom.xml\n");
             }
         }
+    }
+
+    private String extractSpringBootVersion(String parentSection) {
+        Pattern versionPattern = Pattern.compile("<version>([^<]+)</version>");
+        Matcher matcher = versionPattern.matcher(parentSection);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        return "";
     }
 
     private String extractSection(String content, String startTag, String endTag) {
