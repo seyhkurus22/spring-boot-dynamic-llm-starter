@@ -1,5 +1,7 @@
 package com.example.llmdyn.runtime;
 
+import jakarta.persistence.Entity;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.context.support.GenericApplicationContext;
 
@@ -13,41 +15,16 @@ public class DynamicCodeExecutor {
 
     private final GenericApplicationContext applicationContext;
     private final Map<String, DynamicClassLoader> classLoaders = new ConcurrentHashMap<>();
+    private final BeanRegistrar beanRegistrar;
 
     public DynamicCodeExecutor(GenericApplicationContext ctx) {
         this.applicationContext = ctx;
+        this.beanRegistrar = new BeanRegistrar(ctx);
     }
 
     public String compileLoadAndRegister(String fullClassName, String sourceCode, Path baseOutputDir) throws Exception {
         Map<String, String> classFiles = extractClasses(sourceCode);
-
-        if (classFiles.size() > 1) {
-            return compileLoadAndRegisterMultiple(classFiles, baseOutputDir);
-        }
-
-        // Single class - original logic
-        String id = UUID.randomUUID().toString();
-        Path work = baseOutputDir.resolve(id);
-        Files.createDirectories(work);
-
-        String simpleName = fullClassName.substring(fullClassName.lastIndexOf('.') + 1);
-        Path pkgPath = work.resolve(fullClassName.substring(0, fullClassName.lastIndexOf('.')).replace('.', '/'));
-        Files.createDirectories(pkgPath);
-        Path sourceFile = pkgPath.resolve(simpleName + ".java");
-        Files.writeString(sourceFile, sourceCode);
-
-        DynamicCompiler compiler = new DynamicCompiler();
-        boolean ok = compiler.compile(work, sourceFile);
-        if (!ok) return "COMPILATION_FAILED";
-
-        DynamicClassLoader loader = new DynamicClassLoader(work, this.getClass().getClassLoader());
-        classLoaders.put(fullClassName, loader);
-        Class<?> clazz = loader.loadClass(fullClassName);
-
-        // Generate bean name from class name
-        String beanName = Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
-        new BeanRegistrar(applicationContext).registerBean(clazz, beanName);
-        return "SUCCESS";
+        return compileLoadAndRegisterMultiple(classFiles, baseOutputDir);
     }
 
     private String compileLoadAndRegisterMultiple(Map<String, String> classFiles, Path baseOutputDir) throws Exception {
@@ -57,6 +34,7 @@ public class DynamicCodeExecutor {
 
         List<Path> sourceFiles = new ArrayList<>();
 
+        // Write all source files
         for (Map.Entry<String, String> entry : classFiles.entrySet()) {
             String fullClassName = entry.getKey();
             String classCode = entry.getValue();
@@ -79,27 +57,66 @@ public class DynamicCodeExecutor {
             sourceFiles.add(sourceFile);
         }
 
+        // Compile all classes
         DynamicCompiler compiler = new DynamicCompiler();
         boolean ok = compiler.compileMultiple(work, sourceFiles);
         if (!ok) return "COMPILATION_FAILED";
 
+        // Load all classes
         DynamicClassLoader loader = new DynamicClassLoader(work, this.getClass().getClassLoader());
-        BeanRegistrar registrar = new BeanRegistrar(applicationContext);
+        Map<String, Class<?>> loadedClasses = new LinkedHashMap<>();
 
         for (String fullClassName : classFiles.keySet()) {
             classLoaders.put(fullClassName, loader);
             Class<?> clazz = loader.loadClass(fullClassName);
+            loadedClasses.put(fullClassName, clazz);
+        }
 
-            // Generate bean name from class name
-            String simpleName = fullClassName.contains(".")
-                    ? fullClassName.substring(fullClassName.lastIndexOf('.') + 1)
-                    : fullClassName;
-            String beanName = Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
+        // Separate entities, repositories, and other beans
+        List<Map.Entry<String, Class<?>>> entities = new ArrayList<>();
+        List<Map.Entry<String, Class<?>>> repositories = new ArrayList<>();
+        List<Map.Entry<String, Class<?>>> others = new ArrayList<>();
 
-            registrar.registerBean(clazz, beanName);
+        for (Map.Entry<String, Class<?>> entry : loadedClasses.entrySet()) {
+            Class<?> clazz = entry.getValue();
+            if (clazz.isAnnotationPresent(Entity.class)) {
+                entities.add(entry);
+            } else if (JpaRepository.class.isAssignableFrom(clazz)) {
+                repositories.add(entry);
+            } else {
+                others.add(entry);
+            }
+        }
+
+        // Step 1: Register all entities first
+        for (Map.Entry<String, Class<?>> entry : entities) {
+            String beanName = generateBeanName(entry.getValue());
+            beanRegistrar.registerBean(entry.getValue(), beanName);
+        }
+
+        // Step 2: Recreate EntityManagerFactory with all entities
+        if (!entities.isEmpty()) {
+            beanRegistrar.recreateEntityManagerFactory();
+        }
+
+        // Step 3: Register repositories
+        for (Map.Entry<String, Class<?>> entry : repositories) {
+            String beanName = generateBeanName(entry.getValue());
+            beanRegistrar.registerBean(entry.getValue(), beanName);
+        }
+
+        // Step 4: Register other beans (services, controllers, etc.)
+        for (Map.Entry<String, Class<?>> entry : others) {
+            String beanName = generateBeanName(entry.getValue());
+            beanRegistrar.registerBean(entry.getValue(), beanName);
         }
 
         return "SUCCESS";
+    }
+
+    private String generateBeanName(Class<?> clazz) {
+        String simpleName = clazz.getSimpleName();
+        return Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
     }
 
     private Map<String, String> extractClasses(String sourceCode) {
