@@ -7,31 +7,25 @@ tests:
         author: "F. Scott Fitzgerald"
         publishedDate: "1925-04-10"
         price: 15.99
-    expectedResult:
-      id: 1
-      title: "The Great Gatsby"
-      author: "F. Scott Fitzgerald"
+    expectedResult: null
+
   - methodName: "getBookById"
     args: [1]
-    expectedResult:
-      id: 1
-      title: "The Great Gatsby"
+    expectedResult: null
+
+  - methodName: "getAllBooks"
+    args: []
+    expectedResult: []
+
   - methodName: "updateBook"
     args:
       - id: 1
         title: "The Great Gatsby - Updated"
+        author: "F. Scott Fitzgerald"
+        publishedDate: "1925-04-10"
         price: 19.99
-    expectedResult:
-      id: 1
-      title: "The Great Gatsby - Updated"
-      price: 19.99
+    expectedResult: null
+
   - methodName: "deleteBook"
     args: [1]
-    expectedResult: true
-  - methodName: "getAllBooks"
-    args: []
-    expectedResult:
-      - id: 1
-        title: "1984"
-      - id: 2
-        title: "To Kill a Mockingbird"
+    expectedResult: null

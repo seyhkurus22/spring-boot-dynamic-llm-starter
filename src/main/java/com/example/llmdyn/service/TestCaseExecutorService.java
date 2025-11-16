@@ -81,9 +81,14 @@ public class TestCaseExecutorService {
             // Execute test scenarios
             for (TestCase.TestScenario scenario : testCase.getTests()) {
                 try {
+                    // Extract bean name from full class name
+                    String beanName = extractBeanName(testCase.getFullClassName());
+
+                    System.out.println("Looking for bean: " + beanName);
+
                     Object[] args = scenario.getArgs() != null ? scenario.getArgs().toArray() : new Object[0];
                     DynamicTestExecutionService.TestResult testResult = testExecutionService.executeTest(
-                            testCase.getFullClassName(),
+                            beanName,  // Use extracted bean name instead of full class name
                             scenario.getMethodName(),
                             args,
                             scenario.getExpectedResult()
@@ -99,6 +104,14 @@ public class TestCaseExecutorService {
         }
 
         return result;
+    }
+
+    private String extractBeanName(String fullClassName) {
+        // Extract simple class name (e.g., BookService from com.example.llmdyn.dynamic.service.BookService)
+        String simpleClassName = fullClassName.substring(fullClassName.lastIndexOf('.') + 1);
+
+        // Convert to camelCase (BookService -> bookService)
+        return Character.toLowerCase(simpleClassName.charAt(0)) + simpleClassName.substring(1);
     }
 
 
