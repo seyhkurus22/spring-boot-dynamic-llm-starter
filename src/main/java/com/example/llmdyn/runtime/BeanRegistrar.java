@@ -122,8 +122,20 @@ public class BeanRegistrar {
             // Unwrap to EntityManagerFactory
             EntityManagerFactory emf = sessionFactory.unwrap(EntityManagerFactory.class);
 
-            // Register as singleton
+            // Register as singleton and mark as primary
             beanFactory.registerSingleton("dynamicEntityManagerFactory", emf);
+
+            // Mark the bean definition as primary if it exists, or create one
+            if (beanFactory.containsBeanDefinition("dynamicEntityManagerFactory")) {
+                beanFactory.getBeanDefinition("dynamicEntityManagerFactory").setPrimary(true);
+            } else {
+                // Create a bean definition for the singleton to make it primary
+                org.springframework.beans.factory.support.RootBeanDefinition beanDef =
+                        new org.springframework.beans.factory.support.RootBeanDefinition(EntityManagerFactory.class);
+                beanDef.setPrimary(true);
+                beanFactory.registerBeanDefinition("dynamicEntityManagerFactory", beanDef);
+                beanFactory.registerSingleton("dynamicEntityManagerFactory", emf);
+            }
 
             System.out.println("Dynamic EntityManagerFactory recreated with " + registeredEntities.size() + " entities");
 
@@ -133,7 +145,6 @@ public class BeanRegistrar {
             throw new RuntimeException("Failed to recreate dynamic EntityManagerFactory", e);
         }
     }
-
     private void registerJpaRepository(Class<?> repositoryInterface, String beanName) {
         System.out.println("Registering JPA repository: " + beanName);
 
@@ -151,22 +162,19 @@ public class BeanRegistrar {
             // Set the thread's context classloader to the dynamic classloader
             Thread.currentThread().setContextClassLoader(repositoryInterface.getClassLoader());
 
-            // Create bean definition using generic bean definition
+            // Create bean definition
             BeanDefinitionBuilder builder = BeanDefinitionBuilder
                     .genericBeanDefinition(JpaRepositoryFactoryBean.class);
 
             // Add constructor argument for repository interface
             builder.addConstructorArgValue(repositoryInterface);
 
-            // Set EntityManagerFactory reference as property
-            builder.addPropertyReference("entityManagerFactory", "dynamicEntityManagerFactory");
+            // Enable autowiring by type - this will inject the @Primary EntityManagerFactory
+            builder.setAutowireMode(AbstractBeanDefinition.AUTOWIRE_BY_TYPE);
 
-            // Important: Set lazy init to false
             builder.setLazyInit(false);
 
-            AbstractBeanDefinition beanDefinition = builder.getBeanDefinition();
-
-            beanFactory.registerBeanDefinition(beanName, beanDefinition);
+            beanFactory.registerBeanDefinition(beanName, builder.getBeanDefinition());
 
             // Initialize the bean
             Object repository = applicationContext.getBean(beanName);
