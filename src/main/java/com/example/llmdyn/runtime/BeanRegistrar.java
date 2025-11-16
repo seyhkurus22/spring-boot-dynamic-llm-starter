@@ -148,6 +148,8 @@ public class BeanRegistrar {
     private void registerJpaRepository(Class<?> repositoryInterface, String beanName) {
         System.out.println("Registering JPA repository: " + beanName);
 
+        ClassLoader originalClassLoader = Thread.currentThread().getContextClassLoader();
+
         try {
             DefaultListableBeanFactory beanFactory =
                     (DefaultListableBeanFactory) applicationContext.getBeanFactory();
@@ -160,7 +162,8 @@ public class BeanRegistrar {
             }
 
             // Set the thread's context classloader to the dynamic classloader
-            Thread.currentThread().setContextClassLoader(repositoryInterface.getClassLoader());
+            ClassLoader dynamicClassLoader = repositoryInterface.getClassLoader();
+            Thread.currentThread().setContextClassLoader(dynamicClassLoader);
 
             // Create bean definition
             BeanDefinitionBuilder builder = BeanDefinitionBuilder
@@ -174,9 +177,17 @@ public class BeanRegistrar {
 
             builder.setLazyInit(false);
 
-            beanFactory.registerBeanDefinition(beanName, builder.getBeanDefinition());
+            AbstractBeanDefinition beanDefinition = builder.getBeanDefinition();
 
-            // Initialize the bean
+            // Set the bean classloader to the dynamic classloader
+            beanDefinition.setBeanClassName(JpaRepositoryFactoryBean.class.getName());
+
+            beanFactory.registerBeanDefinition(beanName, beanDefinition);
+
+            // Set classloader before creating the bean
+            beanFactory.setBeanClassLoader(dynamicClassLoader);
+
+            // Initialize the bean with the dynamic classloader as context
             Object repository = applicationContext.getBean(beanName);
 
             System.out.println("Repository registered successfully: " + beanName + " - " + repository.getClass().getName());
@@ -185,6 +196,9 @@ public class BeanRegistrar {
             System.err.println("Failed to register repository: " + e.getMessage());
             e.printStackTrace();
             throw new RuntimeException("Failed to register repository: " + beanName, e);
+        } finally {
+            // Restore original classloader
+            Thread.currentThread().setContextClassLoader(originalClassLoader);
         }
     }
 
@@ -202,6 +216,9 @@ public class BeanRegistrar {
     private void registerGenericBean(Class<?> beanClass, String beanName) {
         System.out.println("Registering generic bean: " + beanName);
 
+        ClassLoader originalClassLoader = Thread.currentThread().getContextClassLoader();
+        ClassLoader originalBeanClassLoader = null;
+
         try {
             DefaultListableBeanFactory beanFactory =
                     (DefaultListableBeanFactory) applicationContext.getBeanFactory();
@@ -211,6 +228,21 @@ public class BeanRegistrar {
             }
             if (beanFactory.containsSingleton(beanName)) {
                 beanFactory.destroySingleton(beanName);
+            }
+
+            // Get the classloader of the bean class (could be dynamic)
+            ClassLoader beanClassLoader = beanClass.getClassLoader();
+
+            // Only change classloaders if using a custom (dynamic) classloader
+            if (beanClassLoader != null && !beanClassLoader.equals(this.getClass().getClassLoader())) {
+                // Store original bean factory classloader
+                originalBeanClassLoader = beanFactory.getBeanClassLoader();
+
+                // Set context classloader
+                Thread.currentThread().setContextClassLoader(beanClassLoader);
+
+                // Set bean factory classloader for CGLIB proxy generation
+                beanFactory.setBeanClassLoader(beanClassLoader);
             }
 
             BeanDefinitionBuilder builder = BeanDefinitionBuilder
@@ -225,6 +257,15 @@ public class BeanRegistrar {
             System.err.println("Failed to register bean: " + e.getMessage());
             e.printStackTrace();
             throw new RuntimeException("Failed to register bean: " + beanName, e);
+        } finally {
+            // Restore original classloaders
+            Thread.currentThread().setContextClassLoader(originalClassLoader);
+
+            if (originalBeanClassLoader != null) {
+                DefaultListableBeanFactory beanFactory =
+                        (DefaultListableBeanFactory) applicationContext.getBeanFactory();
+                beanFactory.setBeanClassLoader(originalBeanClassLoader);
+            }
         }
     }
 }
