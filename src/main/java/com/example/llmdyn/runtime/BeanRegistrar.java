@@ -151,24 +151,27 @@ public class BeanRegistrar {
             // Set the thread's context classloader to the dynamic classloader
             Thread.currentThread().setContextClassLoader(repositoryInterface.getClassLoader());
 
+            // Create bean definition using generic bean definition
             BeanDefinitionBuilder builder = BeanDefinitionBuilder
-                    .rootBeanDefinition(JpaRepositoryFactoryBean.class);
+                    .genericBeanDefinition(JpaRepositoryFactoryBean.class);
 
-            builder.addPropertyValue("repositoryInterface", repositoryInterface);
+            // Add constructor argument for repository interface
+            builder.addConstructorArgValue(repositoryInterface);
+
+            // Set EntityManagerFactory reference as property
             builder.addPropertyReference("entityManagerFactory", "dynamicEntityManagerFactory");
-            builder.setAutowireMode(AbstractBeanDefinition.AUTOWIRE_BY_TYPE);
+
+            // Important: Set lazy init to false
+            builder.setLazyInit(false);
 
             AbstractBeanDefinition beanDefinition = builder.getBeanDefinition();
 
-            // Set the bean classloader to use the dynamic classloader
-            beanDefinition.setBeanClassName(JpaRepositoryFactoryBean.class.getName());
-
             beanFactory.registerBeanDefinition(beanName, beanDefinition);
 
-            // Initialize the bean with the dynamic classloader as context
-            applicationContext.getBean(beanName);
+            // Initialize the bean
+            Object repository = applicationContext.getBean(beanName);
 
-            System.out.println("Repository registered successfully: " + beanName);
+            System.out.println("Repository registered successfully: " + beanName + " - " + repository.getClass().getName());
 
         } catch (Exception e) {
             System.err.println("Failed to register repository: " + e.getMessage());
@@ -176,6 +179,8 @@ public class BeanRegistrar {
             throw new RuntimeException("Failed to register repository: " + beanName, e);
         }
     }
+
+
     private void registerService(Class<?> serviceClass, String beanName) {
         System.out.println("Registering service: " + beanName);
         registerGenericBean(serviceClass, beanName);
