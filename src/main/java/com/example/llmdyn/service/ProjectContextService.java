@@ -88,10 +88,21 @@ public class ProjectContextService {
                 String parent = extractSection(content, "<parent>", "</parent>");
                 String springBootVersion = extractSpringBootVersion(parent);
                 if (!springBootVersion.isEmpty()) {
-                    context.append("Spring Boot Version: ").append(springBootVersion).append("\n\n");
+                    context.append("Spring Boot Version: ").append(springBootVersion).append("\n");
+
+                    // Add import guidelines based on version
+                    if (isSpringBoot3OrHigher(springBootVersion)) {
+                        context.append("\nIMPORTANT: Use Jakarta EE imports (NOT javax):\n");
+                        context.append("- Use jakarta.persistence.* (NOT javax.persistence.*)\n");
+                        context.append("- Use jakarta.validation.* (NOT javax.validation.*)\n");
+                        context.append("- Use jakarta.servlet.* (NOT javax.servlet.*)\n\n");
+                    } else {
+                        context.append("\nIMPORTANT: Use javax imports:\n");
+                        context.append("- Use javax.persistence.*\n");
+                        context.append("- Use javax.validation.*\n\n");
+                    }
                 }
 
-                // Extract only dependencies and properties sections
                 String dependencies = extractSection(content, "<dependencies>", "</dependencies>");
                 String properties = extractSection(content, "<properties>", "</properties>");
 
@@ -100,6 +111,16 @@ public class ProjectContextService {
             } catch (Exception e) {
                 context.append("Error reading pom.xml\n");
             }
+        }
+    }
+
+    private boolean isSpringBoot3OrHigher(String version) {
+        try {
+            // Extract major version (e.g., "3.2.1" -> 3)
+            String majorVersion = version.split("\\.")[0];
+            return Integer.parseInt(majorVersion) >= 3;
+        } catch (Exception e) {
+            return false; // Default to javax if version parsing fails
         }
     }
 
