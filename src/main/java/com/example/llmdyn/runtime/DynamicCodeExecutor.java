@@ -17,6 +17,12 @@ public class DynamicCodeExecutor {
     private final Map<String, DynamicClassLoader> classLoaders = new ConcurrentHashMap<>();
     private final BeanRegistrar beanRegistrar;
 
+    private DynamicClassLoader currentClassLoader;
+
+    public ClassLoader getDynamicClassLoader() {
+        return this.currentClassLoader;
+    }
+
     public DynamicCodeExecutor(GenericApplicationContext ctx) {
         this.applicationContext = ctx;
         this.beanRegistrar = new BeanRegistrar(ctx);
@@ -64,6 +70,7 @@ public class DynamicCodeExecutor {
 
         // Load all classes
         DynamicClassLoader loader = new DynamicClassLoader(work, this.getClass().getClassLoader());
+        this.currentClassLoader = loader;
         Map<String, Class<?>> loadedClasses = new LinkedHashMap<>();
 
         for (String fullClassName : classFiles.keySet()) {
