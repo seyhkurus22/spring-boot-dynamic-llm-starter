@@ -43,7 +43,10 @@ public class DynamicCodeExecutor {
         DynamicClassLoader loader = new DynamicClassLoader(work, this.getClass().getClassLoader());
         classLoaders.put(fullClassName, loader);
         Class<?> clazz = loader.loadClass(fullClassName);
-        new BeanRegistrar(applicationContext).registerBean(clazz);
+
+        // Generate bean name from class name
+        String beanName = Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
+        new BeanRegistrar(applicationContext).registerBean(clazz, beanName);
         return "SUCCESS";
     }
 
@@ -65,7 +68,7 @@ public class DynamicCodeExecutor {
                 packagePath = fullClassName.substring(0, fullClassName.lastIndexOf('.')).replace('.', '/');
                 simpleName = fullClassName.substring(fullClassName.lastIndexOf('.') + 1);
             } else {
-                packagePath = "";  // No package (default package)
+                packagePath = "";
                 simpleName = fullClassName;
             }
 
@@ -86,7 +89,14 @@ public class DynamicCodeExecutor {
         for (String fullClassName : classFiles.keySet()) {
             classLoaders.put(fullClassName, loader);
             Class<?> clazz = loader.loadClass(fullClassName);
-            registrar.registerBean(clazz);
+
+            // Generate bean name from class name
+            String simpleName = fullClassName.contains(".")
+                    ? fullClassName.substring(fullClassName.lastIndexOf('.') + 1)
+                    : fullClassName;
+            String beanName = Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
+
+            registrar.registerBean(clazz, beanName);
         }
 
         return "SUCCESS";
@@ -131,16 +141,6 @@ public class DynamicCodeExecutor {
         }
 
         return classes;
-    }
-
-    private int findMatchingBrace(String code, int start) {
-        int count = 1;
-        for (int i = start + 1; i < code.length(); i++) {
-            if (code.charAt(i) == '{') count++;
-            else if (code.charAt(i) == '}') count--;
-            if (count == 0) return i;
-        }
-        return code.length() - 1;
     }
 
     public Object executeMethod(String fullClassName, String methodName, Object[] args) throws Exception {

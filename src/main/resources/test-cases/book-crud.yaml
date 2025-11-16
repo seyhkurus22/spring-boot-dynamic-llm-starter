@@ -1,5 +1,5 @@
 prompt: "Write a JPA entity class for a table called \"book\" CREATE TABLE book ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, author VARCHAR(255), published_date DATE, price NUMERIC(6, 2) ); and repository service and controller for crud operations"
-fullClassName: "com.example.llmdyn.service.BookService"
+fullClassName: "com.example.llmdyn.dynamic.service.BookService"
 tests:
   - methodName: "createBook"
     args:

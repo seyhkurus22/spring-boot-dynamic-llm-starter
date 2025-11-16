@@ -94,6 +94,7 @@ public class ExperimentController {
         Map<String, Object> response = new HashMap<>();
         response.put("passed", result.getPassed());
         response.put("failed", result.getFailed());
+        response.put("details", result);
 
         return ResponseEntity.ok(response);
     }
