@@ -1,6 +1,9 @@
 package com.example.llmdyn.service;
 
 import com.example.llmdyn.model.TestCase;
+import jakarta.persistence.EntityManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
@@ -17,17 +20,21 @@ public class TestCaseExecutorService {
 
     private final DynamicTestExecutionService testExecutionService;
     private final CodeGenerationService codeGenerationService;
-
+    private final EntityManager entityManager;
     private final Path testCasesDir;
+    private final DatabaseCleanupService databaseCleanupService;
 
+    @Autowired
     public TestCaseExecutorService(DynamicTestExecutionService testExecutionService,
-                                   CodeGenerationService codeGenerationService) {
+                                   CodeGenerationService codeGenerationService,
+                                   EntityManager entityManager,
+                                   DatabaseCleanupService databaseCleanupService) {
         this.testExecutionService = testExecutionService;
         this.codeGenerationService = codeGenerationService;
+        this.entityManager = entityManager;
+        this.databaseCleanupService = databaseCleanupService;
         this.testCasesDir = Path.of("src/main/resources/test-cases");
-
     }
-
 
     public List<TestCaseResult> executeAllTestCases() throws Exception {
         PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
@@ -48,6 +55,10 @@ public class TestCaseExecutorService {
     }
 
     public TestCaseResult executeTestCase(String fileName) throws Exception {
+
+        // Clear database in separate transaction
+        databaseCleanupService.clearAllTables();
+
         Path testCasePath = testCasesDir.resolve(fileName);
         if (!Files.exists(testCasePath)) {
             throw new IllegalArgumentException("Test case file not found: " + fileName);
@@ -60,10 +71,12 @@ public class TestCaseExecutorService {
         }
     }
 
+    @Transactional(transactionManager = "transactionManager")
     public TestCaseResult executeTestCase(TestCase testCase) {
         TestCaseResult result = new TestCaseResult(testCase.getFullClassName(), testCase.getPrompt());
 
         try {
+
             String compilationResult = codeGenerationService.generateAndCompile(
                     testCase.getFullClassName(),
                     testCase.getPrompt(),
@@ -113,6 +126,8 @@ public class TestCaseExecutorService {
         return result;
     }
 
+
+
     private String extractBeanName(String fullClassName) {
         // Extract simple class name (e.g., BookService from com.example.llmdyn.dynamic.service.BookService)
         String simpleClassName = fullClassName.substring(fullClassName.lastIndexOf('.') + 1);
@@ -120,7 +135,6 @@ public class TestCaseExecutorService {
         // Convert to camelCase (BookService -> bookService)
         return Character.toLowerCase(simpleClassName.charAt(0)) + simpleClassName.substring(1);
     }
-
 
     public static class TestCaseResult {
         private final String className;

@@ -12,14 +12,11 @@ tests:
       author: "F. Scott Fitzgerald"
       price: 15.99
 
-  - methodName: "getAllBooks"
-    args: []
-    expectedResult: []
-
   - methodName: "getBookById"
-    args: [1]  # YAML parser treats this as Integer
+    args: [1]
     expectedResult:
       title: "The Great Gatsby"
+      author: "F. Scott Fitzgerald"
 
   - methodName: "updateBook"
     args:
@@ -30,6 +27,12 @@ tests:
         price: 19.99
     expectedResult:
       title: "The Great Gatsby - Updated"
+      price: 19.99
+
+  - methodName: "getAllBooks"
+    args: []
+    expectedResult:
+      - title: "The Great Gatsby - Updated"  # After update
 
   - methodName: "deleteBook"
     args: [1]

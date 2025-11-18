@@ -1,5 +1,6 @@
 package com.example.llmdyn.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 
@@ -27,36 +28,36 @@ public class DynamicTestExecutionService {
         Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
         Object actualResult = method.invoke(bean, convertedArgs);
 
-        boolean success = compareResults(expectedResult, actualResult, method.getReturnType());
-        return new TestResult(actualResult, expectedResult, success);
+        boolean success = compareResults(actualResult, expectedResult);        return new TestResult(actualResult, expectedResult, success);
     }
 
-    private boolean compareResults(Object expected, Object actual, Class<?> returnType) {
-        if (expected == null && returnType == void.class) {
-            return true;
-        }
-
+    private boolean compareResults(Object actual, Object expected) {
         if (expected == null) {
-            return actual != null;
+            return actual == null;
+        }
+        if (actual == null) {
+            return false;
         }
 
-        if (Objects.equals(expected, actual)) {
-            return true;
+        // Convert to Maps for flexible comparison
+        ObjectMapper mapper = new ObjectMapper();
+        Map<String, Object> actualMap = mapper.convertValue(actual, Map.class);
+        Map<String, Object> expectedMap = mapper.convertValue(expected, Map.class);
+
+        // Check if all expected keys exist in actual and match
+        for (Map.Entry<String, Object> entry : expectedMap.entrySet()) {
+            if (!actualMap.containsKey(entry.getKey())) {
+                return false;
+            }
+            Object actualValue = actualMap.get(entry.getKey());
+            Object expectedValue = entry.getValue();
+
+            if (!Objects.equals(actualValue, expectedValue)) {
+                return false;
+            }
         }
 
-        if (expected instanceof List && actual instanceof List) {
-            return compareLists((List<?>) expected, (List<?>) actual);
-        }
-
-        if (expected instanceof Map && actual != null && !(actual instanceof Map)) {
-            return compareMapToObject((Map<?, ?>) expected, actual);
-        }
-
-        if (expected instanceof Number && actual instanceof Number) {
-            return compareNumbers((Number) expected, (Number) actual);
-        }
-
-        return false;
+        return true;
     }
 
     private boolean compareLists(List<?> expected, List<?> actual) {
@@ -182,10 +183,16 @@ public class DynamicTestExecutionService {
 
             Class<?> argType = args[i].getClass();
 
+            // Allow Maps to match any non-primitive object type (for object conversion)
             if (argType == LinkedHashMap.class || argType == HashMap.class) {
                 if (!paramTypes[i].isPrimitive() && !isWrapperType(paramTypes[i])) {
                     continue;
                 }
+            }
+
+            // Allow numeric conversions (Integer -> Long, Double -> BigDecimal, etc.)
+            if (isNumericConversionPossible(paramTypes[i], argType)) {
+                continue;
             }
 
             if (!isCompatible(paramTypes[i], argType)) {
@@ -193,6 +200,29 @@ public class DynamicTestExecutionService {
             }
         }
         return true;
+    }
+
+    private boolean isNumericConversionPossible(Class<?> targetType, Class<?> sourceType) {
+        // Check if source is a numeric type
+        if (!Number.class.isAssignableFrom(sourceType) && !isNumericPrimitive(sourceType)) {
+            return false;
+        }
+
+        // Check if target is a numeric type
+        if (!Number.class.isAssignableFrom(targetType) &&
+                !isNumericPrimitive(targetType) &&
+                targetType != java.math.BigDecimal.class) {
+            return false;
+        }
+
+        // Allow any numeric type to convert to any other numeric type
+        return true;
+    }
+
+    private boolean isNumericPrimitive(Class<?> type) {
+        return type == int.class || type == long.class ||
+                type == double.class || type == float.class ||
+                type == short.class || type == byte.class;
     }
 
     private boolean isWrapperType(Class<?> clazz) {
