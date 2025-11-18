@@ -7,15 +7,19 @@ tests:
         author: "F. Scott Fitzgerald"
         publishedDate: "1925-04-10"
         price: 15.99
-    expectedResult: null
-
-  - methodName: "getBookById"
-    args: [1]
-    expectedResult: null
+    expectedResult:
+      title: "The Great Gatsby"
+      author: "F. Scott Fitzgerald"
+      price: 15.99
 
   - methodName: "getAllBooks"
     args: []
     expectedResult: []
+
+  - methodName: "getBookById"
+    args: [1]  # YAML parser treats this as Integer
+    expectedResult:
+      title: "The Great Gatsby"
 
   - methodName: "updateBook"
     args:
@@ -24,7 +28,8 @@ tests:
         author: "F. Scott Fitzgerald"
         publishedDate: "1925-04-10"
         price: 19.99
-    expectedResult: null
+    expectedResult:
+      title: "The Great Gatsby - Updated"
 
   - methodName: "deleteBook"
     args: [1]

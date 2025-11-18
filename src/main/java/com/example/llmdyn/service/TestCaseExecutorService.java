@@ -9,10 +9,8 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class TestCaseExecutorService {
@@ -66,7 +64,6 @@ public class TestCaseExecutorService {
         TestCaseResult result = new TestCaseResult(testCase.getFullClassName(), testCase.getPrompt());
 
         try {
-            // Generate and compile code
             String compilationResult = codeGenerationService.generateAndCompile(
                     testCase.getFullClassName(),
                     testCase.getPrompt(),
@@ -78,29 +75,39 @@ public class TestCaseExecutorService {
                 return result;
             }
 
-            // Execute test scenarios
             for (TestCase.TestScenario scenario : testCase.getTests()) {
                 try {
-                    // Extract bean name from full class name
                     String beanName = extractBeanName(testCase.getFullClassName());
-
-                    System.out.println("Looking for bean: " + beanName);
-
                     Object[] args = scenario.getArgs() != null ? scenario.getArgs().toArray() : new Object[0];
+
+                    System.out.println("Executing: " + scenario.getMethodName() +
+                            " with args: " + Arrays.toString(args) +
+                            " (types: " + Arrays.stream(args)
+                            .map(a -> a == null ? "null" : a.getClass().getSimpleName())
+                            .collect(Collectors.joining(", ")) + ")");
+
                     DynamicTestExecutionService.TestResult testResult = testExecutionService.executeTest(
-                            beanName,  // Use extracted bean name instead of full class name
+                            beanName,
                             scenario.getMethodName(),
                             args,
                             scenario.getExpectedResult()
                     );
 
+                    System.out.println("Result - Success: " + testResult.isSuccess() +
+                            ", Actual: " + testResult.getActualResult() +
+                            ", Expected: " + testResult.getExpectedResult());
+
                     result.addScenarioResult(scenario.getMethodName(), testResult);
+
                 } catch (Exception e) {
+                    System.err.println("Test failed: " + scenario.getMethodName() + " - " + e.getMessage());
+                    e.printStackTrace();
                     result.addError(scenario.getMethodName(), e.getMessage());
                 }
             }
         } catch (Exception e) {
             result.addError("generation", "Failed to generate/compile code: " + e.getMessage());
+            e.printStackTrace();
         }
 
         return result;

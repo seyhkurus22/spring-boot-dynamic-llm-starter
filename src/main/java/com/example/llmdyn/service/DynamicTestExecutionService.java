@@ -240,6 +240,7 @@ public class DynamicTestExecutionService {
             if (args[i] instanceof Map && !paramTypes[i].isAssignableFrom(Map.class)) {
                 converted[i] = convertMapToObject((Map<?, ?>) args[i], paramTypes[i]);
             } else {
+                // Apply convertValue to ALL arguments, not just Maps
                 converted[i] = convertValue(args[i], paramTypes[i]);
             }
         }
@@ -291,6 +292,11 @@ public class DynamicTestExecutionService {
     private Object convertValue(Object value, Class<?> targetType) {
         if (value == null || targetType.isInstance(value)) {
             return value;
+        }
+
+        // Auto-convert Integer to Long (common YAML parsing issue)
+        if ((targetType == Long.class || targetType == long.class) && value instanceof Integer) {
+            return ((Integer) value).longValue();
         }
 
         if (targetType == Long.class || targetType == long.class) {
