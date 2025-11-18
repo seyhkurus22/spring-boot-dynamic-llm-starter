@@ -46,6 +46,15 @@ public class DynamicTestExecutionService {
             return false;
         }
 
+        // Unwrap Optional if present
+        if (actual instanceof Optional) {
+            Optional<?> opt = (Optional<?>) actual;
+            if (!opt.isPresent()) {
+                return expected == null;
+            }
+            actual = opt.get();
+        }
+
         // Handle List comparison
         if (expected instanceof List && actual instanceof List) {
             return compareLists((List<?>) expected, (List<?>) actual);
@@ -55,11 +64,16 @@ public class DynamicTestExecutionService {
         Map<String, Object> actualMap = objectMapper.convertValue(actual, Map.class);
         Map<String, Object> expectedMap = objectMapper.convertValue(expected, Map.class);
 
+        System.out.println("=== Comparing Results ===");
+        System.out.println("Expected Map: " + expectedMap);
+        System.out.println("Actual Map: " + actualMap);
+
         return compareMapFields(expectedMap, actualMap);
     }
 
     private boolean compareLists(List<?> expected, List<?> actual) {
         if (expected.size() != actual.size()) {
+            System.out.println("List size mismatch: expected=" + expected.size() + ", actual=" + actual.size());
             return false;
         }
 
@@ -73,9 +87,11 @@ public class DynamicTestExecutionService {
                 Map<String, Object> actualMap = objectMapper.convertValue(actualItem, Map.class);
 
                 if (!compareMapFields(expectedMap, actualMap)) {
+                    System.out.println("List item " + i + " comparison failed");
                     return false;
                 }
             } else if (!Objects.equals(expectedItem, actualItem)) {
+                System.out.println("List item " + i + " direct comparison failed");
                 return false;
             }
         }
@@ -83,34 +99,58 @@ public class DynamicTestExecutionService {
     }
 
     private boolean compareMapFields(Map<String, Object> expected, Map<String, Object> actual) {
+        System.out.println("Comparing map fields:");
+        System.out.println("  Expected keys: " + expected.keySet());
+        System.out.println("  Actual keys: " + actual.keySet());
+
         for (Map.Entry<String, Object> entry : expected.entrySet()) {
             String key = entry.getKey();
 
             if (!actual.containsKey(key)) {
+                System.out.println("  ❌ Missing key in actual: " + key);
                 return false;
             }
 
             Object actualValue = actual.get(key);
             Object expectedValue = entry.getValue();
 
+            System.out.println("  Comparing key '" + key + "':");
+            System.out.println("    Expected: " + expectedValue + " (type: " +
+                    (expectedValue != null ? expectedValue.getClass().getSimpleName() : "null") + ")");
+            System.out.println("    Actual: " + actualValue + " (type: " +
+                    (actualValue != null ? actualValue.getClass().getSimpleName() : "null") + ")");
+
             // Handle numeric comparisons
-            if (actualValue instanceof Number && expectedValue instanceof Number) {
-                if (!compareNumbers((Number) expectedValue, (Number) actualValue)) {
+            if (isNumeric(actualValue) && isNumeric(expectedValue)) {
+                boolean match = compareNumbers((Number) expectedValue, (Number) actualValue);
+                System.out.println("    Number comparison: " + (match ? "✓ PASS" : "❌ FAIL"));
+                if (!match) {
                     return false;
                 }
             }
             // Handle nested maps
             else if (expectedValue instanceof Map && actualValue instanceof Map) {
                 if (!compareMapFields((Map<String, Object>) expectedValue, (Map<String, Object>) actualValue)) {
+                    System.out.println("    ❌ Nested map comparison failed");
                     return false;
                 }
             }
             // Direct comparison
-            else if (!Objects.equals(actualValue, expectedValue)) {
-                return false;
+            else {
+                boolean match = Objects.equals(actualValue, expectedValue);
+                System.out.println("    Direct comparison: " + (match ? "✓ PASS" : "❌ FAIL"));
+                if (!match) {
+                    return false;
+                }
             }
         }
+
+        System.out.println("  ✓ All fields matched");
         return true;
+    }
+
+    private boolean isNumeric(Object value) {
+        return value instanceof Number;
     }
 
     private boolean compareNumbers(Number expected, Number actual) {
