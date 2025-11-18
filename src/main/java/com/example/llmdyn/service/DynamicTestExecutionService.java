@@ -1,6 +1,8 @@
 package com.example.llmdyn.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 
@@ -13,9 +15,13 @@ import java.util.stream.Collectors;
 public class DynamicTestExecutionService {
 
     private final ApplicationContext applicationContext;
+    private final ObjectMapper objectMapper;
 
     public DynamicTestExecutionService(ApplicationContext applicationContext) {
         this.applicationContext = applicationContext;
+        this.objectMapper = new ObjectMapper();
+        this.objectMapper.registerModule(new JavaTimeModule());
+        this.objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     }
 
     public TestResult executeTest(String beanName, String methodName, Object[] args, Object expectedResult) throws Exception {
@@ -28,7 +34,8 @@ public class DynamicTestExecutionService {
         Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
         Object actualResult = method.invoke(bean, convertedArgs);
 
-        boolean success = compareResults(actualResult, expectedResult);        return new TestResult(actualResult, expectedResult, success);
+        boolean success = compareResults(actualResult, expectedResult);
+        return new TestResult(actualResult, expectedResult, success);
     }
 
     private boolean compareResults(Object actual, Object expected) {
@@ -39,25 +46,16 @@ public class DynamicTestExecutionService {
             return false;
         }
 
-        // Convert to Maps for flexible comparison
-        ObjectMapper mapper = new ObjectMapper();
-        Map<String, Object> actualMap = mapper.convertValue(actual, Map.class);
-        Map<String, Object> expectedMap = mapper.convertValue(expected, Map.class);
-
-        // Check if all expected keys exist in actual and match
-        for (Map.Entry<String, Object> entry : expectedMap.entrySet()) {
-            if (!actualMap.containsKey(entry.getKey())) {
-                return false;
-            }
-            Object actualValue = actualMap.get(entry.getKey());
-            Object expectedValue = entry.getValue();
-
-            if (!Objects.equals(actualValue, expectedValue)) {
-                return false;
-            }
+        // Handle List comparison
+        if (expected instanceof List && actual instanceof List) {
+            return compareLists((List<?>) expected, (List<?>) actual);
         }
 
-        return true;
+        // Convert both to maps for consistent comparison
+        Map<String, Object> actualMap = objectMapper.convertValue(actual, Map.class);
+        Map<String, Object> expectedMap = objectMapper.convertValue(expected, Map.class);
+
+        return compareMapFields(expectedMap, actualMap);
     }
 
     private boolean compareLists(List<?> expected, List<?> actual) {
@@ -69,8 +67,12 @@ public class DynamicTestExecutionService {
             Object expectedItem = expected.get(i);
             Object actualItem = actual.get(i);
 
-            if (expectedItem instanceof Map && actualItem != null && !(actualItem instanceof Map)) {
-                if (!compareMapToObject((Map<?, ?>) expectedItem, actualItem)) {
+            // Convert both to maps for comparison
+            if (expectedItem instanceof Map) {
+                Map<String, Object> expectedMap = (Map<String, Object>) expectedItem;
+                Map<String, Object> actualMap = objectMapper.convertValue(actualItem, Map.class);
+
+                if (!compareMapFields(expectedMap, actualMap)) {
                     return false;
                 }
             } else if (!Objects.equals(expectedItem, actualItem)) {
@@ -80,32 +82,31 @@ public class DynamicTestExecutionService {
         return true;
     }
 
-    private boolean compareMapToObject(Map<?, ?> expected, Object actual) {
-        for (Map.Entry<?, ?> entry : expected.entrySet()) {
-            String fieldName = entry.getKey().toString();
+    private boolean compareMapFields(Map<String, Object> expected, Map<String, Object> actual) {
+        for (Map.Entry<String, Object> entry : expected.entrySet()) {
+            String key = entry.getKey();
+
+            if (!actual.containsKey(key)) {
+                return false;
+            }
+
+            Object actualValue = actual.get(key);
             Object expectedValue = entry.getValue();
 
-            try {
-                java.lang.reflect.Field field = actual.getClass().getDeclaredField(fieldName);
-                field.setAccessible(true);
-                Object actualValue = field.get(actual);
-
-                if (expectedValue instanceof Map && actualValue != null) {
-                    if (!compareMapToObject((Map<?, ?>) expectedValue, actualValue)) {
-                        return false;
-                    }
-                } else if (expectedValue instanceof Number && actualValue instanceof Number) {
-                    if (!compareNumbers((Number) expectedValue, (Number) actualValue)) {
-                        return false;
-                    }
-                } else if (!Objects.equals(expectedValue, actualValue)) {
+            // Handle numeric comparisons
+            if (actualValue instanceof Number && expectedValue instanceof Number) {
+                if (!compareNumbers((Number) expectedValue, (Number) actualValue)) {
                     return false;
                 }
-            } catch (NoSuchFieldException e) {
-                System.err.println("Field not found for comparison: " + fieldName);
-                return false;
-            } catch (IllegalAccessException e) {
-                System.err.println("Cannot access field: " + fieldName);
+            }
+            // Handle nested maps
+            else if (expectedValue instanceof Map && actualValue instanceof Map) {
+                if (!compareMapFields((Map<String, Object>) expectedValue, (Map<String, Object>) actualValue)) {
+                    return false;
+                }
+            }
+            // Direct comparison
+            else if (!Objects.equals(actualValue, expectedValue)) {
                 return false;
             }
         }
@@ -183,14 +184,12 @@ public class DynamicTestExecutionService {
 
             Class<?> argType = args[i].getClass();
 
-            // Allow Maps to match any non-primitive object type (for object conversion)
             if (argType == LinkedHashMap.class || argType == HashMap.class) {
                 if (!paramTypes[i].isPrimitive() && !isWrapperType(paramTypes[i])) {
                     continue;
                 }
             }
 
-            // Allow numeric conversions (Integer -> Long, Double -> BigDecimal, etc.)
             if (isNumericConversionPossible(paramTypes[i], argType)) {
                 continue;
             }
@@ -203,19 +202,16 @@ public class DynamicTestExecutionService {
     }
 
     private boolean isNumericConversionPossible(Class<?> targetType, Class<?> sourceType) {
-        // Check if source is a numeric type
         if (!Number.class.isAssignableFrom(sourceType) && !isNumericPrimitive(sourceType)) {
             return false;
         }
 
-        // Check if target is a numeric type
         if (!Number.class.isAssignableFrom(targetType) &&
                 !isNumericPrimitive(targetType) &&
                 targetType != java.math.BigDecimal.class) {
             return false;
         }
 
-        // Allow any numeric type to convert to any other numeric type
         return true;
     }
 
@@ -270,7 +266,6 @@ public class DynamicTestExecutionService {
             if (args[i] instanceof Map && !paramTypes[i].isAssignableFrom(Map.class)) {
                 converted[i] = convertMapToObject((Map<?, ?>) args[i], paramTypes[i]);
             } else {
-                // Apply convertValue to ALL arguments, not just Maps
                 converted[i] = convertValue(args[i], paramTypes[i]);
             }
         }
@@ -324,7 +319,6 @@ public class DynamicTestExecutionService {
             return value;
         }
 
-        // Auto-convert Integer to Long (common YAML parsing issue)
         if ((targetType == Long.class || targetType == long.class) && value instanceof Integer) {
             return ((Integer) value).longValue();
         }
