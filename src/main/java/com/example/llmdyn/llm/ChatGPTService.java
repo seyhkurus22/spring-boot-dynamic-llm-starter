@@ -12,8 +12,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
-@Service
-public class ChatGPTService {
+@Service("chatgpt")
+public class ChatGPTService implements LLMService {
 
     @Value("${llm.providers.openai.api-key}")
     private String apiKey;
@@ -29,6 +29,11 @@ public class ChatGPTService {
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @Override
+    public String call(String prompt) throws Exception {
+        return callChatGPT(prompt);
+    }
 
     public String callChatGPT(String prompt) throws Exception {
         String systemPrompt = "You are an expert Spring Boot developer. Provide clean, well-documented code.";

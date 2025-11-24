@@ -1,6 +1,7 @@
 llm:
   api:
     key: PUT_YOUR_API_KEY_HERE
+  provider: gemini
   default-provider: ollama
   providers:
     ollama:
@@ -12,6 +13,11 @@ llm:
       api-key: ${OPENAI_API_KEY}
       base-url: https://api.openai.com/v1
       model: gpt-4
+      temperature: 0.1
+    gemini:
+      api-key: ${GEMINI_API_KEY}
+      base-url: https://generativelanguage.googleapis.com/v1beta
+      model: gemini-2.5-flash
       temperature: 0.1
 
 dynamic:

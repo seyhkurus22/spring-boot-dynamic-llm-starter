@@ -1,6 +1,6 @@
 package com.example.llmdyn.controller;
 
-import com.example.llmdyn.llm.LLMService;
+import com.example.llmdyn.llm.LLMServiceFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -10,12 +10,12 @@ import org.springframework.web.bind.annotation.*;
 public class LLMTestController {
 
     @Autowired
-    private LLMService llmService;
+    private LLMServiceFactory llmServiceFactory;
 
     @PostMapping("/test")
     public ResponseEntity<String> testLLM(@RequestBody String prompt) {
         try {
-            String response = llmService.callLLM(prompt);
+            String response = llmServiceFactory.getService().call(prompt);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.internalServerError()

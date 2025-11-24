@@ -1,6 +1,6 @@
 package com.example.llmdyn.controller;
 
-import com.example.llmdyn.llm.ChatGPTService;
+import com.example.llmdyn.llm.LLMServiceFactory;
 import com.example.llmdyn.runtime.DynamicCodeExecutor;
 import com.example.llmdyn.service.CodeGenerationService;
 import com.example.llmdyn.service.DynamicTestExecutionService;
@@ -19,7 +19,7 @@ import java.util.Map;
 
 public class ExperimentController {
 
-    private final ChatGPTService chatGPTService;
+    private final LLMServiceFactory llmServiceFactory;
     private final DynamicCodeExecutor dynamicCodeExecutor;
     private final ProjectContextService projectContextService;
     private final DynamicTestExecutionService dynamicTestExecutionService;
@@ -30,8 +30,8 @@ public class ExperimentController {
     @Value("${dynamic.compile.output:./generated-classes}")
     private String compileOutput;
 
-    public ExperimentController(ChatGPTService chatGPTService, DynamicCodeExecutor dynamicCodeExecutor, ProjectContextService projectContextService, DynamicTestExecutionService dynamicTestExecutionService, TestCaseExecutorService testCaseExecutorService, CodeGenerationService codeGenerationService) {
-        this.chatGPTService = chatGPTService;
+    public ExperimentController(LLMServiceFactory llmServiceFactory, DynamicCodeExecutor dynamicCodeExecutor, ProjectContextService projectContextService, DynamicTestExecutionService dynamicTestExecutionService, TestCaseExecutorService testCaseExecutorService, CodeGenerationService codeGenerationService) {
+        this.llmServiceFactory = llmServiceFactory;
         this.dynamicCodeExecutor = dynamicCodeExecutor;
         this.projectContextService = projectContextService;
         this.dynamicTestExecutionService = dynamicTestExecutionService;

@@ -1,6 +1,6 @@
 package com.example.llmdyn.service;
 
-import com.example.llmdyn.llm.ChatGPTService;
+import com.example.llmdyn.llm.LLMServiceFactory;
 import com.example.llmdyn.model.TestCase;
 import com.example.llmdyn.runtime.DynamicCodeExecutor;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,17 +15,17 @@ import java.util.stream.Collectors;
 @Service
 public class CodeGenerationService {
 
-    private final ChatGPTService chatGPTService;
+    private final LLMServiceFactory llmServiceFactory;
     private final DynamicCodeExecutor dynamicCodeExecutor;
     private final ProjectContextService projectContextService;
 
     @Value("${dynamic.compile.output:./generated-classes}")
     private String compileOutput;
 
-    public CodeGenerationService(ChatGPTService chatGPTService,
+    public CodeGenerationService(LLMServiceFactory llmServiceFactory,
                                  DynamicCodeExecutor dynamicCodeExecutor,
                                  ProjectContextService projectContextService) {
-        this.chatGPTService = chatGPTService;
+        this.llmServiceFactory = llmServiceFactory;
         this.dynamicCodeExecutor = dynamicCodeExecutor;
         this.projectContextService = projectContextService;
     }
@@ -56,7 +56,7 @@ public class CodeGenerationService {
                 "\n4. Do not include ```java or ``` markers." +
                 "\n5. Just provide the pure Java source code that can be directly compiled.";
 
-        String llmResponse = chatGPTService.callChatGPT(enhancedPrompt);
+        String llmResponse = llmServiceFactory.getService().call(enhancedPrompt);
         String sourceCode = extractJavaCode(llmResponse);
 
         return dynamicCodeExecutor.compileLoadAndRegister(
