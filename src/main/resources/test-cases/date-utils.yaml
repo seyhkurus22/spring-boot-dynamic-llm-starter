@@ -1,0 +1,18 @@
+prompt: "Create a Spring service with methods to format dates, check if a year is a leap year, and calculate days between two dates in yyyy-MM-dd format"
+fullClassName: "com.example.llmdyn.DateUtilsService"
+tests:
+  - methodName: "isLeapYear"
+    args: [2024]
+    expectedResult: true
+  - methodName: "isLeapYear"
+    args: [2023]
+    expectedResult: false
+  - methodName: "isLeapYear"
+    args: [2000]
+    expectedResult: true
+  - methodName: "isLeapYear"
+    args: [1900]
+    expectedResult: false
+  - methodName: "daysBetween"
+    args: ["2024-01-01", "2024-01-10"]
+    expectedResult: 9

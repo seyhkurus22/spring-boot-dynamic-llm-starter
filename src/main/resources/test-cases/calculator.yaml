@@ -1,0 +1,18 @@
+prompt: "Create a Spring service with methods for basic arithmetic: add, subtract, multiply, divide, and factorial"
+fullClassName: "com.example.llmdyn.CalculatorService"
+tests:
+  - methodName: "add"
+    args: [5, 3]
+    expectedResult: 8
+  - methodName: "subtract"
+    args: [10, 4]
+    expectedResult: 6
+  - methodName: "multiply"
+    args: [7, 6]
+    expectedResult: 42
+  - methodName: "divide"
+    args: [20, 4]
+    expectedResult: 5
+  - methodName: "factorial"
+    args: [5]
+    expectedResult: 120

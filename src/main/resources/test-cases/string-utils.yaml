@@ -1,0 +1,18 @@
+prompt: "Create a Spring service with methods to reverse a string, check if it's a palindrome, and count vowels"
+fullClassName: "com.example.llmdyn.StringUtilsService"
+tests:
+  - methodName: "reverse"
+    args: ["hello"]
+    expectedResult: "olleh"
+  - methodName: "reverse"
+    args: ["Spring Boot"]
+    expectedResult: "tooB gnirpS"
+  - methodName: "isPalindrome"
+    args: ["racecar"]
+    expectedResult: true
+  - methodName: "isPalindrome"
+    args: ["hello"]
+    expectedResult: false
+  - methodName: "countVowels"
+    args: ["hello world"]
+    expectedResult: 3

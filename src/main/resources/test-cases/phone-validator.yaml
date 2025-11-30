@@ -1,0 +1,23 @@
+prompt: "Create a Spring service with a method to validate US phone numbers in formats (123) 456-7890, 123-456-7890, or 1234567890"
+fullClassName: "com.example.llmdyn.PhoneValidatorService"
+tests:
+  - methodName: "isValidPhone"
+    args:
+      - "(123) 456-7890"
+    expectedResult: true
+  - methodName: "isValidPhone"
+    args:
+      - "123-456-7890"
+    expectedResult: true
+  - methodName: "isValidPhone"
+    args:
+      - "1234567890"
+    expectedResult: true
+  - methodName: "isValidPhone"
+    args:
+      - "123-45-6789"
+    expectedResult: false
+  - methodName: "isValidPhone"
+    args:
+      - "invalid"
+    expectedResult: false
