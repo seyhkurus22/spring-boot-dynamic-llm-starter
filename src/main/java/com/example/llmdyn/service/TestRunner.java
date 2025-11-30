@@ -1,0 +1,123 @@
+package com.example.llmdyn.service;
+
+import org.springframework.stereotype.Component;
+
+import java.io.File;
+import java.util.*;
+
+@Component
+public class TestRunner {
+
+    private final TestCaseExecutorService testCaseExecutorService;
+
+    public TestRunner(TestCaseExecutorService testCaseExecutorService) {
+        this.testCaseExecutorService = testCaseExecutorService;
+    }
+
+    public Map<String, Object> runAllTests() {
+        System.out.println("\n╔════════════════════════════════════════════════════╗");
+        System.out.println("║       STARTING BATCH TEST EXECUTION                ║");
+        System.out.println("╚════════════════════════════════════════════════════╝\n");
+
+        File testDir = new File("src/main/resources/test-cases");
+        File[] testFiles = testDir.listFiles((dir, name) -> name.endsWith(".yaml"));
+
+        if (testFiles == null || testFiles.length == 0) {
+            System.out.println("❌ No test files found in " + testDir.getAbsolutePath());
+            return Map.of("error", "No test files found", "totalTests", 0);
+        }
+
+        List<Map<String, Object>> results = new ArrayList<>();
+        int totalPassed = 0;
+        int totalFailed = 0;
+
+        for (File testFile : testFiles) {
+            String fileName = testFile.getName();
+            System.out.println("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            System.out.println("📄 Executing: " + fileName);
+            System.out.println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+
+            try {
+                TestCaseExecutorService.TestCaseResult result =
+                        testCaseExecutorService.executeTestCase(fileName);
+
+                int passed = result.getPassed();
+                int failed = result.getFailed();
+
+                totalPassed += passed;
+                totalFailed += failed;
+
+                String status = failed == 0 ? "✅ PASSED" : "❌ FAILED";
+                System.out.printf("\n%s - %d/%d tests passed\n", status, passed, passed + failed);
+
+                if (failed > 0) {
+                    System.out.println("\n  Failed tests:");
+                    List<TestCaseExecutorService.ScenarioResult> scenarios = result.getScenarioResults();
+
+                    if (scenarios != null) {
+                        for (TestCaseExecutorService.ScenarioResult scenario : scenarios) {
+                            if (!scenario.isSuccess()) {
+                                System.out.printf("    ❌ %s - %s%n",
+                                        scenario.getMethodName(),
+                                        scenario.getError() != null ? scenario.getError() : "Comparison failed");
+                            }
+                        }
+                    }
+                }
+
+                results.add(Map.of(
+                        "fileName", fileName,
+                        "passed", passed,
+                        "failed", failed,
+                        "scenarioResults", result.getScenarioResults() != null ? result.getScenarioResults() : List.of()
+                ));
+
+            } catch (Exception e) {
+                System.err.println("❌ Failed to execute " + fileName + ": " + e.getMessage());
+                e.printStackTrace();
+                results.add(Map.of(
+                        "fileName", fileName,
+                        "passed", 0,
+                        "failed", 1,
+                        "error", e.getMessage()
+                ));
+                totalFailed++;
+            }
+        }
+
+        printFinalReport(results, totalPassed, totalFailed);
+
+        return Map.of(
+                "totalTests", totalPassed + totalFailed,
+                "totalPassed", totalPassed,
+                "totalFailed", totalFailed,
+                "results", results
+        );
+    }
+
+    private void printFinalReport(List<Map<String, Object>> results, int totalPassed, int totalFailed) {
+        System.out.println("\n\n╔════════════════════════════════════════════════════╗");
+        System.out.println("║          FINAL TEST EXECUTION REPORT               ║");
+        System.out.println("╚════════════════════════════════════════════════════╝\n");
+
+        for (Map<String, Object> result : results) {
+            String fileName = (String) result.get("fileName");
+            int passed = (int) result.getOrDefault("passed", 0);
+            int failed = (int) result.getOrDefault("failed", 0);
+            String status = failed == 0 ? "✅" : "❌";
+
+            System.out.printf("%s %s - %d/%d passed%n", status, fileName, passed, passed + failed);
+        }
+
+        System.out.println("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        System.out.printf("Total Tests: %d | Passed: %d | Failed: %d%n",
+                totalPassed + totalFailed, totalPassed, totalFailed);
+        System.out.println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+
+        if (totalFailed == 0) {
+            System.out.println("🎉 ALL TESTS PASSED!");
+        } else {
+            System.out.println("⚠️  SOME TESTS FAILED - CHECK LOGS ABOVE");
+        }
+    }
+}

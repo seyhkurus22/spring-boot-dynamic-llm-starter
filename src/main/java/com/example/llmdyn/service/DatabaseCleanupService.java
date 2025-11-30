@@ -1,28 +1,43 @@
 package com.example.llmdyn.service;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DatabaseCleanupService {
 
-    private final EntityManager entityManager;
+    private final EntityManagerFactory dynamicEntityManagerFactory;
 
-    public DatabaseCleanupService(EntityManager entityManager) {
-        this.entityManager = entityManager;
+    public DatabaseCleanupService(@Qualifier("dynamicEntityManagerFactory") EntityManagerFactory dynamicEntityManagerFactory) {
+        this.dynamicEntityManagerFactory = dynamicEntityManagerFactory;
     }
 
-    @Transactional(transactionManager = "transactionManager", propagation = Propagation.REQUIRES_NEW)
     public void clearAllTables() {
+        // Check if EntityManagerFactory is open
+        if (!dynamicEntityManagerFactory.isOpen()) {
+            System.out.println("⚠️  EntityManagerFactory is closed, skipping database cleanup");
+            return;
+        }
+
+        EntityManager em = null;
         try {
-            entityManager.createNativeQuery("TRUNCATE TABLE book RESTART IDENTITY CASCADE").executeUpdate();
-            entityManager.flush();
-            entityManager.clear();
-            System.out.println("Database cleared successfully");
+            em = dynamicEntityManagerFactory.createEntityManager();
+            em.getTransaction().begin();
+            em.createNativeQuery("TRUNCATE TABLE book RESTART IDENTITY CASCADE").executeUpdate();
+            em.getTransaction().commit();
+            System.out.println("✅ Database cleared successfully");
         } catch (Exception e) {
-            System.err.println("Warning: Could not clear database: " + e.getMessage());
+            if (em != null && em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            System.err.println("⚠️  Failed to clear database: " + e.getMessage());
+            // Don't throw - allow test to continue
+        } finally {
+            if (em != null && em.isOpen()) {
+                em.close();
+            }
         }
     }
 }

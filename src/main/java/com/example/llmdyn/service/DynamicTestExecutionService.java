@@ -34,6 +34,12 @@ public class DynamicTestExecutionService {
         Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
         Object actualResult = method.invoke(bean, convertedArgs);
 
+        // Unwrap Optional if present (CRITICAL for JPA methods like findById)
+        if (actualResult instanceof Optional) {
+            Optional<?> opt = (Optional<?>) actualResult;
+            actualResult = opt.orElse(null);
+        }
+
         boolean success = compareResults(actualResult, expectedResult);
         return new TestResult(actualResult, expectedResult, success);
     }
@@ -46,13 +52,9 @@ public class DynamicTestExecutionService {
             return false;
         }
 
-        // Unwrap Optional if present
-        if (actual instanceof Optional) {
-            Optional<?> opt = (Optional<?>) actual;
-            if (!opt.isPresent()) {
-                return expected == null;
-            }
-            actual = opt.get();
+        // Handle primitives and wrapper types FIRST (before Map conversion)
+        if (isPrimitive(actual) && isPrimitive(expected)) {
+            return comparePrimitives(actual, expected);
         }
 
         // Handle List comparison
@@ -60,7 +62,7 @@ public class DynamicTestExecutionService {
             return compareLists((List<?>) expected, (List<?>) actual);
         }
 
-        // Convert both to maps for consistent comparison
+        // Convert both to maps for consistent comparison (only for complex objects)
         Map<String, Object> actualMap = objectMapper.convertValue(actual, Map.class);
         Map<String, Object> expectedMap = objectMapper.convertValue(expected, Map.class);
 
@@ -69,6 +71,27 @@ public class DynamicTestExecutionService {
         System.out.println("Actual Map: " + actualMap);
 
         return compareMapFields(expectedMap, actualMap);
+    }
+
+    private boolean isPrimitive(Object obj) {
+        return obj instanceof String ||
+                obj instanceof Number ||
+                obj instanceof Boolean ||
+                obj instanceof Character;
+    }
+
+    private boolean comparePrimitives(Object actual, Object expected) {
+        // Handle numeric comparisons
+        if (actual instanceof Number && expected instanceof Number) {
+            return compareNumbers((Number) expected, (Number) actual);
+        }
+
+        // Handle string comparisons
+        if (actual instanceof String || expected instanceof String) {
+            return String.valueOf(actual).equals(String.valueOf(expected));
+        }
+
+        return actual.equals(expected);
     }
 
     private boolean compareLists(List<?> expected, List<?> actual) {
