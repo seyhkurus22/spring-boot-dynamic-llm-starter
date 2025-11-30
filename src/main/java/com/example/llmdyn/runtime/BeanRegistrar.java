@@ -71,17 +71,24 @@ public class BeanRegistrar {
             DefaultListableBeanFactory beanFactory =
                     (DefaultListableBeanFactory) applicationContext.getBeanFactory();
 
+            // Close and remove existing EntityManagerFactory
             if (beanFactory.containsBean("dynamicEntityManagerFactory")) {
-                // REMOVED: existingEmf.close() - let Spring manage the lifecycle
+                EntityManagerFactory existingEmf = beanFactory.getBean("dynamicEntityManagerFactory", EntityManagerFactory.class);
+                if (existingEmf != null && existingEmf.isOpen()) {
+                    existingEmf.close();
+                }
                 beanFactory.destroySingleton("dynamicEntityManagerFactory");
                 if (beanFactory.containsBeanDefinition("dynamicEntityManagerFactory")) {
                     beanFactory.removeBeanDefinition("dynamicEntityManagerFactory");
                 }
             }
 
+            // Create FRESH Configuration object - this is the key fix
             org.hibernate.cfg.Configuration configuration = new org.hibernate.cfg.Configuration();
 
+            // Only add currently registered entities
             for (Class<?> entityClass : registeredEntities) {
+                System.out.println("Adding entity to fresh configuration: " + entityClass.getName());
                 configuration.addAnnotatedClass(entityClass);
             }
 
@@ -96,6 +103,7 @@ public class BeanRegistrar {
 
             javax.sql.DataSource dataSource = applicationContext.getBean(javax.sql.DataSource.class);
 
+            // Create fresh ServiceRegistry with dynamic classloader
             org.hibernate.boot.registry.StandardServiceRegistryBuilder registryBuilder =
                     new org.hibernate.boot.registry.StandardServiceRegistryBuilder(
                             new org.hibernate.boot.registry.BootstrapServiceRegistryBuilder()
@@ -123,7 +131,7 @@ public class BeanRegistrar {
                 beanFactory.registerSingleton("dynamicEntityManagerFactory", emf);
             }
 
-            System.out.println("Dynamic EntityManagerFactory recreated with " + registeredEntities.size() + " entities");
+            System.out.println("✅ Dynamic EntityManagerFactory recreated with " + registeredEntities.size() + " entities");
 
         } catch (Exception e) {
             System.err.println("Failed to recreate dynamic EntityManagerFactory: " + e.getMessage());
