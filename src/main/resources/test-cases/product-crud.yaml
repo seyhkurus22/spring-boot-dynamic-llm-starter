@@ -1,0 +1,25 @@
+prompt: "Write a JPA entity class for a table called \"product\" CREATE TABLE product ( id SERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, sku VARCHAR(50) UNIQUE, quantity INTEGER DEFAULT 0, price NUMERIC(10, 2) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.ProductService"
+tests:
+  - methodName: "createProduct"
+    args:
+      - name: "Laptop"
+        sku: "LAP-001"
+        quantity: 10
+        price: 999.99
+    expectedResult:
+      name: "Laptop"
+      sku: "LAP-001"
+      quantity: 10
+      price: 999.99
+
+  - methodName: "updateProductQuantity"
+    args: [1, 15]
+    expectedResult:
+      quantity: 15
+
+  - methodName: "getAllProducts"
+    args: []
+    expectedResult:
+      - name: "Laptop"
+        quantity: 15

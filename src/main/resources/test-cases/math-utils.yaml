@@ -1,0 +1,22 @@
+prompt: "Write a utility class with methods for: factorial, fibonacci, isPrime, gcd (greatest common divisor)"
+fullClassName: "com.example.llmdyn.dynamic.utils.MathUtils"
+tests:
+  - methodName: "factorial"
+    args: [5]
+    expectedResult: 120
+
+  - methodName: "fibonacci"
+    args: [10]
+    expectedResult: 55
+
+  - methodName: "isPrime"
+    args: [17]
+    expectedResult: true
+
+  - methodName: "isPrime"
+    args: [18]
+    expectedResult: false
+
+  - methodName: "gcd"
+    args: [48, 18]
+    expectedResult: 6

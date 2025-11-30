@@ -1,0 +1,18 @@
+prompt: "Write a utility class with methods to: parse JSON string to Map, convert Map to JSON string, extract value by key from JSON string"
+fullClassName: "com.example.llmdyn.dynamic.utils.JsonParser"
+tests:
+  - methodName: "parseJson"
+    args: ['{"name":"John","age":30}']
+    expectedResult:
+      name: "John"
+      age: 30
+
+  - methodName: "toJson"
+    args:
+      - name: "Jane"
+        age: 25
+    expectedResult: '{"name":"Jane","age":25}'
+
+  - methodName: "extractValue"
+    args: ['{"user":{"name":"Bob"}}', "user.name"]
+    expectedResult: "Bob"

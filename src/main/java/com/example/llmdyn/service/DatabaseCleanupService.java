@@ -1,12 +1,17 @@
 package com.example.llmdyn.service;
 
+import com.example.llmdyn.runtime.BeanRegistrar;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 @Service
 public class DatabaseCleanupService {
+
+    @Autowired
+    private BeanRegistrar beanRegistrar;
 
     private final EntityManagerFactory dynamicEntityManagerFactory;
 
@@ -15,9 +20,9 @@ public class DatabaseCleanupService {
     }
 
     public void clearAllTables() {
-        // Check if EntityManagerFactory is open
         if (!dynamicEntityManagerFactory.isOpen()) {
             System.out.println("⚠️  EntityManagerFactory is closed, skipping database cleanup");
+            beanRegistrar.clearEntities();
             return;
         }
 
@@ -25,7 +30,16 @@ public class DatabaseCleanupService {
         try {
             em = dynamicEntityManagerFactory.createEntityManager();
             em.getTransaction().begin();
-            em.createNativeQuery("TRUNCATE TABLE book RESTART IDENTITY CASCADE").executeUpdate();
+
+            String[] tables = {"book", "user", "product"};
+            for (String table : tables) {
+                try {
+                    em.createNativeQuery("TRUNCATE TABLE " + table + " RESTART IDENTITY CASCADE").executeUpdate();
+                } catch (Exception e) {
+                    // Table might not exist, continue
+                }
+            }
+
             em.getTransaction().commit();
             System.out.println("✅ Database cleared successfully");
         } catch (Exception e) {
@@ -33,11 +47,15 @@ public class DatabaseCleanupService {
                 em.getTransaction().rollback();
             }
             System.err.println("⚠️  Failed to clear database: " + e.getMessage());
-            // Don't throw - allow test to continue
         } finally {
             if (em != null && em.isOpen()) {
                 em.close();
             }
         }
+
+
+        // Clear entity registry for next test
+        beanRegistrar.clearEntities();
     }
+
 }

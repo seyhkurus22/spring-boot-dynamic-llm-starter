@@ -1,0 +1,18 @@
+prompt: "Write a utility class with methods for: findMax, findMin, calculateAverage, removeDuplicates from integer arrays"
+fullClassName: "com.example.llmdyn.dynamic.utils.ArrayUtils"
+tests:
+  - methodName: "findMax"
+    args: [[3, 7, 2, 9, 1]]
+    expectedResult: 9
+
+  - methodName: "findMin"
+    args: [[3, 7, 2, 9, 1]]
+    expectedResult: 1
+
+  - methodName: "calculateAverage"
+    args: [[10, 20, 30, 40]]
+    expectedResult: 25.0
+
+  - methodName: "removeDuplicates"
+    args: [[1, 2, 2, 3, 3, 3, 4]]
+    expectedResult: [1, 2, 3, 4]

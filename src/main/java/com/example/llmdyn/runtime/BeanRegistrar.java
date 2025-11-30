@@ -8,7 +8,7 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.support.JpaRepositoryFactoryBean;
-import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Controller;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,9 +18,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+@Component
 public class BeanRegistrar {
     private final GenericApplicationContext applicationContext;
-    private static final List<Class<?>> registeredEntities = new ArrayList<>();
+    private final List<Class<?>> registeredEntities = new ArrayList<>(); // REMOVED static
     private final Set<Class<?>> registeredClasses = new HashSet<>();
 
     public BeanRegistrar(GenericApplicationContext applicationContext) {
@@ -61,7 +62,6 @@ public class BeanRegistrar {
         System.out.println("Recreating EntityManagerFactory with " + registeredEntities.size() + " entities");
 
         try {
-            // Get the DynamicClassLoader and set it as context classloader
             ClassLoader dynamicClassLoader = registeredEntities.isEmpty() ?
                     this.getClass().getClassLoader() :
                     registeredEntities.get(0).getClassLoader();
@@ -71,7 +71,6 @@ public class BeanRegistrar {
             DefaultListableBeanFactory beanFactory =
                     (DefaultListableBeanFactory) applicationContext.getBeanFactory();
 
-            // Close existing EntityManagerFactory
             if (beanFactory.containsBean("dynamicEntityManagerFactory")) {
                 EntityManagerFactory existingEmf = applicationContext.getBean("dynamicEntityManagerFactory", EntityManagerFactory.class);
                 if (existingEmf != null && existingEmf.isOpen()) {
@@ -83,15 +82,12 @@ public class BeanRegistrar {
                 }
             }
 
-            // Use Hibernate's programmatic configuration
             org.hibernate.cfg.Configuration configuration = new org.hibernate.cfg.Configuration();
 
-            // Add all registered entities
             for (Class<?> entityClass : registeredEntities) {
                 configuration.addAnnotatedClass(entityClass);
             }
 
-            // Set properties from environment
             org.springframework.core.env.Environment env = applicationContext.getEnvironment();
             configuration.setProperty("hibernate.hbm2ddl.auto",
                     env.getProperty("spring.jpa.hibernate.ddl-auto", "update"));
@@ -101,10 +97,8 @@ public class BeanRegistrar {
                 configuration.setProperty("hibernate.dialect", dialect);
             }
 
-            // Get DataSource
             javax.sql.DataSource dataSource = applicationContext.getBean(javax.sql.DataSource.class);
 
-            // Build ServiceRegistry with custom ClassLoader
             org.hibernate.boot.registry.StandardServiceRegistryBuilder registryBuilder =
                     new org.hibernate.boot.registry.StandardServiceRegistryBuilder(
                             new org.hibernate.boot.registry.BootstrapServiceRegistryBuilder()
@@ -116,20 +110,15 @@ public class BeanRegistrar {
 
             org.hibernate.service.ServiceRegistry serviceRegistry = registryBuilder.build();
 
-            // Build SessionFactory
             org.hibernate.SessionFactory sessionFactory = configuration.buildSessionFactory(serviceRegistry);
 
-            // Unwrap to EntityManagerFactory
             EntityManagerFactory emf = sessionFactory.unwrap(EntityManagerFactory.class);
 
-            // Register as singleton and mark as primary
             beanFactory.registerSingleton("dynamicEntityManagerFactory", emf);
 
-            // Mark the bean definition as primary if it exists, or create one
             if (beanFactory.containsBeanDefinition("dynamicEntityManagerFactory")) {
                 beanFactory.getBeanDefinition("dynamicEntityManagerFactory").setPrimary(true);
             } else {
-                // Create a bean definition for the singleton to make it primary
                 org.springframework.beans.factory.support.RootBeanDefinition beanDef =
                         new org.springframework.beans.factory.support.RootBeanDefinition(EntityManagerFactory.class);
                 beanDef.setPrimary(true);
@@ -145,6 +134,7 @@ public class BeanRegistrar {
             throw new RuntimeException("Failed to recreate dynamic EntityManagerFactory", e);
         }
     }
+
     private void registerJpaRepository(Class<?> repositoryInterface, String beanName) {
         System.out.println("Registering JPA repository: " + beanName);
 
@@ -161,33 +151,26 @@ public class BeanRegistrar {
                 beanFactory.destroySingleton(beanName);
             }
 
-            // Set the thread's context classloader to the dynamic classloader
             ClassLoader dynamicClassLoader = repositoryInterface.getClassLoader();
             Thread.currentThread().setContextClassLoader(dynamicClassLoader);
 
-            // Create bean definition
             BeanDefinitionBuilder builder = BeanDefinitionBuilder
                     .genericBeanDefinition(JpaRepositoryFactoryBean.class);
 
-            // Add constructor argument for repository interface
             builder.addConstructorArgValue(repositoryInterface);
 
-            // Enable autowiring by type - this will inject the @Primary EntityManagerFactory
             builder.setAutowireMode(AbstractBeanDefinition.AUTOWIRE_BY_TYPE);
 
             builder.setLazyInit(false);
 
             AbstractBeanDefinition beanDefinition = builder.getBeanDefinition();
 
-            // Set the bean classloader to the dynamic classloader
             beanDefinition.setBeanClassName(JpaRepositoryFactoryBean.class.getName());
 
             beanFactory.registerBeanDefinition(beanName, beanDefinition);
 
-            // Set classloader before creating the bean
             beanFactory.setBeanClassLoader(dynamicClassLoader);
 
-            // Initialize the bean with the dynamic classloader as context
             Object repository = applicationContext.getBean(beanName);
 
             System.out.println("Repository registered successfully: " + beanName + " - " + repository.getClass().getName());
@@ -197,11 +180,9 @@ public class BeanRegistrar {
             e.printStackTrace();
             throw new RuntimeException("Failed to register repository: " + beanName, e);
         } finally {
-            // Restore original classloader
             Thread.currentThread().setContextClassLoader(originalClassLoader);
         }
     }
-
 
     private void registerService(Class<?> serviceClass, String beanName) {
         System.out.println("Registering service: " + beanName);
@@ -229,10 +210,8 @@ public class BeanRegistrar {
                 beanFactory.destroySingleton(beanName);
             }
 
-            // Get the classloader of the bean class (could be dynamic)
             ClassLoader beanClassLoader = beanClass.getClassLoader();
 
-            // Set context classloader to dynamic classloader
             if (beanClassLoader != null && !beanClassLoader.equals(this.getClass().getClassLoader())) {
                 Thread.currentThread().setContextClassLoader(beanClassLoader);
             }
@@ -241,10 +220,8 @@ public class BeanRegistrar {
                     .genericBeanDefinition(beanClass)
                     .setAutowireMode(AbstractBeanDefinition.AUTOWIRE_CONSTRUCTOR);
 
-            // Disable CGLIB proxy for this bean - force the use of the actual class
             AbstractBeanDefinition beanDefinition = builder.getBeanDefinition();
 
-            // Set synthetic attribute to prevent AOP proxying
             beanDefinition.setSynthetic(true);
 
             beanFactory.registerBeanDefinition(beanName, beanDefinition);
@@ -257,8 +234,13 @@ public class BeanRegistrar {
             e.printStackTrace();
             throw new RuntimeException("Failed to register bean: " + beanName, e);
         } finally {
-            // Restore original classloader
             Thread.currentThread().setContextClassLoader(originalClassLoader);
         }
+    }
+
+    public void clearEntities() {
+        System.out.println("🧹 Clearing " + registeredEntities.size() + " registered entities");
+        registeredEntities.clear();
+        registeredClasses.clear();
     }
 }
