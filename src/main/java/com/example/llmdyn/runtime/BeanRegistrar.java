@@ -83,7 +83,7 @@ public class BeanRegistrar {
                 }
             }
 
-            // Create FRESH Configuration object - this is the key fix
+            // Create FRESH Configuration object
             org.hibernate.cfg.Configuration configuration = new org.hibernate.cfg.Configuration();
 
             // Only add currently registered entities
@@ -93,6 +93,8 @@ public class BeanRegistrar {
             }
 
             org.springframework.core.env.Environment env = applicationContext.getEnvironment();
+
+            // Apply critical Hibernate properties
             configuration.setProperty("hibernate.hbm2ddl.auto",
                     env.getProperty("spring.jpa.hibernate.ddl-auto", "update"));
 
@@ -100,6 +102,15 @@ public class BeanRegistrar {
             if (dialect != null) {
                 configuration.setProperty("hibernate.dialect", dialect);
             }
+
+            // CRITICAL: Enable quoted identifiers to handle reserved keywords
+            configuration.setProperty("hibernate.globally_quoted_identifiers", "true");
+
+            // Additional properties
+            configuration.setProperty("hibernate.show_sql",
+                    env.getProperty("spring.jpa.show-sql", "false"));
+            configuration.setProperty("hibernate.format_sql",
+                    env.getProperty("spring.jpa.properties.hibernate.format_sql", "false"));
 
             javax.sql.DataSource dataSource = applicationContext.getBean(javax.sql.DataSource.class);
 
@@ -245,7 +256,27 @@ public class BeanRegistrar {
 
     public void clearEntities() {
         System.out.println("🧹 Clearing " + registeredEntities.size() + " registered entities");
+
+        DefaultListableBeanFactory beanFactory =
+                (DefaultListableBeanFactory) applicationContext.getBeanFactory();
+
+        // Remove all registered bean definitions
+        for (Class<?> clazz : new ArrayList<>(registeredClasses)) {
+            String beanName = getBeanName(clazz);
+            if (beanFactory.containsBeanDefinition(beanName)) {
+                beanFactory.removeBeanDefinition(beanName);
+            }
+            if (beanFactory.containsSingleton(beanName)) {
+                beanFactory.destroySingleton(beanName);
+            }
+        }
+
         registeredEntities.clear();
         registeredClasses.clear();
+    }
+
+    private String getBeanName(Class<?> clazz) {
+        String simpleName = clazz.getSimpleName();
+        return Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
     }
 }
