@@ -21,7 +21,7 @@ import java.util.Set;
 @Component
 public class BeanRegistrar {
     private final GenericApplicationContext applicationContext;
-    private final List<Class<?>> registeredEntities = new ArrayList<>(); // REMOVED static
+    private final List<Class<?>> registeredEntities = new ArrayList<>();
     private final Set<Class<?>> registeredClasses = new HashSet<>();
 
     public BeanRegistrar(GenericApplicationContext applicationContext) {
@@ -72,10 +72,7 @@ public class BeanRegistrar {
                     (DefaultListableBeanFactory) applicationContext.getBeanFactory();
 
             if (beanFactory.containsBean("dynamicEntityManagerFactory")) {
-                EntityManagerFactory existingEmf = applicationContext.getBean("dynamicEntityManagerFactory", EntityManagerFactory.class);
-                if (existingEmf != null && existingEmf.isOpen()) {
-                    existingEmf.close();
-                }
+                // REMOVED: existingEmf.close() - let Spring manage the lifecycle
                 beanFactory.destroySingleton("dynamicEntityManagerFactory");
                 if (beanFactory.containsBeanDefinition("dynamicEntityManagerFactory")) {
                     beanFactory.removeBeanDefinition("dynamicEntityManagerFactory");

@@ -20,8 +20,9 @@ public class DatabaseCleanupService {
     }
 
     public void clearAllTables() {
+        // Skip cleanup if EMF is already closed (will be recreated for next test)
         if (!dynamicEntityManagerFactory.isOpen()) {
-            System.out.println("⚠️  EntityManagerFactory is closed, skipping database cleanup");
+            System.out.println("⚠️  EntityManagerFactory is closed, clearing entity registry only");
             beanRegistrar.clearEntities();
             return;
         }
@@ -53,9 +54,7 @@ public class DatabaseCleanupService {
             }
         }
 
-
         // Clear entity registry for next test
         beanRegistrar.clearEntities();
     }
-
 }
