@@ -1,7 +1,6 @@
 package com.example.llmdyn.runtime;
 
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityManagerFactory;
 import org.springframework.beans.factory.support.AbstractBeanDefinition;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -71,9 +70,8 @@ public class BeanRegistrar {
             DefaultListableBeanFactory beanFactory =
                     (DefaultListableBeanFactory) applicationContext.getBeanFactory();
 
-            // Close and remove existing EntityManagerFactory
             if (beanFactory.containsBean("dynamicEntityManagerFactory")) {
-                EntityManagerFactory existingEmf = beanFactory.getBean("dynamicEntityManagerFactory", EntityManagerFactory.class);
+                jakarta.persistence.EntityManagerFactory existingEmf = beanFactory.getBean("dynamicEntityManagerFactory", jakarta.persistence.EntityManagerFactory.class);
                 if (existingEmf != null && existingEmf.isOpen()) {
                     existingEmf.close();
                 }
@@ -83,10 +81,8 @@ public class BeanRegistrar {
                 }
             }
 
-            // Create FRESH Configuration object
             org.hibernate.cfg.Configuration configuration = new org.hibernate.cfg.Configuration();
 
-            // Only add currently registered entities
             for (Class<?> entityClass : registeredEntities) {
                 System.out.println("Adding entity to fresh configuration: " + entityClass.getName());
                 configuration.addAnnotatedClass(entityClass);
@@ -94,7 +90,6 @@ public class BeanRegistrar {
 
             org.springframework.core.env.Environment env = applicationContext.getEnvironment();
 
-            // Apply critical Hibernate properties
             configuration.setProperty("hibernate.hbm2ddl.auto",
                     env.getProperty("spring.jpa.hibernate.ddl-auto", "update"));
 
@@ -103,10 +98,8 @@ public class BeanRegistrar {
                 configuration.setProperty("hibernate.dialect", dialect);
             }
 
-            // CRITICAL: Enable quoted identifiers to handle reserved keywords
             configuration.setProperty("hibernate.globally_quoted_identifiers", "true");
 
-            // Additional properties
             configuration.setProperty("hibernate.show_sql",
                     env.getProperty("spring.jpa.show-sql", "false"));
             configuration.setProperty("hibernate.format_sql",
@@ -114,7 +107,6 @@ public class BeanRegistrar {
 
             javax.sql.DataSource dataSource = applicationContext.getBean(javax.sql.DataSource.class);
 
-            // Create fresh ServiceRegistry with dynamic classloader
             org.hibernate.boot.registry.StandardServiceRegistryBuilder registryBuilder =
                     new org.hibernate.boot.registry.StandardServiceRegistryBuilder(
                             new org.hibernate.boot.registry.BootstrapServiceRegistryBuilder()
@@ -128,7 +120,7 @@ public class BeanRegistrar {
 
             org.hibernate.SessionFactory sessionFactory = configuration.buildSessionFactory(serviceRegistry);
 
-            EntityManagerFactory emf = sessionFactory.unwrap(EntityManagerFactory.class);
+            jakarta.persistence.EntityManagerFactory emf = sessionFactory.unwrap(jakarta.persistence.EntityManagerFactory.class);
 
             beanFactory.registerSingleton("dynamicEntityManagerFactory", emf);
 
@@ -136,7 +128,7 @@ public class BeanRegistrar {
                 beanFactory.getBeanDefinition("dynamicEntityManagerFactory").setPrimary(true);
             } else {
                 org.springframework.beans.factory.support.RootBeanDefinition beanDef =
-                        new org.springframework.beans.factory.support.RootBeanDefinition(EntityManagerFactory.class);
+                        new org.springframework.beans.factory.support.RootBeanDefinition(jakarta.persistence.EntityManagerFactory.class);
                 beanDef.setPrimary(true);
                 beanFactory.registerBeanDefinition("dynamicEntityManagerFactory", beanDef);
                 beanFactory.registerSingleton("dynamicEntityManagerFactory", emf);
@@ -254,13 +246,22 @@ public class BeanRegistrar {
         }
     }
 
+    public String getTableName(Class<?> entityClass) {
+        if (entityClass.isAnnotationPresent(jakarta.persistence.Table.class)) {
+            jakarta.persistence.Table table = entityClass.getAnnotation(jakarta.persistence.Table.class);
+            if (!table.name().isEmpty()) {
+                return table.name();
+            }
+        }
+        return entityClass.getSimpleName().toLowerCase();
+    }
+
     public void clearEntities() {
         System.out.println("🧹 Clearing " + registeredEntities.size() + " registered entities");
 
         DefaultListableBeanFactory beanFactory =
                 (DefaultListableBeanFactory) applicationContext.getBeanFactory();
 
-        // Remove all registered bean definitions
         for (Class<?> clazz : new ArrayList<>(registeredClasses)) {
             String beanName = getBeanName(clazz);
             if (beanFactory.containsBeanDefinition(beanName)) {
@@ -278,5 +279,9 @@ public class BeanRegistrar {
     private String getBeanName(Class<?> clazz) {
         String simpleName = clazz.getSimpleName();
         return Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
+    }
+
+    public List<Class<?>> getRegisteredEntities() {
+        return new ArrayList<>(registeredEntities);
     }
 }
