@@ -30,10 +30,24 @@ public class DynamicTestExecutionService {
 
         Object actualResult;
 
+        // Derive simple bean name from full class name if needed
+        String simpleBeanName = beanName;
+        String fullClassName = beanName;
+
+        if (beanName.contains(".")) {
+            // It's a full class name - extract simple bean name
+            String className = beanName.substring(beanName.lastIndexOf('.') + 1);
+            simpleBeanName = Character.toLowerCase(className.charAt(0)) + className.substring(1);
+        } else {
+            // It's a simple name - derive full class name
+            String className = Character.toUpperCase(beanName.charAt(0)) + beanName.substring(1);
+            fullClassName = "com.example.llmdyn.dynamic.utils." + className;
+        }
+
         // Check if bean exists in Spring context
-        if (applicationContext.containsBean(beanName)) {
+        if (applicationContext.containsBean(simpleBeanName)) {
             // It's a Spring bean - invoke instance method
-            Object bean = applicationContext.getBean(beanName);
+            Object bean = applicationContext.getBean(simpleBeanName);
             System.out.println("Found bean: " + bean.getClass().getName());
 
             Class<?> clazz = bean.getClass();
@@ -41,14 +55,24 @@ public class DynamicTestExecutionService {
             Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
             actualResult = method.invoke(bean, convertedArgs);
         } else {
-            // Not a bean - invoke static method directly
-            String fullClassName = "com.example.llmdyn.dynamic." + beanName;
-            Class<?> clazz = Class.forName(fullClassName);
-            System.out.println("Not a bean, calling static method on: " + clazz.getName());
+            // Not a bean - use fullClassName for static methods
+            try {
+                Class<?> clazz = Class.forName(fullClassName);
+                System.out.println("Not a bean, calling static method on: " + clazz.getName());
 
-            Method method = findMethod(clazz, methodName, args);
-            Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
-            actualResult = method.invoke(null, convertedArgs); // null = static method call
+                Method method = findMethod(clazz, methodName, args);
+                Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
+                actualResult = method.invoke(null, convertedArgs);
+            } catch (ClassNotFoundException e) {
+                // Try service package
+                fullClassName = fullClassName.replace(".utils.", ".service.");
+                Class<?> clazz = Class.forName(fullClassName);
+                System.out.println("Not a bean, calling static method on: " + clazz.getName());
+
+                Method method = findMethod(clazz, methodName, args);
+                Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
+                actualResult = method.invoke(null, convertedArgs);
+            }
         }
 
         if (actualResult instanceof Optional) {
