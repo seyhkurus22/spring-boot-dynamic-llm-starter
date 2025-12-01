@@ -96,6 +96,7 @@ public class DynamicTestExecutionService {
         return new TestResult(actualResult, expectedResult, success);
     }
 
+
     private boolean compareResults(Object actual, Object expected) {
         if (expected == null) {
             return actual == null;
@@ -104,14 +105,31 @@ public class DynamicTestExecutionService {
             return false;
         }
 
+        // Primitives
         if (isPrimitive(actual) && isPrimitive(expected)) {
             return comparePrimitives(actual, expected);
         }
 
+        // Arrays vs Lists normalization
+        boolean actualIsArray = isArray(actual);
+        boolean expectedIsArray = isArray(expected);
+
+        if (actualIsArray && expected instanceof List) {
+            return compareLists((List<?>) expected, arrayToList(actual));
+        }
+        if (expectedIsArray && actual instanceof List) {
+            return compareLists(arrayToList(expected), (List<?>) actual);
+        }
+        if (actualIsArray && expectedIsArray) {
+            return compareLists(arrayToList(expected), arrayToList(actual));
+        }
+
+        // Lists
         if (expected instanceof List && actual instanceof List) {
             return compareLists((List<?>) expected, (List<?>) actual);
         }
 
+        // Fallback to object field comparison
         Map<String, Object> actualMap = objectMapper.convertValue(actual, Map.class);
         Map<String, Object> expectedMap = objectMapper.convertValue(expected, Map.class);
 
@@ -127,6 +145,54 @@ public class DynamicTestExecutionService {
                 obj instanceof Number ||
                 obj instanceof Boolean ||
                 obj instanceof Character;
+    }
+
+    private boolean isArray(Object obj) {
+        return obj != null && obj.getClass().isArray();
+    }
+
+
+    private List<?> arrayToList(Object array) {
+        if (array instanceof int[]) {
+            return Arrays.stream((int[]) array).boxed().collect(Collectors.toList());
+        } else if (array instanceof long[]) {
+            long[] a = (long[]) array;
+            List<Long> list = new ArrayList<>(a.length);
+            for (long v : a) list.add(v);
+            return list;
+        } else if (array instanceof double[]) {
+            double[] a = (double[]) array;
+            List<Double> list = new ArrayList<>(a.length);
+            for (double v : a) list.add(v);
+            return list;
+        } else if (array instanceof float[]) {
+            float[] a = (float[]) array;
+            List<Float> list = new ArrayList<>(a.length);
+            for (float v : a) list.add(v);
+            return list;
+        } else if (array instanceof short[]) {
+            short[] a = (short[]) array;
+            List<Short> list = new ArrayList<>(a.length);
+            for (short v : a) list.add(v);
+            return list;
+        } else if (array instanceof byte[]) {
+            byte[] a = (byte[]) array;
+            List<Byte> list = new ArrayList<>(a.length);
+            for (byte v : a) list.add(v);
+            return list;
+        } else if (array instanceof char[]) {
+            char[] a = (char[]) array;
+            List<Character> list = new ArrayList<>(a.length);
+            for (char v : a) list.add(v);
+            return list;
+        } else if (array instanceof boolean[]) {
+            boolean[] a = (boolean[]) array;
+            List<Boolean> list = new ArrayList<>(a.length);
+            for (boolean v : a) list.add(v);
+            return list;
+        } else {
+            return Arrays.asList((Object[]) array);
+        }
     }
 
     private boolean comparePrimitives(Object actual, Object expected) {
