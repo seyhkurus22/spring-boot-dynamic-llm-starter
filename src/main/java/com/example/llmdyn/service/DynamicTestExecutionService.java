@@ -73,6 +73,7 @@ public class DynamicTestExecutionService {
             actualResult = method.invoke(null, convertedArgs);
         }
 
+        // ✅ KEEP THIS - handles Optional<T> from repository methods
         if (actualResult instanceof Optional) {
             Optional<?> opt = (Optional<?>) actualResult;
             actualResult = opt.orElse(null);
@@ -81,7 +82,6 @@ public class DynamicTestExecutionService {
         boolean success = compareResults(actualResult, expectedResult);
         return new TestResult(actualResult, expectedResult, success);
     }
-
     private boolean compareResults(Object actual, Object expected) {
         if (expected == null) {
             return actual == null;
@@ -394,7 +394,7 @@ public class DynamicTestExecutionService {
                     Object convertedValue = convertValue(value, paramType);
                     setter.invoke(instance, convertedValue);
                 } catch (NoSuchMethodException e) {
-                    System.err.println("No setter found for field: " + fieldName);
+                    System.out.println("No setter found for field: " + fieldName);
                 }
             }
             return instance;
