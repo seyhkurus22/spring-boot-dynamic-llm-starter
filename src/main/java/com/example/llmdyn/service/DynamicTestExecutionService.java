@@ -27,6 +27,10 @@ public class DynamicTestExecutionService {
 
     public TestResult executeTest(String beanName, String methodName, Object[] args, Object expectedResult) throws Exception {
         System.out.println("Looking for bean: " + beanName);
+        System.out.println("Executing: " + methodName + " with args: " + Arrays.toString(args) +
+                " (types: " + Arrays.stream(args != null ? args : new Object[0])
+                .map(a -> a != null ? a.getClass().getSimpleName() : "null")
+                .collect(Collectors.joining(", ")) + ")");
 
         Object actualResult;
 
@@ -39,24 +43,34 @@ public class DynamicTestExecutionService {
 
         if (applicationContext.containsBean(simpleBeanName)) {
             Object bean = applicationContext.getBean(simpleBeanName);
-            System.out.println("Found bean: " + bean.getClass().getName());
+            System.out.println("✅ Found bean: " + bean.getClass().getName());
 
             Class<?> clazz = bean.getClass();
             Method method = findMethod(clazz, methodName, args);
             Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
             actualResult = method.invoke(bean, convertedArgs);
         } else {
+            System.out.println("❌ Bean not found, searching for non-bean class...");
             Class<?> clazz = null;
 
             if (beanName.contains(".")) {
+                System.out.println("Attempting to load fully qualified class: " + beanName);
                 clazz = Class.forName(beanName);
             } else {
                 BeanRegistrar beanRegistrar = applicationContext.getBean(BeanRegistrar.class);
                 String className = Character.toUpperCase(beanName.charAt(0)) + beanName.substring(1);
 
-                for (Class<?> nonBeanClass : beanRegistrar.getRegisteredNonBeans()) {
+                List<Class<?>> registeredNonBeans = beanRegistrar.getRegisteredNonBeans();
+                System.out.println("📋 Registered non-beans (" + registeredNonBeans.size() + "):");
+                for (Class<?> c : registeredNonBeans) {
+                    System.out.println("  - " + c.getSimpleName() + " (" + c.getName() + ")");
+                }
+
+                for (Class<?> nonBeanClass : registeredNonBeans) {
+                    System.out.println("Comparing: " + nonBeanClass.getSimpleName() + " with " + className);
                     if (nonBeanClass.getSimpleName().equals(className)) {
                         clazz = nonBeanClass;
+                        System.out.println("✅ Match found!");
                         break;
                     }
                 }
@@ -66,14 +80,13 @@ public class DynamicTestExecutionService {
                 }
             }
 
-            System.out.println("Not a bean, calling static method on: " + clazz.getName());
+            System.out.println("✅ Not a bean, calling static method on: " + clazz.getName());
 
             Method method = findMethod(clazz, methodName, args);
             Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
             actualResult = method.invoke(null, convertedArgs);
         }
 
-        // ✅ KEEP THIS - handles Optional<T> from repository methods
         if (actualResult instanceof Optional) {
             Optional<?> opt = (Optional<?>) actualResult;
             actualResult = opt.orElse(null);
@@ -82,6 +95,7 @@ public class DynamicTestExecutionService {
         boolean success = compareResults(actualResult, expectedResult);
         return new TestResult(actualResult, expectedResult, success);
     }
+
     private boolean compareResults(Object actual, Object expected) {
         if (expected == null) {
             return actual == null;
