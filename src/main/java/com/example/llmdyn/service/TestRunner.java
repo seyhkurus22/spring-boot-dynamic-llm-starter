@@ -49,13 +49,18 @@ public class TestRunner {
 
         for (File testFile : testFiles) {
             String fileName = testFile.getName();
-            System.out.println("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            System.out.println("\n━━━━━━━���━━━━━━━━━���━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
             System.out.println("📄 Executing: " + fileName);
             System.out.println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 
             try {
+                // 1. Execute test case (which should generate, compile, and register dynamic entities)
                 TestCaseExecutorService.TestCaseResult result =
                         testCaseExecutorService.executeTestCase(fileName);
+
+                // 2. Clear entities and recreate EntityManagerFactory AFTER registration
+                beanRegistrar.clearEntities();
+                beanRegistrar.recreateEntityManagerFactory();
 
                 int passed = result.getPassed();
                 int failed = result.getFailed();
@@ -148,7 +153,7 @@ public class TestRunner {
     private void printFinalReport(List<Map<String, Object>> results, int totalPassed, int totalFailed) {
         System.out.println("\n\n╔════════════════════════════════════════════════════╗");
         System.out.println("║          FINAL TEST EXECUTION REPORT               ║");
-        System.out.println("╚════════════════════════════════════════════════════╝\n");
+        System.out.println("╚═══════���════════════════════════════════════════════╝\n");
 
         for (Map<String, Object> result : results) {
             String fileName = (String) result.get("fileName");
