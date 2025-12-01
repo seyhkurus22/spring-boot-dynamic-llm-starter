@@ -97,12 +97,20 @@ public class DynamicTestExecutionService {
     }
 
 
+
     private boolean compareResults(Object actual, Object expected) {
         if (expected == null) {
             return actual == null;
         }
         if (actual == null) {
             return false;
+        }
+
+        if (actual instanceof Optional) {
+            actual = ((Optional<?>) actual).orElse(null);
+        }
+        if (expected instanceof Optional) {
+            expected = ((Optional<?>) expected).orElse(null);
         }
 
         // Primitives
@@ -132,13 +140,9 @@ public class DynamicTestExecutionService {
         // Fallback to object field comparison
         Map<String, Object> actualMap = objectMapper.convertValue(actual, Map.class);
         Map<String, Object> expectedMap = objectMapper.convertValue(expected, Map.class);
-
-        System.out.println("=== Comparing Results ===");
-        System.out.println("Expected Map: " + expectedMap);
-        System.out.println("Actual Map: " + actualMap);
-
         return compareMapFields(expectedMap, actualMap);
     }
+
 
     private boolean isPrimitive(Object obj) {
         return obj instanceof String ||
@@ -147,47 +151,47 @@ public class DynamicTestExecutionService {
                 obj instanceof Character;
     }
 
+
     private boolean isArray(Object obj) {
         return obj != null && obj.getClass().isArray();
     }
 
-
     private List<?> arrayToList(Object array) {
         if (array instanceof int[]) {
-            return Arrays.stream((int[]) array).boxed().collect(Collectors.toList());
+            return Arrays.stream((int[]) array).boxed().collect(java.util.stream.Collectors.toList());
         } else if (array instanceof long[]) {
             long[] a = (long[]) array;
-            List<Long> list = new ArrayList<>(a.length);
+            java.util.List<Long> list = new java.util.ArrayList<>(a.length);
             for (long v : a) list.add(v);
             return list;
         } else if (array instanceof double[]) {
             double[] a = (double[]) array;
-            List<Double> list = new ArrayList<>(a.length);
+            java.util.List<Double> list = new java.util.ArrayList<>(a.length);
             for (double v : a) list.add(v);
             return list;
         } else if (array instanceof float[]) {
             float[] a = (float[]) array;
-            List<Float> list = new ArrayList<>(a.length);
+            java.util.List<Float> list = new java.util.ArrayList<>(a.length);
             for (float v : a) list.add(v);
             return list;
         } else if (array instanceof short[]) {
             short[] a = (short[]) array;
-            List<Short> list = new ArrayList<>(a.length);
+            java.util.List<Short> list = new java.util.ArrayList<>(a.length);
             for (short v : a) list.add(v);
             return list;
         } else if (array instanceof byte[]) {
             byte[] a = (byte[]) array;
-            List<Byte> list = new ArrayList<>(a.length);
+            java.util.List<Byte> list = new java.util.ArrayList<>(a.length);
             for (byte v : a) list.add(v);
             return list;
         } else if (array instanceof char[]) {
             char[] a = (char[]) array;
-            List<Character> list = new ArrayList<>(a.length);
+            java.util.List<Character> list = new java.util.ArrayList<>(a.length);
             for (char v : a) list.add(v);
             return list;
         } else if (array instanceof boolean[]) {
             boolean[] a = (boolean[]) array;
-            List<Boolean> list = new ArrayList<>(a.length);
+            java.util.List<Boolean> list = new java.util.ArrayList<>(a.length);
             for (boolean v : a) list.add(v);
             return list;
         } else {
