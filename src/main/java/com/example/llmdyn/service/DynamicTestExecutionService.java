@@ -1,5 +1,7 @@
 package com.example.llmdyn.service;
 
+import com.example.llmdyn.runtime.BeanRegistrar;
+import com.example.llmdyn.runtime.DynamicClassLoader;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -32,16 +34,11 @@ public class DynamicTestExecutionService {
 
         // Derive simple bean name from full class name if needed
         String simpleBeanName = beanName;
-        String fullClassName = beanName;
 
         if (beanName.contains(".")) {
             // It's a full class name - extract simple bean name
             String className = beanName.substring(beanName.lastIndexOf('.') + 1);
             simpleBeanName = Character.toLowerCase(className.charAt(0)) + className.substring(1);
-        } else {
-            // It's a simple name - derive full class name
-            String className = Character.toUpperCase(beanName.charAt(0)) + beanName.substring(1);
-            fullClassName = "com.example.llmdyn.dynamic.utils." + className;
         }
 
         // Check if bean exists in Spring context
@@ -55,24 +52,51 @@ public class DynamicTestExecutionService {
             Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
             actualResult = method.invoke(bean, convertedArgs);
         } else {
-            // Not a bean - use fullClassName for static methods
-            try {
-                Class<?> clazz = Class.forName(fullClassName);
-                System.out.println("Not a bean, calling static method on: " + clazz.getName());
+            // Not a bean - try to load the class
+            Class<?> clazz = null;
 
-                Method method = findMethod(clazz, methodName, args);
-                Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
-                actualResult = method.invoke(null, convertedArgs);
-            } catch (ClassNotFoundException e) {
-                // Try service package
-                fullClassName = fullClassName.replace(".utils.", ".service.");
-                Class<?> clazz = Class.forName(fullClassName);
-                System.out.println("Not a bean, calling static method on: " + clazz.getName());
+            if (beanName.contains(".")) {
+                // Already a full class name - try to load it directly
+                try {
+                    clazz = Class.forName(beanName);
+                } catch (ClassNotFoundException e) {
+                    // Try from DynamicClassLoader
+                    DynamicClassLoader dynamicClassLoader = applicationContext.getBean(DynamicClassLoader.class);
+                    clazz = dynamicClassLoader.loadClass(beanName);
+                }
+            } else {
+                // Simple name - search in registered entities
+                BeanRegistrar beanRegistrar = applicationContext.getBean(BeanRegistrar.class);
+                String className = Character.toUpperCase(beanName.charAt(0)) + beanName.substring(1);
 
-                Method method = findMethod(clazz, methodName, args);
-                Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
-                actualResult = method.invoke(null, convertedArgs);
+                // Search in all registered entities (includes utility classes)
+                for (Class<?> registeredClass : beanRegistrar.getRegisteredEntities()) {
+                    if (registeredClass.getSimpleName().equals(className)) {
+                        clazz = registeredClass;
+                        break;
+                    }
+                }
+
+                if (clazz == null) {
+                    // Try loading with DynamicClassLoader as last resort
+                    DynamicClassLoader dynamicClassLoader = applicationContext.getBean(DynamicClassLoader.class);
+                    try {
+                        clazz = dynamicClassLoader.loadClass("com.example.llmdyn.dynamic.utils." + className);
+                    } catch (ClassNotFoundException e) {
+                        try {
+                            clazz = dynamicClassLoader.loadClass("com.example.llmdyn.dynamic.service." + className);
+                        } catch (ClassNotFoundException ex) {
+                            throw new ClassNotFoundException("Class not found: " + className);
+                        }
+                    }
+                }
             }
+
+            System.out.println("Not a bean, calling static method on: " + clazz.getName());
+
+            Method method = findMethod(clazz, methodName, args);
+            Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
+            actualResult = method.invoke(null, convertedArgs);
         }
 
         if (actualResult instanceof Optional) {
@@ -275,7 +299,6 @@ public class DynamicTestExecutionService {
 
             Class<?> argType = args[i].getClass();
 
-            // Handle List -> Array parameter matching
             if (paramTypes[i].isArray() && args[i] instanceof List) {
                 continue;
             }
@@ -359,7 +382,6 @@ public class DynamicTestExecutionService {
 
         Object[] converted = new Object[args.length];
         for (int i = 0; i < args.length; i++) {
-            // Handle List -> Array conversion
             if (paramTypes[i].isArray() && args[i] instanceof List) {
                 converted[i] = convertListToArray((List<?>) args[i], paramTypes[i].getComponentType());
             } else if (args[i] instanceof Map && !paramTypes[i].isAssignableFrom(Map.class)) {
