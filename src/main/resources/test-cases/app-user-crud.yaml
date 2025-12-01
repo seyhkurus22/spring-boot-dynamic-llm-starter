@@ -1,4 +1,4 @@
-prompt: "Write a JPA entity class for a table called \"app_user\" CREATE TABLE app_user ( id SERIAL PRIMARY KEY, username VARCHAR(100) NOT NULL UNIQUE, email VARCHAR(255) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ); and repository service and controller for crud operations"
+prompt: "Write a JPA entity class for a table called \"app_user\" CREATE TABLE app_user ( id SERIAL PRIMARY KEY, username VARCHAR(255) NOT NULL, email VARCHAR(255) NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.AppUserService"
 tests:
   - methodName: "createAppUser"
@@ -6,12 +6,14 @@ tests:
       - username: "johndoe"
         email: "john@example.com"
     expectedResult:
+      id: 1
       username: "johndoe"
       email: "john@example.com"
 
   - methodName: "getAppUserById"
     args: [1]
     expectedResult:
+      id: 1
       username: "johndoe"
       email: "john@example.com"
 
@@ -21,6 +23,8 @@ tests:
         username: "johndoe"
         email: "john.doe@example.com"
     expectedResult:
+      id: 1
+      username: "johndoe"
       email: "john.doe@example.com"
 
   - methodName: "deleteAppUser"

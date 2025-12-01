@@ -6,6 +6,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.LocalDate;
 import java.util.*;
@@ -26,15 +27,30 @@ public class DynamicTestExecutionService {
 
     public TestResult executeTest(String beanName, String methodName, Object[] args, Object expectedResult) throws Exception {
         System.out.println("Looking for bean: " + beanName);
-        Object bean = applicationContext.getBean(beanName);
-        System.out.println("Found bean: " + bean.getClass().getName());
 
-        Class<?> clazz = bean.getClass();
-        Method method = findMethod(clazz, methodName, args);
-        Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
-        Object actualResult = method.invoke(bean, convertedArgs);
+        Object actualResult;
 
-        // Unwrap Optional if present (CRITICAL for JPA methods like findById)
+        // Check if bean exists in Spring context
+        if (applicationContext.containsBean(beanName)) {
+            // It's a Spring bean - invoke instance method
+            Object bean = applicationContext.getBean(beanName);
+            System.out.println("Found bean: " + bean.getClass().getName());
+
+            Class<?> clazz = bean.getClass();
+            Method method = findMethod(clazz, methodName, args);
+            Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
+            actualResult = method.invoke(bean, convertedArgs);
+        } else {
+            // Not a bean - invoke static method directly
+            String fullClassName = "com.example.llmdyn.dynamic." + beanName;
+            Class<?> clazz = Class.forName(fullClassName);
+            System.out.println("Not a bean, calling static method on: " + clazz.getName());
+
+            Method method = findMethod(clazz, methodName, args);
+            Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
+            actualResult = method.invoke(null, convertedArgs); // null = static method call
+        }
+
         if (actualResult instanceof Optional) {
             Optional<?> opt = (Optional<?>) actualResult;
             actualResult = opt.orElse(null);
@@ -52,17 +68,14 @@ public class DynamicTestExecutionService {
             return false;
         }
 
-        // Handle primitives and wrapper types FIRST (before Map conversion)
         if (isPrimitive(actual) && isPrimitive(expected)) {
             return comparePrimitives(actual, expected);
         }
 
-        // Handle List comparison
         if (expected instanceof List && actual instanceof List) {
             return compareLists((List<?>) expected, (List<?>) actual);
         }
 
-        // Convert both to maps for consistent comparison (only for complex objects)
         Map<String, Object> actualMap = objectMapper.convertValue(actual, Map.class);
         Map<String, Object> expectedMap = objectMapper.convertValue(expected, Map.class);
 
@@ -81,12 +94,10 @@ public class DynamicTestExecutionService {
     }
 
     private boolean comparePrimitives(Object actual, Object expected) {
-        // Handle numeric comparisons
         if (actual instanceof Number && expected instanceof Number) {
             return compareNumbers((Number) expected, (Number) actual);
         }
 
-        // Handle string comparisons
         if (actual instanceof String || expected instanceof String) {
             return String.valueOf(actual).equals(String.valueOf(expected));
         }
@@ -104,13 +115,11 @@ public class DynamicTestExecutionService {
             Object expectedItem = expected.get(i);
             Object actualItem = actual.get(i);
 
-            // Convert both to maps for comparison
             if (expectedItem instanceof Map) {
                 Map<String, Object> expectedMap = (Map<String, Object>) expectedItem;
                 Map<String, Object> actualMap = objectMapper.convertValue(actualItem, Map.class);
 
                 if (!compareMapFields(expectedMap, actualMap)) {
-                    System.out.println("List item " + i + " comparison failed");
                     return false;
                 }
             } else if (!Objects.equals(expectedItem, actualItem)) {
@@ -143,23 +152,18 @@ public class DynamicTestExecutionService {
             System.out.println("    Actual: " + actualValue + " (type: " +
                     (actualValue != null ? actualValue.getClass().getSimpleName() : "null") + ")");
 
-            // Handle numeric comparisons
             if (isNumeric(actualValue) && isNumeric(expectedValue)) {
                 boolean match = compareNumbers((Number) expectedValue, (Number) actualValue);
                 System.out.println("    Number comparison: " + (match ? "✓ PASS" : "❌ FAIL"));
                 if (!match) {
                     return false;
                 }
-            }
-            // Handle nested maps
-            else if (expectedValue instanceof Map && actualValue instanceof Map) {
+            } else if (expectedValue instanceof Map && actualValue instanceof Map) {
                 if (!compareMapFields((Map<String, Object>) expectedValue, (Map<String, Object>) actualValue)) {
                     System.out.println("    ❌ Nested map comparison failed");
                     return false;
                 }
-            }
-            // Direct comparison
-            else {
+            } else {
                 boolean match = Objects.equals(actualValue, expectedValue);
                 System.out.println("    Direct comparison: " + (match ? "✓ PASS" : "❌ FAIL"));
                 if (!match) {
@@ -247,6 +251,11 @@ public class DynamicTestExecutionService {
 
             Class<?> argType = args[i].getClass();
 
+            // Handle List -> Array parameter matching
+            if (paramTypes[i].isArray() && args[i] instanceof List) {
+                continue;
+            }
+
             if (argType == LinkedHashMap.class || argType == HashMap.class) {
                 if (!paramTypes[i].isPrimitive() && !isWrapperType(paramTypes[i])) {
                     continue;
@@ -326,13 +335,28 @@ public class DynamicTestExecutionService {
 
         Object[] converted = new Object[args.length];
         for (int i = 0; i < args.length; i++) {
-            if (args[i] instanceof Map && !paramTypes[i].isAssignableFrom(Map.class)) {
+            // Handle List -> Array conversion
+            if (paramTypes[i].isArray() && args[i] instanceof List) {
+                converted[i] = convertListToArray((List<?>) args[i], paramTypes[i].getComponentType());
+            } else if (args[i] instanceof Map && !paramTypes[i].isAssignableFrom(Map.class)) {
                 converted[i] = convertMapToObject((Map<?, ?>) args[i], paramTypes[i]);
             } else {
                 converted[i] = convertValue(args[i], paramTypes[i]);
             }
         }
         return converted;
+    }
+
+    private Object convertListToArray(List<?> list, Class<?> componentType) {
+        if (componentType == int.class) {
+            return list.stream().mapToInt(o -> ((Number) o).intValue()).toArray();
+        } else if (componentType == Integer.class) {
+            return list.stream().map(o -> ((Number) o).intValue()).toArray(Integer[]::new);
+        } else if (componentType == String.class) {
+            return list.toArray(new String[0]);
+        } else {
+            return list.toArray();
+        }
     }
 
     private Object convertMapToObject(Map<?, ?> map, Class<?> targetType) {
@@ -344,27 +368,18 @@ public class DynamicTestExecutionService {
                 Object value = entry.getValue();
 
                 try {
-                    java.lang.reflect.Field field = targetType.getDeclaredField(fieldName);
-                    field.setAccessible(true);
-
-                    Object convertedValue = convertValue(value, field.getType());
-                    field.set(instance, convertedValue);
-                } catch (NoSuchFieldException e) {
-                    String setterName = "set" + Character.toUpperCase(fieldName.charAt(0)) +
-                            fieldName.substring(1);
-                    try {
-                        Method setter = findSetterMethod(targetType, setterName, value);
-                        Object convertedValue = convertValue(value, setter.getParameterTypes()[0]);
-                        setter.invoke(instance, convertedValue);
-                    } catch (Exception ignored) {
-                        System.out.println("Could not set field: " + fieldName);
-                    }
+                    String setterName = "set" + Character.toUpperCase(fieldName.charAt(0)) + fieldName.substring(1);
+                    Method setter = findSetterMethod(targetType, setterName, value);
+                    Class<?> paramType = setter.getParameterTypes()[0];
+                    Object convertedValue = convertValue(value, paramType);
+                    setter.invoke(instance, convertedValue);
+                } catch (NoSuchMethodException e) {
+                    System.err.println("No setter found for field: " + fieldName);
                 }
             }
             return instance;
         } catch (Exception e) {
-            System.err.println("Failed to convert map to " + targetType.getName() + ": " + e.getMessage());
-            return map;
+            throw new RuntimeException("Failed to convert map to object: " + targetType, e);
         }
     }
 
@@ -374,7 +389,7 @@ public class DynamicTestExecutionService {
                 return method;
             }
         }
-        throw new NoSuchMethodException("Setter not found: " + setterName);
+        throw new NoSuchMethodException("No setter found: " + setterName);
     }
 
     private Object convertValue(Object value, Class<?> targetType) {
@@ -382,34 +397,26 @@ public class DynamicTestExecutionService {
             return value;
         }
 
-        if ((targetType == Long.class || targetType == long.class) && value instanceof Integer) {
-            return ((Integer) value).longValue();
-        }
-
-        if (targetType == Long.class || targetType == long.class) {
-            return ((Number) value).longValue();
-        }
-        if (targetType == Integer.class || targetType == int.class) {
-            return ((Number) value).intValue();
-        }
-        if (targetType == Double.class || targetType == double.class) {
-            return ((Number) value).doubleValue();
-        }
-        if (targetType == Float.class || targetType == float.class) {
-            return ((Number) value).floatValue();
+        if (targetType == LocalDate.class && value instanceof String) {
+            return LocalDate.parse((String) value);
         }
 
         if (targetType == java.math.BigDecimal.class) {
             if (value instanceof Number) {
                 return new java.math.BigDecimal(value.toString());
-            }
-            if (value instanceof String) {
+            } else if (value instanceof String) {
                 return new java.math.BigDecimal((String) value);
             }
         }
 
-        if (targetType == LocalDate.class && value instanceof String) {
-            return LocalDate.parse((String) value);
+        if (targetType == int.class || targetType == Integer.class) {
+            return ((Number) value).intValue();
+        }
+        if (targetType == long.class || targetType == Long.class) {
+            return ((Number) value).longValue();
+        }
+        if (targetType == double.class || targetType == Double.class) {
+            return ((Number) value).doubleValue();
         }
 
         return value;
