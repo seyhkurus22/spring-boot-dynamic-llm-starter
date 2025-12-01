@@ -84,8 +84,12 @@ public class BeanRegistrar {
             org.hibernate.cfg.Configuration configuration = new org.hibernate.cfg.Configuration();
 
             for (Class<?> entityClass : registeredEntities) {
-                System.out.println("Adding entity to fresh configuration: " + entityClass.getName());
-                configuration.addAnnotatedClass(entityClass);
+                try {
+                    System.out.println("Adding entity to fresh configuration: " + entityClass.getName());
+                    configuration.addAnnotatedClass(entityClass);
+                } catch (Exception e) {
+                    System.err.println("Failed to add entity class: " + entityClass.getName() + ", skipping: " + e.getMessage());
+                }
             }
 
             org.springframework.core.env.Environment env = applicationContext.getEnvironment();
