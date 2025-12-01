@@ -24,6 +24,7 @@ public class BeanRegistrar {
     private final GenericApplicationContext applicationContext;
     private final List<Class<?>> registeredEntities = new ArrayList<>();
     private final Set<Class<?>> registeredClasses = new HashSet<>();
+    private final List<Class<?>> registeredNonBeans = new ArrayList<>();
     private jakarta.persistence.EntityManagerFactory currentEmf = null;
 
     public BeanRegistrar(GenericApplicationContext applicationContext) {
@@ -31,7 +32,6 @@ public class BeanRegistrar {
     }
 
     public void registerBean(Class<?> clazz, String beanName) {
-        // Skip exception classes
         if (Exception.class.isAssignableFrom(clazz) || RuntimeException.class.isAssignableFrom(clazz)) {
             System.out.println("⚠️ Skipping exception: " + clazz.getSimpleName());
             return;
@@ -58,7 +58,8 @@ public class BeanRegistrar {
             registerGenericBean(clazz, beanName);
             registeredClasses.add(clazz);
         } else {
-            System.out.println("⏭️ Skipping non-bean: " + clazz.getSimpleName() + " (no Spring annotations)");
+            System.out.println("✅ Tracking non-bean class: " + clazz.getSimpleName());
+            registeredNonBeans.add(clazz);
         }
     }
 
@@ -90,7 +91,6 @@ public class BeanRegistrar {
             DefaultListableBeanFactory beanFactory =
                     (DefaultListableBeanFactory) applicationContext.getBeanFactory();
 
-            // Close old EMF only if we're creating a new one
             if (currentEmf != null && currentEmf.isOpen()) {
                 System.out.println("Closing previous EntityManagerFactory");
                 currentEmf.close();
@@ -145,13 +145,10 @@ public class BeanRegistrar {
             org.hibernate.SessionFactory sessionFactory = configuration.buildSessionFactory(serviceRegistry);
             jakarta.persistence.EntityManagerFactory emf = sessionFactory.unwrap(jakarta.persistence.EntityManagerFactory.class);
 
-            // Store reference
             currentEmf = emf;
 
-            // Register as singleton - this is sufficient
             beanFactory.registerSingleton("dynamicEntityManagerFactory", emf);
 
-            // Update JpaTransactionManager with new EMF
             try {
                 JpaTransactionManager transactionManager = applicationContext.getBean(JpaTransactionManager.class);
                 transactionManager.setEntityManagerFactory(emf);
@@ -285,7 +282,6 @@ public class BeanRegistrar {
         DefaultListableBeanFactory beanFactory =
                 (DefaultListableBeanFactory) applicationContext.getBeanFactory();
 
-        // Remove bean definitions (repositories, services, controllers)
         for (Class<?> clazz : new ArrayList<>(registeredClasses)) {
             String beanName = getBeanName(clazz);
             if (beanFactory.containsBeanDefinition(beanName)) {
@@ -296,9 +292,9 @@ public class BeanRegistrar {
             }
         }
 
-        // Clear lists - EMF will be recreated in next step
         registeredEntities.clear();
         registeredClasses.clear();
+        registeredNonBeans.clear();
     }
 
     private String getBeanName(Class<?> clazz) {
@@ -308,6 +304,10 @@ public class BeanRegistrar {
 
     public List<Class<?>> getRegisteredEntities() {
         return new ArrayList<>(registeredEntities);
+    }
+
+    public List<Class<?>> getRegisteredNonBeans() {
+        return new ArrayList<>(registeredNonBeans);
     }
 
     private static class MultiClassLoader extends ClassLoader {
