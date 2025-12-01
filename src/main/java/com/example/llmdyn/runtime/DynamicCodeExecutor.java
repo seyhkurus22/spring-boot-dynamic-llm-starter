@@ -1,3 +1,4 @@
+// Java
 package com.example.llmdyn.runtime;
 
 import jakarta.persistence.Entity;
@@ -23,9 +24,10 @@ public class DynamicCodeExecutor {
         return this.currentClassLoader;
     }
 
-    public DynamicCodeExecutor(GenericApplicationContext ctx) {
+    // Use the shared, Spring-managed BeanRegistrar
+    public DynamicCodeExecutor(GenericApplicationContext ctx, BeanRegistrar beanRegistrar) {
         this.applicationContext = ctx;
-        this.beanRegistrar = new BeanRegistrar(ctx);
+        this.beanRegistrar = beanRegistrar;
     }
 
     public String compileLoadAndRegister(String fullClassName, String sourceCode, Path baseOutputDir) throws Exception {
@@ -112,7 +114,7 @@ public class DynamicCodeExecutor {
             beanRegistrar.registerBean(entry.getValue(), beanName);
         }
 
-        // Step 4: Register other beans (services, controllers, etc.)
+        // Step 4: Register other beans (services, controllers, etc.) or track non-beans
         for (Map.Entry<String, Class<?>> entry : others) {
             String beanName = generateBeanName(entry.getValue());
             beanRegistrar.registerBean(entry.getValue(), beanName);
