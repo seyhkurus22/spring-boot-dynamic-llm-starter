@@ -58,15 +58,22 @@ public class BeanRegistrar {
     }
 
     public void recreateEntityManagerFactory() {
+        if (registeredEntities.isEmpty()) {
+            return; // Skip if no entities to avoid closing EMF
+        }
         System.out.println("Recreating EntityManagerFactory with " + registeredEntities.size() + " entities");
 
+        // Collect all unique classloaders from registered entities
+        Set<ClassLoader> classLoaders = new HashSet<>();
+        for (Class<?> entityClass : registeredEntities) {
+            classLoaders.add(entityClass.getClassLoader());
+        }
+        classLoaders.add(this.getClass().getClassLoader()); // Include default
+
+        MultiClassLoader multiClassLoader = new MultiClassLoader(new ArrayList<>(classLoaders));
+        Thread.currentThread().setContextClassLoader(multiClassLoader);
+
         try {
-            ClassLoader dynamicClassLoader = registeredEntities.isEmpty() ?
-                    this.getClass().getClassLoader() :
-                    registeredEntities.get(0).getClassLoader();
-
-            Thread.currentThread().setContextClassLoader(dynamicClassLoader);
-
             DefaultListableBeanFactory beanFactory =
                     (DefaultListableBeanFactory) applicationContext.getBeanFactory();
 
@@ -114,7 +121,7 @@ public class BeanRegistrar {
             org.hibernate.boot.registry.StandardServiceRegistryBuilder registryBuilder =
                     new org.hibernate.boot.registry.StandardServiceRegistryBuilder(
                             new org.hibernate.boot.registry.BootstrapServiceRegistryBuilder()
-                                    .applyClassLoader(dynamicClassLoader)
+                                    .applyClassLoader(multiClassLoader)
                                     .build()
                     )
                             .applySettings(configuration.getProperties())
@@ -287,5 +294,25 @@ public class BeanRegistrar {
 
     public List<Class<?>> getRegisteredEntities() {
         return new ArrayList<>(registeredEntities);
+    }
+
+    private static class MultiClassLoader extends ClassLoader {
+        private final List<ClassLoader> classLoaders;
+
+        public MultiClassLoader(List<ClassLoader> classLoaders) {
+            this.classLoaders = classLoaders;
+        }
+
+        @Override
+        protected Class<?> findClass(String name) throws ClassNotFoundException {
+            for (ClassLoader cl : classLoaders) {
+                try {
+                    return cl.loadClass(name);
+                } catch (ClassNotFoundException e) {
+                    // Continue to next
+                }
+            }
+            throw new ClassNotFoundException(name);
+        }
     }
 }
