@@ -149,7 +149,7 @@ public class TestCaseExecutorService {
         }
 
         public void addScenarioResult(String methodName, DynamicTestExecutionService.TestResult testResult) {
-            scenarioResults.add(new ScenarioResult(methodName, testResult, null));
+            scenarioResults.add(new ScenarioResult(methodName, testResult, null, null));
             if (testResult.isSuccess()) {
                 passed++;
             } else {
@@ -158,7 +158,7 @@ public class TestCaseExecutorService {
         }
 
         public void addError(String methodName, String error) {
-            scenarioResults.add(new ScenarioResult(methodName, null, error));
+            scenarioResults.add(new ScenarioResult(methodName, null, error,null));
             failed++;
         }
 
@@ -174,16 +174,22 @@ public class TestCaseExecutorService {
         private final String methodName;
         private final DynamicTestExecutionService.TestResult testResult;
         private final String error;
+        private final Throwable exception ;
 
-        public ScenarioResult(String methodName, DynamicTestExecutionService.TestResult testResult, String error) {
+        public ScenarioResult(String methodName, DynamicTestExecutionService.TestResult testResult, String error, Throwable exception) {
             this.methodName = methodName;
             this.testResult = testResult;
             this.error = error;
+            this.exception = exception;
         }
 
         public String getMethodName() { return methodName; }
         public DynamicTestExecutionService.TestResult getTestResult() { return testResult; }
         public String getError() { return error; }
         public boolean isSuccess() { return error == null && testResult != null && testResult.isSuccess(); }
+
+        public Throwable getException() { // This method must exist
+            return exception;
+        }
     }
 }

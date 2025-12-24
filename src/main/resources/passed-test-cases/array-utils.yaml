@@ -1,4 +1,6 @@
-prompt: "Write a utility class with methods for: findMax, findMin, calculateAverage, removeDuplicates from integer arrays"
+prompt: "Write a utility class with methods for: findMax, findMin, calculateAverage, calculateItemDifference, removeDuplicates from integer arrays
+# calculateItemDifference should calculate on average how different each item is from the rest of the array items 
+"
 fullClassName: "com.example.llmdyn.dynamic.utils.ArrayUtils"
 tests:
   - methodName: "findMax"
@@ -12,6 +14,10 @@ tests:
   - methodName: "calculateAverage"
     args: [[10, 20, 30, 40]]
     expectedResult: 25.0
+
+#  - methodName: "calculateItemDifference"
+#    args: [ [ 10, 20, 30, 40 ] ]
+#    expectedResult: 11.180339887498949
 
   - methodName: "removeDuplicates"
     args: [[1, 2, 2, 3, 3, 3, 4]]

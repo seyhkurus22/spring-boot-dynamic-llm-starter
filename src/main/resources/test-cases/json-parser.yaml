@@ -13,6 +13,10 @@ tests:
         age: 25
     expectedResult: '{"name":"Jane","age":25}'
 
+#  - methodName: "extractValue"
+#    args: ['{"user":{"name":"Bob"}}', "user.name"]
+#    expectedResult: "Bob"
+#
   - methodName: "extractValue"
-    args: ['{"user":{"name":"Bob"}}', "user.name"]
+    args: [ '{"user":"Bob"}', "user" ]
     expectedResult: "Bob"

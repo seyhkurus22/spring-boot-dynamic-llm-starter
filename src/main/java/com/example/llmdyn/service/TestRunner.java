@@ -49,7 +49,7 @@ public class TestRunner {
 
         for (File testFile : testFiles) {
             String fileName = testFile.getName();
-            System.out.println("\n━━━━━━━���━━━━━━━━━���━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            System.out.println("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
             System.out.println("📄 Executing: " + fileName);
             System.out.println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 
@@ -81,6 +81,17 @@ public class TestRunner {
                                 System.out.printf("    ❌ %s - %s%n",
                                         scenario.getMethodName(),
                                         scenario.getError() != null ? scenario.getError() : "Comparison failed");
+
+                                // Log exception if available
+                                if (scenario.getException() != null) {
+                                    System.err.println("       Exception: " + scenario.getException().getClass().getSimpleName());
+                                    System.err.println("       Message: " + scenario.getException().getMessage());
+                                    if (scenario.getException().getCause() != null) {
+                                        System.err.println("       Cause: " + scenario.getException().getCause().getMessage());
+                                    }
+                                    System.err.println("       Stack trace:");
+                                    scenario.getException().printStackTrace(System.err);
+                                }
                             }
                         }
                     }
@@ -153,7 +164,7 @@ public class TestRunner {
     private void printFinalReport(List<Map<String, Object>> results, int totalPassed, int totalFailed) {
         System.out.println("\n\n╔════════════════════════════════════════════════════╗");
         System.out.println("║          FINAL TEST EXECUTION REPORT               ║");
-        System.out.println("╚═══════���════════════════════════════════════════════╝\n");
+        System.out.println("╚════════════════════════════════════════════════════╝\n");
 
         for (Map<String, Object> result : results) {
             String fileName = (String) result.get("fileName");

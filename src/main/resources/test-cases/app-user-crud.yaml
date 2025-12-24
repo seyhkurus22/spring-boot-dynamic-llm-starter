@@ -19,8 +19,8 @@ tests:
 
   - methodName: "updateAppUser"
     args:
-      - id: 1
-        username: "johndoe"
+      - 1
+      - username: "johndoe"
         email: "john.doe@example.com"
     expectedResult:
       id: 1
