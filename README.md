@@ -1,133 +1,446 @@
 # Spring Boot Dynamic LLM Starter
 
-A Spring Boot application that generates Java code with an LLM and compiles/loads it at runtime. The app can enrich prompts with current project context so generated code fits your codebase.
+A Spring Boot application that generates Java code dynamically using LLMs and compiles/loads it at runtime. The system automatically generates JPA entities, repositories, services, and controllers based on natural language prompts, then validates them against test cases.
 
 ## Features
-1. Dynamic code generation via LLM (provider\-agnostic)
-2. Runtime compilation and class loading
-3. Optional project context injection to the LLM
-4. REST endpoints to execute dynamic tests and test cases
+1. **Dynamic Code Generation** - Generate complete Spring Boot components (entities, repositories, services, controllers) from natural language prompts
+2. **Multiple LLM Provider Support** - OpenAI (GPT-4), Google Gemini, and local Ollama models
+3. **Runtime Compilation & Class Loading** - Compile and load generated Java code at runtime without restart
+4. **Project Context Injection** - Enriches prompts with project structure and existing code for better code generation
+5. **Automated Test Execution** - YAML-based test cases with automatic validation
+6. **Database Integration** - PostgreSQL with JPA/Hibernate for dynamic entity persistence
+7. **Batch Test Runner** - Execute all test cases and get detailed reports
 
 ## Tech Stack
 - Java 17
-- Spring Boot 3.2.x
+- Spring Boot 3.2.0
+- PostgreSQL 
+- JPA/Hibernate
 - Maven
+- Jackson (JSON processing)
+- SnakeYAML (test case parsing)
 
 ## Prerequisites
 1. Java 17 or newer
 2. Maven 3.6+
-3. An API key for your LLM provider (OpenAI or Gemini)
+3. PostgreSQL database
+4. An API key for your LLM provider (OpenAI, Gemini, or local Ollama)
 
 ## Setup
-1. Open in IntelliJ IDEA.
-2. Create `src/main/resources/application.properties` with:
-   llm.provider=openai
-   llm.api.key=your\-api\-key
-   server.port=8080
 
-   Provider options:
-    - `llm.provider=openai` with `gpt-4o` (default)
-    - `llm.provider=gemini` with models like `gemini-2.5-flash`
+### 1. Database Setup
+Create a PostgreSQL database:
+```bash
+createdb postgres
+# Or use your existing PostgreSQL database
+```
 
-3. Build:
-   mvn clean install
+### 2. Configuration
+Create `src/main/resources/application.yml`:
+```yaml
+llm:
+  provider: chatgpt  # Options: chatgpt, gemini, ollama
+  api:
+    key: YOUR_API_KEY_HERE
 
-4. Run:
-   mvn spring\-boot:run
+  providers:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      base-url: https://api.openai.com/v1
+      model: gpt-4
+      temperature: 0.1
+    
+    gemini:
+      api-key: ${GEMINI_API_KEY}
+      base-url: https://generativelanguage.googleapis.com/v1beta
+      model: gemini-2.5-flash
+      temperature: 0.1
+    
+    ollama:
+      base-url: http://localhost:11434
+      model: deepseek-coder:6.7b
+      temperature: 0.1
+      max-tokens: 2048
 
-## Provider Configuration
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/postgres
+    username: postgres
+    password: YOUR_PASSWORD
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
 
-### OpenAI (default)
-- Model: `gpt-4o`
-- Required:
-  llm.provider=openai
-  llm.api.key=sk\-...
-  llm.openai.model=gpt\-4o
-  llm.openai.baseUrl=https://api.openai.com/v1
+dynamic:
+  compile:
+    output: ./generated-classes
 
-### Gemini
-- Common stable models: `gemini-2.5-flash`, `gemini-2.5-pro-preview-03-25`
-- Required:
-  llm.provider=gemini
-  llm.api.key=ai\-...
-  llm.gemini.model=gemini\-2\.5\-flash
-  llm.gemini.baseUrl=https://generativelanguage.googleapis.com/v1beta
+testcases:
+  dir: src/main/resources/test-cases  # or passed-test-cases
+
+server:
+  port: 8080
+```
+
+### 3. Environment Variables (Optional)
+Set API keys as environment variables:
+```bash
+export OPENAI_API_KEY=sk-...
+export GEMINI_API_KEY=ai-...
+export POSTGRES_PASSWORD=yourpassword
+```
+
+### 4. Build and Run
+```bash
+mvn clean install
+mvn spring-boot:run
+```
+
+## LLM Provider Configuration
+
+### OpenAI (ChatGPT)
+Default model: `gpt-4`
+
+```yaml
+llm:
+  provider: chatgpt
+  providers:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      base-url: https://api.openai.com/v1
+      model: gpt-4
+      temperature: 0.1
+```
+
+### Google Gemini
+Common models: `gemini-2.5-flash`, `gemini-2.5-pro-preview-03-25`
+
+```yaml
+llm:
+  provider: gemini
+  providers:
+    gemini:
+      api-key: ${GEMINI_API_KEY}
+      base-url: https://generativelanguage.googleapis.com/v1beta
+      model: gemini-2.5-flash
+      temperature: 0.1
+```
 
 To verify Gemini model access:
-- List models:
-  curl "https://generativelanguage.googleapis.com/v1beta/models?key=YOUR_GEMINI_API_KEY"
+```bash
+curl "https://generativelanguage.googleapis.com/v1beta/models?key=YOUR_GEMINI_API_KEY"
+```
 
-## API
+### Ollama (Local Models)
+Install Ollama:
+```bash
+# Linux/macOS
+curl -fsSL https://ollama.ai/install.sh | sh
 
-### Execute a Dynamic Test
-- Endpoint: `POST /api/experiments/test`
-- Description: Invokes a method on a dynamically loaded class and compares the result to the expected value.
-- Request body:
-  {
-  "fullClassName": "com.example.llmdyn.EmailValidator",
-  "methodName": "isValid",
-  "args": ["user@example.com"],
-  "expectedResult": true
-  }
-- Example (Linux):
-  curl \-X POST http://localhost:8080/api/experiments/test \
-  \-H "Content\-Type: application/json" \
-  \-d '{"fullClassName":"com.example.llmdyn.EmailValidator","methodName":"isValid","args":["user@example.com"],"expectedResult":true}'
+# Pull a model
+ollama pull deepseek-coder:6.7b
+```
 
-### Execute All Test Cases
-- Endpoint: `GET /api/experiments/test-cases/execute`
-- Description: Runs all test case files found under `src/main/resources/test-cases/`.
-- Example (Linux):
-  curl \-s http://localhost:8080/api/experiments/test\-cases/execute | jq
+Configuration:
+```yaml
+llm:
+  provider: ollama
+  providers:
+    ollama:
+      base-url: http://localhost:11434
+      model: deepseek-coder:6.7b
+      temperature: 0.1
+      max-tokens: 2048
+```
 
-### Execute a Single Test Case
-- Endpoint: `GET /api/experiments/test-cases/execute/{fileName}`
-- Description: Runs the specified test case file and returns a summary.
-- Path variable:
-    - `fileName`: name of a test case descriptor under `src/main/resources/test-cases/`
-- Response:
-    - `passed`: number of passed tests
-    - `failed`: number of failed tests
-    - `details`: full `TestCaseResult` object
-- Example (Linux):
-  curl \-s http://localhost:8080/api/experiments/test\-cases/execute/sample\-tests.json | jq
+## Test Cases
+
+The application includes comprehensive test cases in YAML format. Test cases are organized into two directories:
+
+- **`src/main/resources/passed-test-cases/`** - 7 test cases that consistently pass
+- **`src/main/resources/test-cases/`** - 5 test cases for validation
+
+### Test Case Format
+```yaml
+prompt: "Create a Spring service with methods to reverse a string, check if it's a palindrome, and count vowels"
+fullClassName: "com.example.llmdyn.StringUtilsService"
+tests:
+  - methodName: "reverse"
+    args: ["hello"]
+    expectedResult: "olleh"
+  - methodName: "isPalindrome"
+    args: ["racecar"]
+    expectedResult: true
+  - methodName: "countVowels"
+    args: ["hello world"]
+    expectedResult: 3
+```
+
+### Available Test Cases
+
+#### Passed Test Cases (7)
+1. **string-utils.yaml** - String manipulation (reverse, palindrome, count vowels)
+2. **array-utils.yaml** - Array operations (findMax, findMin, average, remove duplicates)
+3. **email-validator.yaml** - Email format validation using regex
+4. **product-crud.yaml** - JPA Product entity with CRUD operations
+5. **math-utils.yaml** - Mathematical utilities (factorial, fibonacci, isPrime, gcd)
+6. **phone-validator.yaml** - US phone number validation (multiple formats)
+7. **book-crud.yaml** - JPA Book entity with complete CRUD operations
+
+#### Test Cases (5)
+1. **calculator.yaml** - Basic arithmetic operations (add, subtract, multiply, divide, factorial)
+2. **json-parser.yaml** - JSON parsing utilities (parse, convert, extract values)
+3. **password-validator.yaml** - Password strength validation
+4. **date-utils.yaml** - Date utilities (leap year, days between dates)
+5. **app-user-crud.yaml** - JPA AppUser entity with CRUD operations
+
+### Configuring Test Cases Directory
+Set the test cases directory in `application.yml`:
+```yaml
+testcases:
+  dir: src/main/resources/passed-test-cases  # or test-cases
+```
+
+## API Endpoints
+
+### Run All Test Cases
+Execute all test case files from the configured test cases directory.
+
+**Endpoint:** `GET /api/test-runner/run-all`
+
+**Example:**
+```bash
+curl -s http://localhost:8080/api/test-runner/run-all | jq
+```
+
+**Response:**
+```json
+{
+  "totalTests": 37,
+  "totalPassed": 32,
+  "totalFailed": 5,
+  "results": [
+    {
+      "fileName": "string-utils.yaml",
+      "passed": 5,
+      "failed": 0,
+      "scenarioResults": [...]
+    },
+    {
+      "fileName": "book-crud.yaml",
+      "passed": 4,
+      "failed": 1,
+      "scenarioResults": [...]
+    }
+  ]
+}
+```
 
 ## How It Works
-1. Controller exposes endpoints for dynamic test execution and test case runs.
-2. `DynamicTestExecutionService` loads classes and invokes methods at runtime.
-3. `TestCaseExecutorService` discovers and executes test case descriptors from resources.
-4. Optional `ProjectContextService` can be used to enrich prompts in LLM\-driven flows.
 
-## Key Components
-- `DynamicTestExecutionService` \- executes methods and validates outputs.
-- `TestCaseExecutorService` \- runs test cases from resource files.
-- `ExperimentController` \- REST API to trigger tests and test cases.
-- `DynamicCodeExecutor` \- compiles Java at runtime and loads classes.
-- `ProjectContextService` (optional) \- aggregates project structure and source context.
+### Architecture Overview
+1. **Test Definition** - Define test cases in YAML format with prompts and expected results
+2. **Code Generation** - LLM generates Java code based on natural language prompts with project context
+3. **Runtime Compilation** - Generated code is compiled using Java Compiler API
+4. **Dynamic Loading** - Compiled classes are loaded into the Spring context at runtime
+5. **Test Execution** - Tests are executed and results are validated against expected outputs
+6. **Reporting** - Detailed test results with pass/fail status and error details
+
+### Key Components
+
+#### Service Layer
+- **`TestRunner`** - Orchestrates batch test execution and generates reports
+- **`TestCaseExecutorService`** - Executes individual test cases from YAML files
+- **`DynamicTestExecutionService`** - Invokes methods on dynamically loaded classes
+- **`CodeGenerationService`** - Generates Java code using LLM with context enrichment
+- **`ProjectContextService`** - Provides project structure context to improve code generation
+- **`DatabaseCleanupService`** - Manages database state between test runs
+
+#### Runtime Layer
+- **`DynamicCodeExecutor`** - Compiles Java source code at runtime and loads classes
+- **`BeanRegistrar`** - Registers dynamically generated classes as Spring beans
+- **`DynamicEntityManagerFactory`** - Manages JPA entities created at runtime
+
+#### Controller Layer
+- **`TestRunnerController`** - REST API for triggering test execution
+
+#### LLM Integration
+- **`LLMServiceFactory`** - Factory for creating LLM service instances
+- **`ChatGPTService`** - OpenAI GPT integration
+- **`GeminiService`** - Google Gemini integration
+- **`OllamaService`** - Local Ollama model integration
+
+### Workflow
+1. **Test Discovery** - Scans configured directory for YAML test case files
+2. **Database Preparation** - Truncates relevant tables to ensure clean state
+3. **Code Generation** - For each test case:
+   - Sends prompt with project context to configured LLM
+   - Extracts generated Java code (handles various LLM response formats)
+   - Removes unwanted separators or markdown artifacts
+4. **Compilation** - Compiles generated code using Java Compiler API
+5. **Bean Registration** - Registers compiled classes as Spring beans
+6. **Test Execution** - Executes each test scenario:
+   - Invokes methods with provided arguments
+   - Compares actual results with expected results
+   - Captures exceptions and error details
+7. **Reporting** - Generates detailed reports with:
+   - Pass/fail counts per test file
+   - Individual test scenario results
+   - Exception stack traces for failures
+   - Overall success rate
 
 ## Configuration
-- `llm.provider` \- `openai` or `gemini`
-- `llm.api.key` \- provider API key
-- `server.port` \- optional server port override
-- Logging:
-  logging.level.com.example.llmdyn=DEBUG
+
+### Application Properties
+| Property | Description | Default |
+|----------|-------------|---------|
+| `llm.provider` | Active LLM provider (chatgpt, gemini, ollama) | chatgpt |
+| `llm.api.key` | API key for the provider | - |
+| `llm.providers.openai.model` | OpenAI model name | gpt-4 |
+| `llm.providers.gemini.model` | Gemini model name | gemini-2.5-flash |
+| `llm.providers.ollama.model` | Ollama model name | deepseek-coder:6.7b |
+| `dynamic.compile.output` | Directory for compiled classes | ./generated-classes |
+| `testcases.dir` | Test cases directory | src/main/resources/test-cases |
+| `server.port` | Server port | 8080 |
+
+### Logging
+Enable debug logging for troubleshooting:
+```yaml
+logging:
+  level:
+    com.example.llmdyn: DEBUG
+```
 
 ## Troubleshooting
-1. Dependency alignment: use `spring-boot-starter-parent` in `pom.xml`.
-2. Java version: set compiler source/target to `17`.
-3. Provider errors:
-    - OpenAI: verify `llm.api.key` and `llm.openai.model`.
-    - Gemini: verify `llm.api.key`, `llm.gemini.model`, and list available models via `v1beta`.
-4. Runtime compilation failures: ensure generated class and method signatures are correct and check compile/runtime errors in the response.
+
+### Common Issues
+
+#### 1. Compilation Errors
+**Problem:** Generated code fails to compile with syntax errors or separator lines
+
+**Solution:**
+- The system automatically removes LLM-injected separators like `--- Repository: ... ---`
+- Check `./generated-classes` directory for the generated source code
+- Verify the LLM is generating clean Java code without markdown formatting
+
+#### 2. LLM API Errors
+**Problem:** `NullPointerException` or API error responses
+
+**Solutions:**
+- **OpenAI:** Verify API key and model availability (gpt-4 requires specific access)
+- **Gemini:** Check API key and verify model access:
+  ```bash
+  curl "https://generativelanguage.googleapis.com/v1beta/models?key=YOUR_KEY"
+  ```
+- **Ollama:** Ensure Ollama is running and model is pulled:
+  ```bash
+  ollama list
+  ollama pull deepseek-coder:6.7b
+  ```
+
+#### 3. Database Errors
+**Problem:** Entity creation fails or constraint violations
+
+**Solutions:**
+- Ensure PostgreSQL is running and accessible
+- Verify database credentials in `application.yml`
+- Check that `spring.jpa.hibernate.ddl-auto` is set to `update`
+- Review generated entity annotations (@Entity, @Table, @Id)
+
+#### 4. Method Not Found
+**Problem:** `NoSuchMethodException: No compatible method found`
+
+**Solution:**
+- Check test case arguments match the generated method signature
+- For entity updates, ensure the method accepts the correct number of parameters
+- Review the generated service class in `./generated-classes`
+
+#### 5. Test Comparison Failures
+**Problem:** Tests fail with "Comparison failed"
+
+**Solution:**
+- Check expected result format matches actual return type
+- For entities, ensure all required fields are included
+- For collections, verify order and content match expectations
+
+### Dependency Issues
+- Ensure `spring-boot-starter-parent` version is 3.2.0
+- Java compiler source/target must be set to 17
+- PostgreSQL driver version should be compatible (42.7.5+)
+
+### Performance Tips
+- Use `passed-test-cases` directory for stable tests
+- Set lower `temperature` values (0.1) for more consistent code generation
+- Use Ollama for faster local development without API costs
 
 ## Security
-- Do not commit API keys.
-- Treat LLM\-generated code as untrusted; validate inputs and consider sandboxing for production.
+
+**Important Security Considerations:**
+
+1. **API Key Management**
+   - Never commit API keys to version control
+   - Use environment variables for sensitive credentials
+   - Rotate API keys regularly
+
+2. **Generated Code Trust**
+   - LLM-generated code is untrusted by default
+   - Review generated code before production use
+   - Consider sandboxing for production environments
+   - Validate all inputs to dynamically generated methods
+
+3. **Database Access**
+   - Use restricted database users with minimal privileges
+   - Implement proper input validation in generated entities
+   - Monitor for SQL injection in dynamic queries
+
+4. **Network Security**
+   - Restrict API endpoints in production
+   - Use HTTPS for all external communications
+   - Implement rate limiting for test execution endpoints
+
+## Future Enhancements
+
+Potential improvements for the project:
+
+1. **Multi-Model Ensemble** - Use multiple LLMs and vote on best generated code
+2. **Code Quality Metrics** - Integrate static analysis tools (SonarQube, Checkstyle)
+3. **Version Control** - Track generated code versions and rollback capabilities
+4. **UI Dashboard** - Web interface for test execution and results visualization
+5. **CI/CD Integration** - GitHub Actions workflow for automated test execution
+6. **Custom Templates** - User-defined code templates for specific patterns
+7. **Performance Benchmarking** - Track code generation and execution performance
+8. **Multi-Database Support** - MySQL, MongoDB, and other database integrations
+
+## Contributing
+
+Contributions are welcome! Please follow these guidelines:
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+### Development Setup
+
+```bash
+# Clone the repository
+git clone https://github.com/yourusername/spring-boot-dynamic-llm-starter.git
+cd spring-boot-dynamic-llm-starter
+
+# Install dependencies
+mvn clean install
+
+# Run tests
+mvn test
+
+# Run the application
+mvn spring-boot:run
+```
 
 ## License
 See the repository for license details.
 
-### Install Ollama (Optional for local models)
-**Linux/macOS:**
-curl \-fsSL https://ollama.ai/install.sh | sh
-ollama pull deepseek\-coder:6.7b
