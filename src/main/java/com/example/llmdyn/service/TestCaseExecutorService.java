@@ -4,6 +4,7 @@ import com.example.llmdyn.model.TestCase;
 import jakarta.persistence.EntityManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
@@ -28,12 +29,13 @@ public class TestCaseExecutorService {
     public TestCaseExecutorService(DynamicTestExecutionService testExecutionService,
                                    CodeGenerationService codeGenerationService,
                                    EntityManager entityManager,
-                                   DatabaseCleanupService databaseCleanupService) {
+                                   DatabaseCleanupService databaseCleanupService,
+                                   @Value("${testcases.dir:src/main/resources/test-cases}") String testCasesDir) {
         this.testExecutionService = testExecutionService;
         this.codeGenerationService = codeGenerationService;
         this.entityManager = entityManager;
         this.databaseCleanupService = databaseCleanupService;
-        this.testCasesDir = Path.of("src/main/resources/test-cases");
+        this.testCasesDir = Path.of(testCasesDir);
     }
 
     public List<TestCaseResult> executeAllTestCases() throws Exception {

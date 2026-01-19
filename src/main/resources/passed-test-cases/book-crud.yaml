@@ -23,8 +23,8 @@ tests:
 
   - methodName: "updateBook"
     args:
-      - 1
-      - title: "The Great Gatsby - Updated"
+      - id: 1
+        title: "The Great Gatsby - Updated"
         author: "F. Scott Fitzgerald"
         publishedDate: "1925-04-10"
         price: 19.99

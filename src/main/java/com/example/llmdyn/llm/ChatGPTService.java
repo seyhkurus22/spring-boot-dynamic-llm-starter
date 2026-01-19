@@ -62,6 +62,17 @@ public class ChatGPTService implements LLMService {
         HttpResponse<String> resp = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         JsonNode responseNode = objectMapper.readTree(resp.body());
+
+        // Log the full response for debugging
+        if (responseNode.has("error")) {
+            String errorMessage = responseNode.get("error").get("message").asText();
+            throw new RuntimeException("OpenAI API error: " + errorMessage);
+        }
+
+        if (!responseNode.has("choices")) {
+            throw new RuntimeException("Unexpected OpenAI API response: " + resp.body());
+        }
+
         return responseNode.get("choices").get(0).get("message").get("content").asText();
     }
 }

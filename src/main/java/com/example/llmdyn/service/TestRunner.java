@@ -1,6 +1,7 @@
 package com.example.llmdyn.service;
 
 import com.example.llmdyn.runtime.BeanRegistrar;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.yaml.snakeyaml.Yaml;
 
@@ -16,15 +17,18 @@ public class TestRunner {
     private final TestCaseExecutorService testCaseExecutorService;
     private final BeanRegistrar beanRegistrar;
     private final DatabaseCleanupService databaseCleanupService;
+    private final String testCasesDir;
 
     public TestRunner(
             TestCaseExecutorService testCaseExecutorService,
             BeanRegistrar beanRegistrar,
-            DatabaseCleanupService databaseCleanupService
+            DatabaseCleanupService databaseCleanupService,
+            @Value("${testcases.dir:src/main/resources/test-cases}") String testCasesDir
     ) {
         this.testCaseExecutorService = testCaseExecutorService;
         this.beanRegistrar = beanRegistrar;
         this.databaseCleanupService = databaseCleanupService;
+        this.testCasesDir = testCasesDir;
     }
 
     public Map<String, Object> runAllTests() {
@@ -35,7 +39,7 @@ public class TestRunner {
         // Truncate all tables referenced in test cases before running tests
         truncateTablesFromTestCases();
 
-        File testDir = new File("src/main/resources/test-cases");
+        File testDir = new File(testCasesDir);
         File[] testFiles = testDir.listFiles((dir, name) -> name.endsWith(".yaml"));
 
         if (testFiles == null || testFiles.length == 0) {
@@ -128,7 +132,7 @@ public class TestRunner {
     }
 
     private void truncateTablesFromTestCases() {
-        File testDir = new File("src/main/resources/test-cases");
+        File testDir = new File(testCasesDir);
         File[] testFiles = testDir.listFiles((dir, name) -> name.endsWith(".yaml"));
         Set<String> tableNames = new HashSet<>();
         Yaml yaml = new Yaml();

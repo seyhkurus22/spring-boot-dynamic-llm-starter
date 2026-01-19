@@ -72,17 +72,23 @@ public class CodeGenerationService {
         Pattern pattern = Pattern.compile("```java\\s*\\n(.*?)\\n```", Pattern.DOTALL);
         Matcher matcher = pattern.matcher(response);
 
+        String code;
         if (matcher.find()) {
-            return matcher.group(1).trim();
+            code = matcher.group(1).trim();
+        } else {
+            Pattern genericPattern = Pattern.compile("```\\s*\\n(.*?)\\n```", Pattern.DOTALL);
+            Matcher genericMatcher = genericPattern.matcher(response);
+
+            if (genericMatcher.find()) {
+                code = genericMatcher.group(1).trim();
+            } else {
+                code = response;
+            }
         }
 
-        Pattern genericPattern = Pattern.compile("```\\s*\\n(.*?)\\n```", Pattern.DOTALL);
-        Matcher genericMatcher = genericPattern.matcher(response);
+        // Remove separator lines added by LLMs
+        code = code.replaceAll("(?m)^---.*---\\s*$", "");
 
-        if (genericMatcher.find()) {
-            return genericMatcher.group(1).trim();
-        }
-
-        return response;
+        return code.trim();
     }
 }
