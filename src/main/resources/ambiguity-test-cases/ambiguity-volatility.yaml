@@ -8,7 +8,7 @@ prompt: >
   Requirement (intentionally misleading/ambiguous):
   "Return a volatility score that represents how much the series changes from one item to the next.
    Compute the average change between consecutive elements.
-   Do not use any squares or square roots."
+   
 
   Notes:
   - If the array is null, empty, or has length 1, return 0.0.

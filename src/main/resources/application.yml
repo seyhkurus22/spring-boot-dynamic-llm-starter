@@ -1,8 +1,8 @@
 llm:
   api:
     key: PUT_YOUR_API_KEY_HERE
-  provider: chatgpt
-  default-provider: ollama
+  provider: gemini
+  default-provider: gemini
   providers:
     ollama:
       base-url: http://localhost:11434
@@ -10,12 +10,12 @@ llm:
       temperature: 0.1
       max-tokens: 2048
     openai:
-      api-key: ${OPENAI_API_KEY}
+      api-key: dummy
       base-url: https://api.openai.com/v1
       model: gpt-4
       temperature: 0.1
     gemini:
-      api-key: ${GEMINI_API_KEY}
+      api-key: AIzaSyCsSIQ8itmslJ58MSh6tmNHeh-r0qIemME
       base-url: https://generativelanguage.googleapis.com/v1beta
       model: gemini-2.5-flash
       temperature: 0.1
