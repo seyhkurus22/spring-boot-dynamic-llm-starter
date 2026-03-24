@@ -1,6 +1,8 @@
 package com.example.llmdyn.controller;
 
+import com.example.llmdyn.model.PromptProfile;
 import com.example.llmdyn.service.TestRunner;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -16,7 +18,16 @@ public class TestRunnerController {
     }
 
     @GetMapping("/run-all")
-    public Map<String, Object> runAllTests() {
-        return testRunner.runAllTests();
+    public ResponseEntity<?> runAllTests(
+            @RequestParam(name = "promptProfile", required = false) String promptProfileRaw,
+            @RequestParam(name = "includeProjectContext", required = false) Boolean includeProjectContext
+    ) {
+        try {
+            PromptProfile promptProfile = PromptProfile.from(promptProfileRaw);
+            boolean effectiveIncludeProjectContext = includeProjectContext == null || includeProjectContext;
+            return ResponseEntity.ok(testRunner.runAllTests(promptProfile, effectiveIncludeProjectContext));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
     }
 }

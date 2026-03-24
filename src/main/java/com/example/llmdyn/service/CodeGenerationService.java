@@ -1,6 +1,7 @@
 package com.example.llmdyn.service;
 
 import com.example.llmdyn.llm.LLMServiceFactory;
+import com.example.llmdyn.model.PromptProfile;
 import com.example.llmdyn.model.TestCase;
 import com.example.llmdyn.runtime.DynamicCodeExecutor;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,7 +32,16 @@ public class CodeGenerationService {
     }
 
     public String generateAndCompile(String fullClassName, String prompt, List<TestCase.TestScenario> testCases) throws Exception {
-        String projectContext = projectContextService.getOptimizedProjectContext();
+        return generateAndCompile(fullClassName, prompt, testCases, PromptProfile.ENHANCED, true);
+    }
+
+    public String generateAndCompile(String fullClassName,
+                                     String prompt,
+                                     List<TestCase.TestScenario> testCases,
+                                     PromptProfile promptProfile,
+                                     boolean includeProjectContext) throws Exception {
+        PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
+        String projectContext = includeProjectContext ? projectContextService.getOptimizedProjectContext() : "";
 
         String methodNames = "";
         if (testCases != null && !testCases.isEmpty()) {
@@ -41,9 +51,29 @@ public class CodeGenerationService {
                     .collect(Collectors.joining(", "));
         }
 
+        String finalPrompt = effectiveProfile == PromptProfile.SIMPLE
+                ? buildSimplePrompt(projectContext, prompt, fullClassName, methodNames)
+                : buildEnhancedPrompt(projectContext, prompt, fullClassName, methodNames);
 
-        String enhancedPrompt = "Project Context:\n" + projectContext +
-                "\n\nUser Request:\n" + prompt +
+        String llmResponse = llmServiceFactory.getService().call(finalPrompt);
+        String sourceCode = extractJavaCode(llmResponse);
+
+        return dynamicCodeExecutor.compileLoadAndRegister(
+                fullClassName,
+                sourceCode,
+                Path.of(compileOutput)
+        );
+    }
+
+    private String buildEnhancedPrompt(String projectContext,
+                                       String prompt,
+                                       String fullClassName,
+                                       String methodNames) {
+        String contextPrefix = projectContext == null || projectContext.isBlank()
+                ? ""
+                : "Project Context:\n" + projectContext + "\n\n";
+
+        return contextPrefix + "User Request:\n" + prompt +
                 "\n\nIMPORTANT: " +
                 "1. The class MUST be named exactly: " + fullClassName +
                 "\n2. For JPA entities, repositories, services, and controllers:" +
@@ -55,15 +85,21 @@ public class CodeGenerationService {
                 "\n3. Return ONLY the raw Java code without any explanations, markdown formatting, or code blocks." +
                 "\n4. Do not include ```java or ``` markers." +
                 "\n5. Just provide the pure Java source code that can be directly compiled.";
+    }
 
-        String llmResponse = llmServiceFactory.getService().call(enhancedPrompt);
-        String sourceCode = extractJavaCode(llmResponse);
+    private String buildSimplePrompt(String projectContext,
+                                     String prompt,
+                                     String fullClassName,
+                                     String methodNames) {
+        String contextPrefix = projectContext == null || projectContext.isBlank()
+                ? ""
+                : "Project Context:\n" + projectContext + "\n\n";
 
-        return dynamicCodeExecutor.compileLoadAndRegister(
-                fullClassName,
-                sourceCode,
-                Path.of(compileOutput)
-        );
+        return contextPrefix +
+                "Task:\n" + prompt +
+                "\n\nClass name: " + fullClassName +
+                (!methodNames.isEmpty() ? "\nRequired method names: " + methodNames : "") +
+                "\nReturn Java code only.";
     }
 
     private String extractJavaCode(String response) {

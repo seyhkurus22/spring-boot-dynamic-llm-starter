@@ -1,5 +1,8 @@
 package com.example.llmdyn.service;
 
+import com.example.llmdyn.model.FailureDetail;
+import com.example.llmdyn.model.FailureLevel;
+import com.example.llmdyn.model.PromptProfile;
 import com.example.llmdyn.runtime.BeanRegistrar;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -32,9 +35,16 @@ public class TestRunner {
     }
 
     public Map<String, Object> runAllTests() {
+        return runAllTests(PromptProfile.ENHANCED, true);
+    }
+
+    public Map<String, Object> runAllTests(PromptProfile promptProfile, boolean includeProjectContext) {
+        PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
+
         System.out.println("\n╔════════════════════════════════════════════════════╗");
         System.out.println("║       STARTING BATCH TEST EXECUTION                ║");
         System.out.println("╚════════════════════════════════════════════════════╝\n");
+        System.out.println("Prompt profile: " + effectiveProfile + ", includeProjectContext=" + includeProjectContext);
 
         // Truncate all tables referenced in test cases before running tests
         truncateTablesFromTestCases();
@@ -50,6 +60,8 @@ public class TestRunner {
         List<Map<String, Object>> results = new ArrayList<>();
         int totalPassed = 0;
         int totalFailed = 0;
+        Map<FailureLevel, Integer> firstFailureCounts = initializeFailureCounts();
+        int firstFailureDenominator = 0;
 
         for (File testFile : testFiles) {
             String fileName = testFile.getName();
@@ -60,7 +72,7 @@ public class TestRunner {
             try {
                 // 1. Execute test case (which should generate, compile, and register dynamic entities)
                 TestCaseExecutorService.TestCaseResult result =
-                        testCaseExecutorService.executeTestCase(fileName);
+                        testCaseExecutorService.executeTestCase(fileName, effectiveProfile, includeProjectContext);
 
                 // 2. Clear entities and recreate EntityManagerFactory AFTER registration
                 beanRegistrar.clearEntities();
@@ -68,9 +80,16 @@ public class TestRunner {
 
                 int passed = result.getPassed();
                 int failed = result.getFailed();
+                FailureDetail firstFailure = result.getFirstFailure();
 
                 totalPassed += passed;
                 totalFailed += failed;
+
+                if (failed > 0) {
+                    firstFailureDenominator++;
+                    FailureLevel level = firstFailure != null ? firstFailure.getLevel() : FailureLevel.UNCLASSIFIED;
+                    firstFailureCounts.merge(level, 1, Integer::sum);
+                }
 
                 String status = failed == 0 ? "✅ PASSED" : "❌ FAILED";
                 System.out.printf("\n%s - %d/%d tests passed\n", status, passed, passed + failed);
@@ -101,34 +120,135 @@ public class TestRunner {
                     }
                 }
 
-                results.add(Map.of(
-                        "fileName", fileName,
-                        "passed", passed,
-                        "failed", failed,
-                        "scenarioResults", result.getScenarioResults() != null ? result.getScenarioResults() : List.of()
-                ));
+                Map<String, Object> resultMap = new LinkedHashMap<>();
+                resultMap.put("fileName", fileName);
+                resultMap.put("passed", passed);
+                resultMap.put("failed", failed);
+                resultMap.put("scenarioResults", result.getScenarioResults() != null ? result.getScenarioResults() : List.of());
+                resultMap.put("firstFailure", firstFailure);
+                results.add(resultMap);
 
             } catch (Exception e) {
                 System.err.println("❌ Failed to execute " + fileName + ": " + e.getMessage());
                 e.printStackTrace();
-                results.add(Map.of(
-                        "fileName", fileName,
-                        "passed", 0,
-                        "failed", 1,
-                        "error", e.getMessage()
-                ));
+                FailureDetail failureDetail = ErrorClassifier.classify("runner", e, e.getMessage());
+                firstFailureDenominator++;
+                firstFailureCounts.merge(failureDetail.getLevel(), 1, Integer::sum);
+
+                Map<String, Object> resultMap = new LinkedHashMap<>();
+                resultMap.put("fileName", fileName);
+                resultMap.put("passed", 0);
+                resultMap.put("failed", 1);
+                resultMap.put("error", e.getMessage());
+                resultMap.put("firstFailure", failureDetail);
+                results.add(resultMap);
                 totalFailed++;
             }
         }
 
+        Map<String, Object> table2 = buildTable2(firstFailureCounts, firstFailureDenominator);
+
         printFinalReport(results, totalPassed, totalFailed);
+        printTable2(table2);
 
         return Map.of(
+                "generationOptions", Map.of(
+                        "promptProfile", effectiveProfile.name(),
+                        "includeProjectContext", includeProjectContext
+                ),
                 "totalTests", totalPassed + totalFailed,
                 "totalPassed", totalPassed,
                 "totalFailed", totalFailed,
-                "results", results
+                "results", results,
+                "firstFailureDenominator", firstFailureDenominator,
+                "firstFailureDistribution", buildFirstFailureDistribution(firstFailureCounts, firstFailureDenominator),
+                "table2", table2
         );
+    }
+
+    private Map<FailureLevel, Integer> initializeFailureCounts() {
+        Map<FailureLevel, Integer> counts = new EnumMap<>(FailureLevel.class);
+        counts.put(FailureLevel.LEVEL_1_GENERATION_EXTRACTION, 0);
+        counts.put(FailureLevel.LEVEL_2_COMPILATION, 0);
+        counts.put(FailureLevel.LEVEL_3_SPRING_CONTEXT_INIT, 0);
+        counts.put(FailureLevel.LEVEL_4_PERSISTENCE_DATABASE, 0);
+        counts.put(FailureLevel.LEVEL_5_FUNCTIONAL_MERGED, 0);
+        counts.put(FailureLevel.UNCLASSIFIED, 0);
+        return counts;
+    }
+
+    private List<Map<String, Object>> buildFirstFailureDistribution(Map<FailureLevel, Integer> counts, int denominator) {
+        List<FailureLevel> order = List.of(
+                FailureLevel.LEVEL_1_GENERATION_EXTRACTION,
+                FailureLevel.LEVEL_2_COMPILATION,
+                FailureLevel.LEVEL_3_SPRING_CONTEXT_INIT,
+                FailureLevel.LEVEL_4_PERSISTENCE_DATABASE,
+                FailureLevel.LEVEL_5_FUNCTIONAL_MERGED,
+                FailureLevel.UNCLASSIFIED
+        );
+
+        List<Map<String, Object>> distribution = new ArrayList<>();
+        for (FailureLevel level : order) {
+            int frequency = counts.getOrDefault(level, 0);
+            double percentage = denominator == 0 ? 0.0 : (frequency * 100.0) / denominator;
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("level", level.name());
+            row.put("category", level.getLabel());
+            row.put("frequency", frequency);
+            row.put("percentage", Math.round(percentage * 100.0) / 100.0);
+            distribution.add(row);
+        }
+        return distribution;
+    }
+
+    private Map<String, Object> buildTable2(Map<FailureLevel, Integer> counts, int denominator) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        List<FailureLevel> orderedLevels = List.of(
+                FailureLevel.LEVEL_1_GENERATION_EXTRACTION,
+                FailureLevel.LEVEL_2_COMPILATION,
+                FailureLevel.LEVEL_3_SPRING_CONTEXT_INIT,
+                FailureLevel.LEVEL_4_PERSISTENCE_DATABASE,
+                FailureLevel.LEVEL_5_FUNCTIONAL_MERGED
+        );
+
+        for (FailureLevel level : orderedLevels) {
+            int frequency = counts.getOrDefault(level, 0);
+            double percentage = denominator == 0 ? 0.0 : (frequency * 100.0) / denominator;
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("errorCategory", level.getLabel());
+            row.put("frequency", frequency);
+            row.put("percentage", Math.round(percentage * 100.0) / 100.0);
+            rows.add(row);
+        }
+
+        Map<String, Object> table2 = new LinkedHashMap<>();
+        table2.put("title", "TABLE 2. DISTRIBUTION OF FIRST FAILURES IN GENERATED SPRING BOOT APPLICATIONS");
+        table2.put("sampleSize", denominator);
+        table2.put("rows", rows);
+        table2.put("unclassifiedFrequency", counts.getOrDefault(FailureLevel.UNCLASSIFIED, 0));
+        return table2;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void printTable2(Map<String, Object> table2) {
+        System.out.println("\nTABLE 2. DISTRIBUTION OF FIRST FAILURES IN GENERATED SPRING BOOT APPLICATIONS");
+        System.out.println("N = " + table2.getOrDefault("sampleSize", 0));
+        System.out.println("--------------------------------------------------------------------------");
+        System.out.printf("%-36s %10s %12s%n", "Error Category", "Frequency", "Percentage");
+        System.out.println("--------------------------------------------------------------------------");
+
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) table2.getOrDefault("rows", List.of());
+        for (Map<String, Object> row : rows) {
+            String category = String.valueOf(row.getOrDefault("errorCategory", ""));
+            int frequency = ((Number) row.getOrDefault("frequency", 0)).intValue();
+            double percentage = ((Number) row.getOrDefault("percentage", 0.0)).doubleValue();
+            System.out.printf("%-36s %10d %11.2f%%%n", category, frequency, percentage);
+        }
+
+        System.out.println("--------------------------------------------------------------------------");
+        System.out.println("Unclassified: " + table2.getOrDefault("unclassifiedFrequency", 0));
     }
 
     private void truncateTablesFromTestCases() {

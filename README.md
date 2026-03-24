@@ -6,10 +6,11 @@ A Spring Boot application that generates Java code dynamically using LLMs and co
 1. **Dynamic Code Generation** - Generate complete Spring Boot components (entities, repositories, services, controllers) from natural language prompts
 2. **Multiple LLM Provider Support** - OpenAI (GPT-4), Google Gemini, and local Ollama models
 3. **Runtime Compilation & Class Loading** - Compile and load generated Java code at runtime without restart
-4. **Project Context Injection** - Enriches prompts with project structure and existing code for better code generation
-5. **Automated Test Execution** - YAML-based test cases with automatic validation
-6. **Database Integration** - PostgreSQL with JPA/Hibernate for dynamic entity persistence
-7. **Batch Test Runner** - Execute all test cases and get detailed reports
+4. **Prompt Profile Toggle** - Choose `ENHANCED` or `SIMPLE` prompt style per run
+5. **Optional Project Context Injection** - Include/exclude project context at runtime
+6. **Automated Test Execution** - YAML-based test cases with automatic validation
+7. **Database Integration** - PostgreSQL with JPA/Hibernate for dynamic entity persistence
+8. **Batch Test Runner + Failure Taxonomy** - Execute all test cases and report first-failure distribution (Table 2)
 
 ## Tech Stack
 - Java 17
@@ -211,17 +212,48 @@ Execute all test case files from the configured test cases directory.
 
 **Endpoint:** `GET /api/test-runner/run-all`
 
+**Query Parameters (optional):**
+- `promptProfile`: `ENHANCED` (default) or `SIMPLE`
+- `includeProjectContext`: `true` (default) or `false`
+
 **Example:**
 ```bash
 curl -s http://localhost:8080/api/test-runner/run-all | jq
+curl -s "http://localhost:8080/api/test-runner/run-all?promptProfile=ENHANCED&includeProjectContext=true" | jq
+curl -s "http://localhost:8080/api/test-runner/run-all?promptProfile=SIMPLE&includeProjectContext=false" | jq
 ```
 
 **Response:**
 ```json
 {
+  "generationOptions": {
+    "promptProfile": "ENHANCED",
+    "includeProjectContext": true
+  },
   "totalTests": 37,
   "totalPassed": 32,
   "totalFailed": 5,
+  "firstFailureDenominator": 19,
+  "firstFailureDistribution": [
+    {
+      "level": "LEVEL_3_SPRING_CONTEXT_INIT",
+      "category": "Spring Context Init.",
+      "frequency": 8,
+      "percentage": 42.11
+    }
+  ],
+  "table2": {
+    "title": "TABLE 2. DISTRIBUTION OF FIRST FAILURES IN GENERATED SPRING BOOT APPLICATIONS",
+    "sampleSize": 19,
+    "rows": [
+      { "errorCategory": "Generation/Extraction", "frequency": 1, "percentage": 5.26 },
+      { "errorCategory": "Compilation", "frequency": 3, "percentage": 15.79 },
+      { "errorCategory": "Spring Context Init.", "frequency": 8, "percentage": 42.11 },
+      { "errorCategory": "Persistence/Database", "frequency": 4, "percentage": 21.05 },
+      { "errorCategory": "Functional (L5/L6 merged)", "frequency": 3, "percentage": 15.79 }
+    ],
+    "unclassifiedFrequency": 0
+  },
   "results": [
     {
       "fileName": "string-utils.yaml",
@@ -305,6 +337,16 @@ curl -s http://localhost:8080/api/test-runner/run-all | jq
 | `dynamic.compile.output` | Directory for compiled classes | ./generated-classes |
 | `testcases.dir` | Test cases directory | src/main/resources/test-cases |
 | `server.port` | Server port | 8080 |
+
+### Failure Taxonomy (First Failure)
+`run-all` classifies the first failure per test file into these categories:
+1. `Generation/Extraction`
+2. `Compilation`
+3. `Spring Context Init.`
+4. `Persistence/Database`
+5. `Functional (L5/L6 merged)`
+
+The response contains both `firstFailureDistribution` and `table2`, and the same Table 2 is printed to console.
 
 ### Logging
 Enable debug logging for troubleshooting:
