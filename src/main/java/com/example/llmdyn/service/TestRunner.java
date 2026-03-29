@@ -97,6 +97,11 @@ public class TestRunner {
 
                 String status = failed == 0 ? "✅ PASSED" : "❌ FAILED";
                 System.out.printf("\n%s - %d/%d tests passed\n", status, passed, passed + failed);
+                if (failed > 0 && firstFailure != null) {
+                    System.out.printf("  First failure: %s (%s)\n",
+                            firstFailure.getErrorCode().name(),
+                            firstFailure.getCategory());
+                }
 
                 if (failed > 0) {
                     System.out.println("\n  Failed tests:");
@@ -152,9 +157,12 @@ public class TestRunner {
         }
 
         Map<String, Object> table2 = buildTable2(firstFailureCounts, firstFailureDenominator);
+        List<Map<String, Object>> firstFailureErrorCodeDistribution =
+                buildFirstFailureErrorCodeDistribution(firstFailureErrorCodeCounts, firstFailureDenominator);
 
         printFinalReport(results, totalPassed, totalFailed);
         printTable2(table2);
+        printErrorCodeDistribution(firstFailureErrorCodeDistribution);
 
         return Map.of(
                 "generationOptions", Map.of(
@@ -167,7 +175,7 @@ public class TestRunner {
                 "results", results,
                 "firstFailureDenominator", firstFailureDenominator,
                 "firstFailureDistribution", buildFirstFailureDistribution(firstFailureCounts, firstFailureDenominator),
-                "firstFailureErrorCodeDistribution", buildFirstFailureErrorCodeDistribution(firstFailureErrorCodeCounts, firstFailureDenominator),
+                "firstFailureErrorCodeDistribution", firstFailureErrorCodeDistribution,
                 "table2", table2
         );
     }
@@ -279,6 +287,24 @@ public class TestRunner {
 
         System.out.println("--------------------------------------------------------------------------");
         System.out.println("Unclassified: " + table2.getOrDefault("unclassifiedFrequency", 0));
+    }
+
+    private void printErrorCodeDistribution(List<Map<String, Object>> rows) {
+        System.out.println("\nFIRST-FAILURE SUBTYPE DISTRIBUTION (ERROR CODES)");
+        System.out.println("--------------------------------------------------------------------------------------");
+        System.out.printf("%-34s %-24s %8s %10s%n", "Error Code", "Category", "Frequency", "Percentage");
+        System.out.println("--------------------------------------------------------------------------------------");
+
+        for (Map<String, Object> row : rows) {
+            int frequency = ((Number) row.getOrDefault("frequency", 0)).intValue();
+            if (frequency <= 0) {
+                continue;
+            }
+            String errorCode = String.valueOf(row.getOrDefault("errorCode", ""));
+            String category = String.valueOf(row.getOrDefault("category", ""));
+            double percentage = ((Number) row.getOrDefault("percentage", 0.0)).doubleValue();
+            System.out.printf("%-34s %-24s %8d %9.2f%%%n", errorCode, category, frequency, percentage);
+        }
     }
 
     private void truncateTablesFromTestCases() {

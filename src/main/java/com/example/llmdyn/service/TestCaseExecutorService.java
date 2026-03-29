@@ -160,7 +160,15 @@ public class TestCaseExecutorService {
                 prefix = "Compilation failed: ";
             }
 
-            result.addError(stage, prefix + e.getMessage(), e, failureDetail);
+            String errorMessage = prefix + e.getMessage();
+            if ("compilation".equals(stage) && testCase.getTests() != null && !testCase.getTests().isEmpty()) {
+                for (TestCase.TestScenario scenario : testCase.getTests()) {
+                    String methodName = scenario.getMethodName() != null ? scenario.getMethodName() : "compilation";
+                    result.addError(methodName, errorMessage, e, failureDetail);
+                }
+            } else {
+                result.addError(stage, errorMessage, e, failureDetail);
+            }
             e.printStackTrace();
         }
 
