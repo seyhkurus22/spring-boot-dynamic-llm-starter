@@ -67,8 +67,13 @@ public class DynamicCodeExecutor {
 
         // Compile all classes
         DynamicCompiler compiler = new DynamicCompiler();
-        boolean ok = compiler.compileMultiple(work, sourceFiles);
-        if (!ok) return "COMPILATION_FAILED";
+        DynamicCompiler.CompilationResult compilationResult = compiler.compileMultiple(work, sourceFiles);
+        if (!compilationResult.isSuccess()) {
+            throw new DynamicCompilationException(
+                    compilationResult.getPrimaryMessage(),
+                    compilationResult.getDiagnostics()
+            );
+        }
 
         // Load all classes
         DynamicClassLoader loader = new DynamicClassLoader(work, this.getClass().getClassLoader());

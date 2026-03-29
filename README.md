@@ -346,7 +346,11 @@ curl -s "http://localhost:8080/api/test-runner/run-all?promptProfile=SIMPLE&incl
 4. `Persistence/Database`
 5. `Functional (L5/L6 merged)`
 
-The response contains both `firstFailureDistribution` and `table2`, and the same Table 2 is printed to console.
+The response contains `firstFailureDistribution` (level-wise), `firstFailureErrorCodeDistribution` (fine-grained code-wise), and `table2`, and the same Table 2 is printed to console.
+
+Each `firstFailure` now also carries a granular `errorCode` (for example `GEN_LLM_API_ERROR`, `CMP_CANNOT_FIND_SYMBOL`, `CTX_BEAN_CREATION`, `DB_CONSTRAINT_VIOLATION`, `EXEC_NO_SUCH_METHOD`) plus root-cause metadata (`rootCauseType`, `rootCauseMessage`) for fine-grained analysis.
+
+`table2` remains derived from `FailureLevel`, so historical category-level reporting stays comparable.
 
 ### Logging
 Enable debug logging for troubleshooting:

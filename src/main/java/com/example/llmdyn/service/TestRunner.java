@@ -1,5 +1,6 @@
 package com.example.llmdyn.service;
 
+import com.example.llmdyn.model.ErrorCode;
 import com.example.llmdyn.model.FailureDetail;
 import com.example.llmdyn.model.FailureLevel;
 import com.example.llmdyn.model.PromptProfile;
@@ -61,6 +62,7 @@ public class TestRunner {
         int totalPassed = 0;
         int totalFailed = 0;
         Map<FailureLevel, Integer> firstFailureCounts = initializeFailureCounts();
+        Map<ErrorCode, Integer> firstFailureErrorCodeCounts = initializeErrorCodeCounts();
         int firstFailureDenominator = 0;
 
         for (File testFile : testFiles) {
@@ -88,7 +90,9 @@ public class TestRunner {
                 if (failed > 0) {
                     firstFailureDenominator++;
                     FailureLevel level = firstFailure != null ? firstFailure.getLevel() : FailureLevel.UNCLASSIFIED;
+                    ErrorCode errorCode = firstFailure != null ? firstFailure.getErrorCode() : ErrorCode.UNCLASSIFIED;
                     firstFailureCounts.merge(level, 1, Integer::sum);
+                    firstFailureErrorCodeCounts.merge(errorCode, 1, Integer::sum);
                 }
 
                 String status = failed == 0 ? "✅ PASSED" : "❌ FAILED";
@@ -134,6 +138,7 @@ public class TestRunner {
                 FailureDetail failureDetail = ErrorClassifier.classify("runner", e, e.getMessage());
                 firstFailureDenominator++;
                 firstFailureCounts.merge(failureDetail.getLevel(), 1, Integer::sum);
+                firstFailureErrorCodeCounts.merge(failureDetail.getErrorCode(), 1, Integer::sum);
 
                 Map<String, Object> resultMap = new LinkedHashMap<>();
                 resultMap.put("fileName", fileName);
@@ -162,8 +167,17 @@ public class TestRunner {
                 "results", results,
                 "firstFailureDenominator", firstFailureDenominator,
                 "firstFailureDistribution", buildFirstFailureDistribution(firstFailureCounts, firstFailureDenominator),
+                "firstFailureErrorCodeDistribution", buildFirstFailureErrorCodeDistribution(firstFailureErrorCodeCounts, firstFailureDenominator),
                 "table2", table2
         );
+    }
+
+    private Map<ErrorCode, Integer> initializeErrorCodeCounts() {
+        Map<ErrorCode, Integer> counts = new EnumMap<>(ErrorCode.class);
+        for (ErrorCode errorCode : ErrorCode.values()) {
+            counts.put(errorCode, 0);
+        }
+        return counts;
     }
 
     private Map<FailureLevel, Integer> initializeFailureCounts() {
@@ -195,6 +209,22 @@ public class TestRunner {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("level", level.name());
             row.put("category", level.getLabel());
+            row.put("frequency", frequency);
+            row.put("percentage", Math.round(percentage * 100.0) / 100.0);
+            distribution.add(row);
+        }
+        return distribution;
+    }
+
+    private List<Map<String, Object>> buildFirstFailureErrorCodeDistribution(Map<ErrorCode, Integer> counts, int denominator) {
+        List<Map<String, Object>> distribution = new ArrayList<>();
+        for (ErrorCode errorCode : ErrorCode.values()) {
+            int frequency = counts.getOrDefault(errorCode, 0);
+            double percentage = denominator == 0 ? 0.0 : (frequency * 100.0) / denominator;
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("errorCode", errorCode.name());
+            row.put("category", errorCode.getLevel().getLabel());
             row.put("frequency", frequency);
             row.put("percentage", Math.round(percentage * 100.0) / 100.0);
             distribution.add(row);
