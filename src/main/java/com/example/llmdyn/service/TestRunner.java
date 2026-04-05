@@ -141,6 +141,11 @@ public class TestRunner {
                                     System.err.println("       Stack trace:");
                                     scenario.getException().printStackTrace(System.err);
                                 }
+
+                                if (scenario.getLlmNotes() != null && !scenario.getLlmNotes().isBlank()) {
+                                    System.out.println("       LLM analysis:");
+                                    System.out.println("       " + scenario.getLlmNotes().replace("\n", "\n       "));
+                                }
                             }
                         }
                     }
@@ -399,6 +404,20 @@ public class TestRunner {
             String status = failed == 0 ? "✅" : "❌";
 
             System.out.printf("%s %s - %d/%d passed%n", status, fileName, passed, passed + failed);
+
+            if (failed > 0) {
+                Object rawScenarios = result.get("scenarioResults");
+                if (rawScenarios instanceof List<?> scenarios) {
+                    for (Object item : scenarios) {
+                        if (item instanceof TestCaseExecutorService.ScenarioResult scenario
+                                && scenario.getLlmNotes() != null
+                                && !scenario.getLlmNotes().isBlank()) {
+                            System.out.println("   LLM note: " + firstLine(scenario.getLlmNotes()));
+                            break;
+                        }
+                    }
+                }
+            }
         }
 
         System.out.println("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -411,5 +430,14 @@ public class TestRunner {
         } else {
             System.out.println("⚠️  SOME TESTS FAILED - CHECK LOGS ABOVE");
         }
+    }
+
+    private String firstLine(String text) {
+        if (text == null || text.isBlank()) {
+            return "N/A";
+        }
+        int idx = text.indexOf('\n');
+        String line = idx >= 0 ? text.substring(0, idx) : text;
+        return line.length() > 180 ? line.substring(0, 180) + "..." : line;
     }
 }

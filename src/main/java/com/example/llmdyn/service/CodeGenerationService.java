@@ -19,6 +19,7 @@ public class CodeGenerationService {
     private final LLMServiceFactory llmServiceFactory;
     private final DynamicCodeExecutor dynamicCodeExecutor;
     private final ProjectContextService projectContextService;
+    private final ThreadLocal<String> lastGeneratedSource = new ThreadLocal<>();
 
     @Value("${dynamic.compile.output:./generated-classes}")
     private String compileOutput;
@@ -58,12 +59,17 @@ public class CodeGenerationService {
         String llmResponse = llmServiceFactory.getService().call(finalPrompt);
         String sourceCode = extractJavaCode(llmResponse);
         validateExtractedJavaSource(sourceCode);
+        lastGeneratedSource.set(sourceCode);
 
         return dynamicCodeExecutor.compileLoadAndRegister(
                 fullClassName,
                 sourceCode,
                 Path.of(compileOutput)
         );
+    }
+
+    public String getLastGeneratedSource() {
+        return lastGeneratedSource.get();
     }
 
     private String buildEnhancedPrompt(String projectContext,

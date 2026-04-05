@@ -23,6 +23,7 @@ public class TestCaseExecutorService {
 
     private final DynamicTestExecutionService testExecutionService;
     private final CodeGenerationService codeGenerationService;
+    private final FailureAnalysisService failureAnalysisService;
     private final EntityManager entityManager;
     private final Path testCasesDir;
     private final DatabaseCleanupService databaseCleanupService;
@@ -30,11 +31,13 @@ public class TestCaseExecutorService {
     @Autowired
     public TestCaseExecutorService(DynamicTestExecutionService testExecutionService,
                                    CodeGenerationService codeGenerationService,
+                                   FailureAnalysisService failureAnalysisService,
                                    EntityManager entityManager,
                                    DatabaseCleanupService databaseCleanupService,
                                    @Value("${testcases.dir:src/main/resources/test-cases}") String testCasesDir) {
         this.testExecutionService = testExecutionService;
         this.codeGenerationService = codeGenerationService;
+        this.failureAnalysisService = failureAnalysisService;
         this.entityManager = entityManager;
         this.databaseCleanupService = databaseCleanupService;
         this.testCasesDir = Path.of(testCasesDir);
@@ -98,6 +101,7 @@ public class TestCaseExecutorService {
                                           PromptProfile promptProfile,
                                           boolean includeProjectContext) {
         TestCaseResult result = new TestCaseResult(testCase.getFullClassName(), testCase.getPrompt());
+        String generatedSourceSnapshot = null;
 
         try {
 
@@ -108,6 +112,7 @@ public class TestCaseExecutorService {
                     promptProfile,
                     includeProjectContext
             );
+            generatedSourceSnapshot = codeGenerationService.getLastGeneratedSource();
 
             if (!"SUCCESS".equals(compilationResult)) {
                 FailureDetail failureDetail = ErrorClassifier.classify(
@@ -115,7 +120,16 @@ public class TestCaseExecutorService {
                         null,
                         "Compilation failed: " + compilationResult
                 );
-                result.addError("compilation", "Compilation failed: " + compilationResult, null, failureDetail);
+                String llmNotes = failureAnalysisService.analyzeFailure(
+                        "compilation",
+                        testCase.getPrompt(),
+                        testCase.getFullClassName(),
+                        generatedSourceSnapshot,
+                        "Compilation failed: " + compilationResult,
+                        null,
+                        failureDetail
+                );
+                result.addError("compilation", "Compilation failed: " + compilationResult, null, failureDetail, llmNotes);
                 return result;
             }
 
@@ -154,10 +168,22 @@ public class TestCaseExecutorService {
                     System.err.println("Test failed: " + scenario.getMethodName() + " - " + e.getMessage());
                     e.printStackTrace();
                     FailureDetail failureDetail = ErrorClassifier.classify("execution", e, e.getMessage());
-                    result.addError(scenario.getMethodName(), e.getMessage(), e, failureDetail);
+                    String llmNotes = failureAnalysisService.analyzeFailure(
+                            "execution",
+                            testCase.getPrompt(),
+                            testCase.getFullClassName(),
+                            generatedSourceSnapshot,
+                            e.getMessage(),
+                            e,
+                            failureDetail
+                    );
+                    result.addError(scenario.getMethodName(), e.getMessage(), e, failureDetail, llmNotes);
                 }
             }
         } catch (Exception e) {
+            if (generatedSourceSnapshot == null) {
+                generatedSourceSnapshot = codeGenerationService.getLastGeneratedSource();
+            }
             FailureDetail failureDetail = ErrorClassifier.classify("generation", e, e.getMessage());
             String stage = "generation";
             String prefix = "Generation/extraction failed: ";
@@ -168,13 +194,22 @@ public class TestCaseExecutorService {
             }
 
             String errorMessage = prefix + e.getMessage();
+            String llmNotes = failureAnalysisService.analyzeFailure(
+                    stage,
+                    testCase.getPrompt(),
+                    testCase.getFullClassName(),
+                    generatedSourceSnapshot,
+                    errorMessage,
+                    e,
+                    failureDetail
+            );
             if ("compilation".equals(stage) && testCase.getTests() != null && !testCase.getTests().isEmpty()) {
                 for (TestCase.TestScenario scenario : testCase.getTests()) {
                     String methodName = scenario.getMethodName() != null ? scenario.getMethodName() : "compilation";
-                    result.addError(methodName, errorMessage, e, failureDetail);
+                    result.addError(methodName, errorMessage, e, failureDetail, llmNotes);
                 }
             } else {
-                result.addError(stage, errorMessage, e, failureDetail);
+                result.addError(stage, errorMessage, e, failureDetail, llmNotes);
             }
             e.printStackTrace();
         }
@@ -206,7 +241,7 @@ public class TestCaseExecutorService {
         }
 
         public void addScenarioResult(String methodName, DynamicTestExecutionService.TestResult testResult) {
-            scenarioResults.add(new ScenarioResult(methodName, testResult, null, null, null));
+            scenarioResults.add(new ScenarioResult(methodName, testResult, null, null, null, null));
             if (testResult.isSuccess()) {
                 passed++;
             } else {
@@ -215,11 +250,19 @@ public class TestCaseExecutorService {
         }
 
         public void addError(String methodName, String error) {
-            addError(methodName, error, null, null);
+            addError(methodName, error, null, null, null);
         }
 
         public void addError(String methodName, String error, Throwable exception, FailureDetail failureDetail) {
-            scenarioResults.add(new ScenarioResult(methodName, null, error, exception, failureDetail));
+            addError(methodName, error, exception, failureDetail, null);
+        }
+
+        public void addError(String methodName,
+                             String error,
+                             Throwable exception,
+                             FailureDetail failureDetail,
+                             String llmNotes) {
+            scenarioResults.add(new ScenarioResult(methodName, null, error, exception, failureDetail, llmNotes));
             captureFirstFailure(failureDetail);
             failed++;
         }
@@ -245,13 +288,20 @@ public class TestCaseExecutorService {
         private final String error;
         private final Throwable exception ;
         private final FailureDetail failureDetail;
+        private final String llmNotes;
 
-        public ScenarioResult(String methodName, DynamicTestExecutionService.TestResult testResult, String error, Throwable exception, FailureDetail failureDetail) {
+        public ScenarioResult(String methodName,
+                              DynamicTestExecutionService.TestResult testResult,
+                              String error,
+                              Throwable exception,
+                              FailureDetail failureDetail,
+                              String llmNotes) {
             this.methodName = methodName;
             this.testResult = testResult;
             this.error = error;
             this.exception = exception;
             this.failureDetail = failureDetail;
+            this.llmNotes = llmNotes;
         }
 
         public String getMethodName() { return methodName; }
@@ -259,6 +309,7 @@ public class TestCaseExecutorService {
         public String getError() { return error; }
         public boolean isSuccess() { return error == null && testResult != null && testResult.isSuccess(); }
         public FailureDetail getFailureDetail() { return failureDetail; }
+        public String getLlmNotes() { return llmNotes; }
 
         public Throwable getException() { // This method must exist
             return exception;

@@ -47,3 +47,8 @@ spring:
 testcases:
   root-dir: src/main/resources/test-cases
   dir: src/main/resources/test-cases
+
+analysis:
+  enabled: false
+  max-source-chars: 4000
+  max-stack-chars: 2500
