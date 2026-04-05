@@ -41,6 +41,15 @@ public class CodeGenerationService {
                                      List<TestCase.TestScenario> testCases,
                                      PromptProfile promptProfile,
                                      boolean includeProjectContext) throws Exception {
+        return generateAndCompile(fullClassName, prompt, testCases, promptProfile, includeProjectContext, null);
+    }
+
+    public String generateAndCompile(String fullClassName,
+                                     String prompt,
+                                     List<TestCase.TestScenario> testCases,
+                                     PromptProfile promptProfile,
+                                     boolean includeProjectContext,
+                                     String runLabel) throws Exception {
         PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
         String projectContext = includeProjectContext ? projectContextService.getOptimizedProjectContext() : "";
 
@@ -64,12 +73,17 @@ public class CodeGenerationService {
         return dynamicCodeExecutor.compileLoadAndRegister(
                 fullClassName,
                 sourceCode,
-                Path.of(compileOutput)
+                Path.of(compileOutput),
+                runLabel
         );
     }
 
     public String getLastGeneratedSource() {
         return lastGeneratedSource.get();
+    }
+
+    public void clearLastGeneratedSource() {
+        lastGeneratedSource.remove();
     }
 
     private String buildEnhancedPrompt(String projectContext,

@@ -11,6 +11,8 @@ import org.yaml.snakeyaml.Yaml;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
@@ -64,6 +66,9 @@ public class TestRunner {
 
         File testDir = resolvedTestDir.toFile();
         File[] testFiles = testDir.listFiles((dir, name) -> name.endsWith(".yaml"));
+        if (testFiles != null) {
+            Arrays.sort(testFiles, Comparator.comparing(File::getName));
+        }
 
         if (testFiles == null || testFiles.length == 0) {
             System.out.println("❌ No test files found in " + testDir.getAbsolutePath());
@@ -133,13 +138,13 @@ public class TestRunner {
 
                                 // Log exception if available
                                 if (scenario.getException() != null) {
-                                    System.err.println("       Exception: " + scenario.getException().getClass().getSimpleName());
-                                    System.err.println("       Message: " + scenario.getException().getMessage());
+                                    System.out.println("       Exception: " + scenario.getException().getClass().getSimpleName());
+                                    System.out.println("       Message: " + scenario.getException().getMessage());
                                     if (scenario.getException().getCause() != null) {
-                                        System.err.println("       Cause: " + scenario.getException().getCause().getMessage());
+                                        System.out.println("       Cause: " + scenario.getException().getCause().getMessage());
                                     }
-                                    System.err.println("       Stack trace:");
-                                    scenario.getException().printStackTrace(System.err);
+                                    System.out.println("       Stack trace:");
+                                    printStackTraceIndented(scenario.getException(), "       ");
                                 }
 
                                 if (scenario.getLlmNotes() != null && !scenario.getLlmNotes().isBlank()) {
@@ -161,8 +166,8 @@ public class TestRunner {
                 results.add(resultMap);
 
             } catch (Exception e) {
-                System.err.println("❌ Failed to execute " + fileName + ": " + e.getMessage());
-                e.printStackTrace();
+                System.out.println("❌ Failed to execute " + fileName + ": " + e.getMessage());
+                printStackTraceIndented(e, "   ");
                 FailureDetail failureDetail = ErrorClassifier.classify("runner", e, e.getMessage());
                 firstFailureDenominator++;
                 firstFailureCounts.merge(failureDetail.getLevel(), 1, Integer::sum);
@@ -378,7 +383,7 @@ public class TestRunner {
                     }
                 }
             } catch (Exception e) {
-                System.err.println("Failed to parse " + testFile.getName() + ": " + e.getMessage());
+                System.out.println("Failed to parse " + testFile.getName() + ": " + e.getMessage());
             }
         }
 
@@ -387,9 +392,19 @@ public class TestRunner {
                 databaseCleanupService.truncateTable(table);
                 System.out.println("Truncated table: " + table);
             } catch (Exception e) {
-                System.err.println("Failed to truncate table " + table + ": " + e.getMessage());
+                System.out.println("Failed to truncate table " + table + ": " + e.getMessage());
             }
         }
+    }
+
+    private void printStackTraceIndented(Throwable throwable, String indent) {
+        if (throwable == null) {
+            return;
+        }
+        StringWriter sw = new StringWriter();
+        throwable.printStackTrace(new PrintWriter(sw));
+        String formatted = sw.toString().replace("\n", "\n" + indent).trim();
+        System.out.println(indent + formatted);
     }
 
     private void printFinalReport(List<Map<String, Object>> results, int totalPassed, int totalFailed) {

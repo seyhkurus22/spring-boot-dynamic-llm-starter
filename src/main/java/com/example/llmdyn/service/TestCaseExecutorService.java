@@ -87,7 +87,8 @@ public class TestCaseExecutorService {
         Yaml yaml = new Yaml();
         try (InputStream is = Files.newInputStream(testCasePath)) {
             TestCase testCase = yaml.loadAs(is, TestCase.class);
-            return executeTestCase(testCase, promptProfile, includeProjectContext);
+            String runLabel = removeYamlSuffix(testCasePath.getFileName().toString());
+            return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel);
         }
     }
 
@@ -100,8 +101,17 @@ public class TestCaseExecutorService {
     public TestCaseResult executeTestCase(TestCase testCase,
                                           PromptProfile promptProfile,
                                           boolean includeProjectContext) {
+        return executeTestCase(testCase, promptProfile, includeProjectContext, deriveRunLabel(testCase));
+    }
+
+    @Transactional(transactionManager = "transactionManager")
+    public TestCaseResult executeTestCase(TestCase testCase,
+                                          PromptProfile promptProfile,
+                                          boolean includeProjectContext,
+                                          String runLabel) {
         TestCaseResult result = new TestCaseResult(testCase.getFullClassName(), testCase.getPrompt());
         String generatedSourceSnapshot = null;
+        codeGenerationService.clearLastGeneratedSource();
 
         try {
 
@@ -110,7 +120,8 @@ public class TestCaseExecutorService {
                     testCase.getPrompt(),
                     testCase.getTests(),
                     promptProfile,
-                    includeProjectContext
+                    includeProjectContext,
+                    runLabel
             );
             generatedSourceSnapshot = codeGenerationService.getLastGeneratedSource();
 
@@ -215,6 +226,22 @@ public class TestCaseExecutorService {
         }
 
         return result;
+    }
+
+    private String deriveRunLabel(TestCase testCase) {
+        if (testCase == null || testCase.getFullClassName() == null || testCase.getFullClassName().isBlank()) {
+            return "test-case";
+        }
+        String fullClassName = testCase.getFullClassName().trim();
+        int idx = fullClassName.lastIndexOf('.');
+        return idx >= 0 ? fullClassName.substring(idx + 1) : fullClassName;
+    }
+
+    private String removeYamlSuffix(String fileName) {
+        if (fileName == null) {
+            return "test-case";
+        }
+        return fileName.replaceFirst("\\.ya?ml$", "");
     }
 
 

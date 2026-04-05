@@ -7,12 +7,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.context.support.GenericApplicationContext;
 
 import java.nio.file.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.*;
 
 @Service
 public class DynamicCodeExecutor {
+
+    private static final DateTimeFormatter RUN_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     private final GenericApplicationContext applicationContext;
     private final Map<String, DynamicClassLoader> classLoaders = new ConcurrentHashMap<>();
@@ -31,6 +35,13 @@ public class DynamicCodeExecutor {
     }
 
     public String compileLoadAndRegister(String fullClassName, String sourceCode, Path baseOutputDir) throws Exception {
+        return compileLoadAndRegister(fullClassName, sourceCode, baseOutputDir, null);
+    }
+
+    public String compileLoadAndRegister(String fullClassName,
+                                         String sourceCode,
+                                         Path baseOutputDir,
+                                         String runLabel) throws Exception {
         Map<String, String> classFiles = extractClasses(sourceCode);
         classFiles = normalizePrimaryClass(fullClassName, sourceCode, classFiles);
         if (classFiles.isEmpty()) {
@@ -49,7 +60,7 @@ public class DynamicCodeExecutor {
                     ))
             );
         }
-        return compileLoadAndRegisterMultiple(classFiles, baseOutputDir);
+        return compileLoadAndRegisterMultiple(classFiles, baseOutputDir, runLabel);
     }
 
     private Map<String, String> normalizePrimaryClass(String requestedFullClassName,
@@ -71,8 +82,10 @@ public class DynamicCodeExecutor {
         return extractedClasses;
     }
 
-    private String compileLoadAndRegisterMultiple(Map<String, String> classFiles, Path baseOutputDir) throws Exception {
-        String id = UUID.randomUUID().toString();
+    private String compileLoadAndRegisterMultiple(Map<String, String> classFiles,
+                                                  Path baseOutputDir,
+                                                  String runLabel) throws Exception {
+        String id = buildRunFolderName(runLabel);
         Path work = baseOutputDir.resolve(id);
         Files.createDirectories(work);
 
@@ -162,6 +175,22 @@ public class DynamicCodeExecutor {
         }
 
         return "SUCCESS";
+    }
+
+    private String buildRunFolderName(String runLabel) {
+        String ts = LocalDateTime.now().format(RUN_TS);
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String normalized = normalizeLabel(runLabel);
+        return normalized.isBlank() ? "run-" + ts + "-" + suffix : normalized + "-" + ts + "-" + suffix;
+    }
+
+    private String normalizeLabel(String runLabel) {
+        if (runLabel == null || runLabel.isBlank()) {
+            return "";
+        }
+        String normalized = runLabel.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9-]", "-");
+        normalized = normalized.replaceAll("-+", "-").replaceAll("^-|-$", "");
+        return normalized.length() > 40 ? normalized.substring(0, 40) : normalized;
     }
 
     private String generateBeanName(Class<?> clazz) {
