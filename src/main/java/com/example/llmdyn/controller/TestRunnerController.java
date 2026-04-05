@@ -20,12 +20,13 @@ public class TestRunnerController {
     @GetMapping("/run-all")
     public ResponseEntity<?> runAllTests(
             @RequestParam(name = "promptProfile", required = false) String promptProfileRaw,
-            @RequestParam(name = "includeProjectContext", required = false) Boolean includeProjectContext
+            @RequestParam(name = "includeProjectContext", required = false) Boolean includeProjectContext,
+            @RequestParam(name = "group", required = false) String group
     ) {
         try {
             PromptProfile promptProfile = PromptProfile.from(promptProfileRaw);
             boolean effectiveIncludeProjectContext = includeProjectContext == null || includeProjectContext;
-            return ResponseEntity.ok(testRunner.runAllTests(promptProfile, effectiveIncludeProjectContext));
+            return ResponseEntity.ok(testRunner.runAllTests(promptProfile, effectiveIncludeProjectContext, group));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
         }

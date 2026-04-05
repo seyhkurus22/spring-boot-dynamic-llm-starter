@@ -66,12 +66,19 @@ public class TestCaseExecutorService {
                                           PromptProfile promptProfile,
                                           boolean includeProjectContext) throws Exception {
 
+        Path testCasePath = testCasesDir.resolve(fileName);
+        return executeTestCase(testCasePath, promptProfile, includeProjectContext);
+    }
+
+    public TestCaseResult executeTestCase(Path testCasePath,
+                                          PromptProfile promptProfile,
+                                          boolean includeProjectContext) throws Exception {
+
         // Clear database in separate transaction
         databaseCleanupService.clearAllTables();
 
-        Path testCasePath = testCasesDir.resolve(fileName);
         if (!Files.exists(testCasePath)) {
-            throw new IllegalArgumentException("Test case file not found: " + fileName);
+            throw new IllegalArgumentException("Test case file not found: " + testCasePath);
         }
 
         Yaml yaml = new Yaml();

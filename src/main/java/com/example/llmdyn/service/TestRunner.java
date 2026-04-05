@@ -11,6 +11,8 @@ import org.yaml.snakeyaml.Yaml;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,41 +23,56 @@ public class TestRunner {
     private final TestCaseExecutorService testCaseExecutorService;
     private final BeanRegistrar beanRegistrar;
     private final DatabaseCleanupService databaseCleanupService;
-    private final String testCasesDir;
+    private final Path testCasesRootDir;
 
     public TestRunner(
             TestCaseExecutorService testCaseExecutorService,
             BeanRegistrar beanRegistrar,
             DatabaseCleanupService databaseCleanupService,
-            @Value("${testcases.dir:src/main/resources/test-cases}") String testCasesDir
+            @Value("${testcases.root-dir:${testcases.dir:src/main/resources/test-cases}}") String testCasesRootDir
     ) {
         this.testCaseExecutorService = testCaseExecutorService;
         this.beanRegistrar = beanRegistrar;
         this.databaseCleanupService = databaseCleanupService;
-        this.testCasesDir = testCasesDir;
+        this.testCasesRootDir = Path.of(testCasesRootDir);
     }
 
     public Map<String, Object> runAllTests() {
-        return runAllTests(PromptProfile.ENHANCED, true);
+        return runAllTests(PromptProfile.ENHANCED, true, null);
     }
 
     public Map<String, Object> runAllTests(PromptProfile promptProfile, boolean includeProjectContext) {
+        return runAllTests(promptProfile, includeProjectContext, null);
+    }
+
+    public Map<String, Object> runAllTests(PromptProfile promptProfile,
+                                           boolean includeProjectContext,
+                                           String group) {
         PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
+        String selectedGroup = normalizeGroup(group);
+        Path resolvedTestDir = resolveTestCasesDir(selectedGroup);
+        String selectedGroupValue = selectedGroup == null ? "default" : selectedGroup;
 
         System.out.println("\n╔════════════════════════════════════════════════════╗");
         System.out.println("║       STARTING BATCH TEST EXECUTION                ║");
         System.out.println("╚════════════════════════════════════════════════════╝\n");
         System.out.println("Prompt profile: " + effectiveProfile + ", includeProjectContext=" + includeProjectContext);
+        System.out.println("Selected test group: " + selectedGroupValue + ", directory=" + resolvedTestDir);
 
         // Truncate all tables referenced in test cases before running tests
-        truncateTablesFromTestCases();
+        truncateTablesFromTestCases(resolvedTestDir);
 
-        File testDir = new File(testCasesDir);
+        File testDir = resolvedTestDir.toFile();
         File[] testFiles = testDir.listFiles((dir, name) -> name.endsWith(".yaml"));
 
         if (testFiles == null || testFiles.length == 0) {
             System.out.println("❌ No test files found in " + testDir.getAbsolutePath());
-            return Map.of("error", "No test files found", "totalTests", 0);
+            return Map.of(
+                    "error", "No test files found",
+                    "totalTests", 0,
+                    "selectedGroup", selectedGroupValue,
+                    "resolvedTestCasesDir", resolvedTestDir.toString()
+            );
         }
 
         List<Map<String, Object>> results = new ArrayList<>();
@@ -74,7 +91,7 @@ public class TestRunner {
             try {
                 // 1. Execute test case (which should generate, compile, and register dynamic entities)
                 TestCaseExecutorService.TestCaseResult result =
-                        testCaseExecutorService.executeTestCase(fileName, effectiveProfile, includeProjectContext);
+                        testCaseExecutorService.executeTestCase(testFile.toPath(), effectiveProfile, includeProjectContext);
 
                 // 2. Clear entities and recreate EntityManagerFactory AFTER registration
                 beanRegistrar.clearEntities();
@@ -135,6 +152,7 @@ public class TestRunner {
                 resultMap.put("failed", failed);
                 resultMap.put("scenarioResults", result.getScenarioResults() != null ? result.getScenarioResults() : List.of());
                 resultMap.put("firstFailure", firstFailure);
+                resultMap.put("group", selectedGroupValue);
                 results.add(resultMap);
 
             } catch (Exception e) {
@@ -151,6 +169,7 @@ public class TestRunner {
                 resultMap.put("failed", 1);
                 resultMap.put("error", e.getMessage());
                 resultMap.put("firstFailure", failureDetail);
+                resultMap.put("group", selectedGroupValue);
                 results.add(resultMap);
                 totalFailed++;
             }
@@ -164,20 +183,47 @@ public class TestRunner {
         printTable2(table2);
         printErrorCodeDistribution(firstFailureErrorCodeDistribution);
 
-        return Map.of(
-                "generationOptions", Map.of(
-                        "promptProfile", effectiveProfile.name(),
-                        "includeProjectContext", includeProjectContext
-                ),
-                "totalTests", totalPassed + totalFailed,
-                "totalPassed", totalPassed,
-                "totalFailed", totalFailed,
-                "results", results,
-                "firstFailureDenominator", firstFailureDenominator,
-                "firstFailureDistribution", buildFirstFailureDistribution(firstFailureCounts, firstFailureDenominator),
-                "firstFailureErrorCodeDistribution", firstFailureErrorCodeDistribution,
-                "table2", table2
-        );
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("generationOptions", Map.of(
+                "promptProfile", effectiveProfile.name(),
+                "includeProjectContext", includeProjectContext,
+                "group", selectedGroupValue
+        ));
+        response.put("selectedGroup", selectedGroupValue);
+        response.put("resolvedTestCasesDir", resolvedTestDir.toString());
+        response.put("totalTests", totalPassed + totalFailed);
+        response.put("totalPassed", totalPassed);
+        response.put("totalFailed", totalFailed);
+        response.put("results", results);
+        response.put("firstFailureDenominator", firstFailureDenominator);
+        response.put("firstFailureDistribution", buildFirstFailureDistribution(firstFailureCounts, firstFailureDenominator));
+        response.put("firstFailureErrorCodeDistribution", firstFailureErrorCodeDistribution);
+        response.put("table2", table2);
+        return response;
+    }
+
+    private String normalizeGroup(String group) {
+        if (group == null || group.isBlank()) {
+            return null;
+        }
+        String value = group.trim();
+        if (!value.matches("[a-z0-9-]+")) {
+            throw new IllegalArgumentException("Invalid group: " + group + ". Allowed pattern: [a-z0-9-]+");
+        }
+        return value;
+    }
+
+    private Path resolveTestCasesDir(String normalizedGroup) {
+        Path root = testCasesRootDir.toAbsolutePath().normalize();
+        Path resolved = normalizedGroup == null ? root : root.resolve(normalizedGroup).normalize();
+
+        if (!resolved.startsWith(root)) {
+            throw new IllegalArgumentException("Invalid group path");
+        }
+        if (!Files.isDirectory(resolved)) {
+            throw new IllegalArgumentException("Test case group directory not found: " + resolved);
+        }
+        return resolved;
     }
 
     private Map<ErrorCode, Integer> initializeErrorCodeCounts() {
@@ -307,8 +353,8 @@ public class TestRunner {
         }
     }
 
-    private void truncateTablesFromTestCases() {
-        File testDir = new File(testCasesDir);
+    private void truncateTablesFromTestCases(Path testCasesDir) {
+        File testDir = testCasesDir.toFile();
         File[] testFiles = testDir.listFiles((dir, name) -> name.endsWith(".yaml"));
         Set<String> tableNames = new HashSet<>();
         Yaml yaml = new Yaml();
