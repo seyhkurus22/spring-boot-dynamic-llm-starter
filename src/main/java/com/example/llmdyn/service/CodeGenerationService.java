@@ -57,6 +57,7 @@ public class CodeGenerationService {
 
         String llmResponse = llmServiceFactory.getService().call(finalPrompt);
         String sourceCode = extractJavaCode(llmResponse);
+        validateExtractedJavaSource(sourceCode);
 
         return dynamicCodeExecutor.compileLoadAndRegister(
                 fullClassName,
@@ -126,5 +127,22 @@ public class CodeGenerationService {
         code = code.replaceAll("(?m)^---.*---\\s*$", "");
 
         return code.trim();
+    }
+
+    private void validateExtractedJavaSource(String sourceCode) {
+        if (sourceCode == null || sourceCode.isBlank()) {
+            throw new IllegalStateException("Generated output is empty after extraction.");
+        }
+
+        Pattern declaration = Pattern.compile("\\b(class|interface|enum)\\s+\\w+");
+        if (!declaration.matcher(sourceCode).find()) {
+            String preview = sourceCode.trim();
+            if (preview.length() > 300) {
+                preview = preview.substring(0, 300) + "...";
+            }
+            throw new IllegalStateException(
+                    "Generated output does not contain a Java type declaration. Preview: " + preview
+            );
+        }
     }
 }

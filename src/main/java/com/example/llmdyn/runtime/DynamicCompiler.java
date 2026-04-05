@@ -26,6 +26,20 @@ public class DynamicCompiler {
         if (compiler == null) {
             throw new IllegalStateException("No system Java compiler available.");
         }
+
+        if (sourceFiles == null || sourceFiles.isEmpty()) {
+            return new CompilationResult(
+                    false,
+                    List.of(new CompilationDiagnostic(
+                            "ERROR",
+                            null,
+                            -1,
+                            -1,
+                            "No source files were generated from LLM output. Likely extraction failure."
+                    ))
+            );
+        }
+
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
 
         try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(diagnostics, null, null)) {

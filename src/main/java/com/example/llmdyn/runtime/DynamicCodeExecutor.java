@@ -32,7 +32,43 @@ public class DynamicCodeExecutor {
 
     public String compileLoadAndRegister(String fullClassName, String sourceCode, Path baseOutputDir) throws Exception {
         Map<String, String> classFiles = extractClasses(sourceCode);
+        classFiles = normalizePrimaryClass(fullClassName, sourceCode, classFiles);
+        if (classFiles.isEmpty()) {
+            String preview = sourceCode.trim();
+            if (preview.length() > 300) {
+                preview = preview.substring(0, 300) + "...";
+            }
+            throw new DynamicCompilationException(
+                    "No compilable class extracted from generated output. Preview: " + preview,
+                    List.of(new DynamicCompiler.CompilationDiagnostic(
+                            "ERROR",
+                            null,
+                            -1,
+                            -1,
+                            "No class/interface/enum declaration found in generated code."
+                    ))
+            );
+        }
         return compileLoadAndRegisterMultiple(classFiles, baseOutputDir);
+    }
+
+    private Map<String, String> normalizePrimaryClass(String requestedFullClassName,
+                                                      String sourceCode,
+                                                      Map<String, String> extractedClasses) {
+        if (requestedFullClassName == null || requestedFullClassName.isBlank() || extractedClasses.isEmpty()) {
+            return extractedClasses;
+        }
+
+        if (extractedClasses.containsKey(requestedFullClassName)) {
+            return extractedClasses;
+        }
+
+        // When a single class is generated, trust the requested class name to avoid comment-driven misidentification.
+        if (extractedClasses.size() == 1) {
+            return new LinkedHashMap<>(Map.of(requestedFullClassName, sourceCode));
+        }
+
+        return extractedClasses;
     }
 
     private String compileLoadAndRegisterMultiple(Map<String, String> classFiles, Path baseOutputDir) throws Exception {
@@ -135,13 +171,24 @@ public class DynamicCodeExecutor {
 
     private Map<String, String> extractClasses(String sourceCode) {
         Map<String, String> classes = new LinkedHashMap<>();
+        if (sourceCode == null || sourceCode.isBlank()) {
+            return classes;
+        }
+
+        // Ignore comment text so words like "class for" in Javadoc are not parsed as a type declaration.
+        String sanitizedSource = sourceCode
+                .replaceAll("(?s)/\\*.*?\\*/", " ")
+                .replaceAll("(?m)//.*$", " ");
 
         // Split by package declarations (each package = one class file)
-        String[] parts = sourceCode.split("(?=package\\s+[\\w.]+;)");
+        String[] parts = sanitizedSource.split("(?=package\\s+[\\w.]+;)");
+        String[] originalParts = sourceCode.split("(?=package\\s+[\\w.]+;)");
 
-        for (String part : parts) {
+        for (int i = 0; i < parts.length; i++) {
+            String part = parts[i];
             String trimmed = part.trim();
             if (trimmed.isEmpty()) continue;
+            String original = i < originalParts.length ? originalParts[i].trim() : sourceCode;
 
             // Extract package name
             Pattern pkgPattern = Pattern.compile("package\\s+([\\w.]+);");
@@ -151,21 +198,33 @@ public class DynamicCodeExecutor {
                 packageName = pkgMatcher.group(1);
             }
 
-            // Extract class name
-            Pattern classPattern = Pattern.compile("public\\s+(class|interface|enum)\\s+(\\w+)");
+            // Prefer public top-level types, then fallback to package-private declarations.
+            Pattern classPattern = Pattern.compile("\\bpublic\\s+(class|interface|enum)\\s+(\\w+)");
             Matcher classMatcher = classPattern.matcher(trimmed);
-            if (classMatcher.find()) {
+            boolean found = classMatcher.find();
+            if (!found) {
+                classPattern = Pattern.compile("\\b(class|interface|enum)\\s+(\\w+)");
+                classMatcher = classPattern.matcher(trimmed);
+                found = classMatcher.find();
+            }
+            if (found) {
                 String className = classMatcher.group(2);
                 String fullClassName = packageName.isEmpty() ? className : packageName + "." + className;
-                classes.put(fullClassName, trimmed);
+                classes.put(fullClassName, original);
             }
         }
 
         // Fallback: if no package declarations found, treat as single class
         if (classes.isEmpty()) {
-            Pattern classPattern = Pattern.compile("public\\s+(class|interface|enum)\\s+(\\w+)");
-            Matcher matcher = classPattern.matcher(sourceCode);
-            if (matcher.find()) {
+            Pattern classPattern = Pattern.compile("\\bpublic\\s+(class|interface|enum)\\s+(\\w+)");
+            Matcher matcher = classPattern.matcher(sanitizedSource);
+            boolean found = matcher.find();
+            if (!found) {
+                classPattern = Pattern.compile("\\b(class|interface|enum)\\s+(\\w+)");
+                matcher = classPattern.matcher(sanitizedSource);
+                found = matcher.find();
+            }
+            if (found) {
                 String className = matcher.group(2);
                 classes.put(className, sourceCode);
             }
