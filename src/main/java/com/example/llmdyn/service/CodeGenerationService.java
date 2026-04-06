@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -105,7 +106,9 @@ public class CodeGenerationService {
                 (!methodNames.isEmpty() ? "\n   - Required method names: " + methodNames : "") +
                 "\n3. Return ONLY the raw Java code without any explanations, markdown formatting, or code blocks." +
                 "\n4. Do not include ```java or ``` markers." +
-                "\n5. Just provide the pure Java source code that can be directly compiled.";
+                "\n5. Just provide the pure Java source code that can be directly compiled." +
+                "\n6. Do NOT use placeholders/stubs like '...', 'TODO', '// Getters and Setters', or '// Repository'." +
+                "\n7. If getters/setters, repository, service, or controller are required by the request, implement them fully.";
     }
 
     private String buildSimplePrompt(String projectContext,
@@ -154,6 +157,16 @@ public class CodeGenerationService {
             throw new IllegalStateException("Generated output is empty after extraction.");
         }
 
+        List<String> placeholderReasons = findPlaceholderReasons(sourceCode);
+        if (!placeholderReasons.isEmpty()) {
+            System.out.println("[GEN-VALIDATION] Placeholder/stub detected. Reasons: " + placeholderReasons);
+            System.out.println("[GEN-VALIDATION] Problematic code excerpt:");
+            System.out.println(extractProblemLines(sourceCode));
+            throw new IllegalStateException(
+                    "Generated output contains placeholders/stubs and is incomplete. Reasons: " + placeholderReasons
+            );
+        }
+
         Pattern declaration = Pattern.compile("\\b(class|interface|enum)\\s+\\w+");
         if (!declaration.matcher(sourceCode).find()) {
             String preview = sourceCode.trim();
@@ -164,5 +177,45 @@ public class CodeGenerationService {
                     "Generated output does not contain a Java type declaration. Preview: " + preview
             );
         }
+    }
+
+    private List<String> findPlaceholderReasons(String sourceCode) {
+        List<String> reasons = new ArrayList<>();
+        String normalized = sourceCode.toLowerCase();
+        if (normalized.contains("// getters and setters")) {
+            reasons.add("comment:// getters and setters");
+        }
+
+        if (normalized.contains("todo")) {
+            reasons.add("token:todo");
+        }
+
+        Pattern ellipsisLine = Pattern.compile("(?m)^\\s*(//\\s*)?\\.\\.\\.\\s*$");
+        if (ellipsisLine.matcher(sourceCode).find()) {
+            reasons.add("line:ellipsis");
+        }
+
+        return reasons;
+    }
+
+    private String extractProblemLines(String sourceCode) {
+        String[] lines = sourceCode.split("\\R");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lines.length; i++) {
+            String lower = lines[i].toLowerCase();
+            if (lower.contains("getters and setters")
+                    || lower.contains("// repository")
+                    || lower.contains("todo")
+                    || lower.matches("\\s*(//\\s*)?\\.\\.\\.\\s*")) {
+                sb.append(String.format("%4d | %s%n", i + 1, lines[i]));
+            }
+        }
+
+        if (sb.length() == 0) {
+            for (int i = 0; i < Math.min(lines.length, 20); i++) {
+                sb.append(String.format("%4d | %s%n", i + 1, lines[i]));
+            }
+        }
+        return sb.toString();
     }
 }
