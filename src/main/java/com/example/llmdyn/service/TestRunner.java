@@ -40,16 +40,23 @@ public class TestRunner {
     }
 
     public Map<String, Object> runAllTests() {
-        return runAllTests(PromptProfile.ENHANCED, true, null);
+        return runAllTests(PromptProfile.ENHANCED, true, null, null);
     }
 
     public Map<String, Object> runAllTests(PromptProfile promptProfile, boolean includeProjectContext) {
-        return runAllTests(promptProfile, includeProjectContext, null);
+        return runAllTests(promptProfile, includeProjectContext, null, null);
     }
 
     public Map<String, Object> runAllTests(PromptProfile promptProfile,
                                            boolean includeProjectContext,
                                            String group) {
+        return runAllTests(promptProfile, includeProjectContext, group, null);
+    }
+
+    public Map<String, Object> runAllTests(PromptProfile promptProfile,
+                                           boolean includeProjectContext,
+                                           String group,
+                                           Boolean includeJpaGuidelines) {
         PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
         String selectedGroup = normalizeGroup(group);
         Path resolvedTestDir = resolveTestCasesDir(selectedGroup);
@@ -59,6 +66,7 @@ public class TestRunner {
         System.out.println("║       STARTING BATCH TEST EXECUTION                ║");
         System.out.println("╚════════════════════════════════════════════════════╝\n");
         System.out.println("Prompt profile: " + effectiveProfile + ", includeProjectContext=" + includeProjectContext);
+        System.out.println("Include JPA guidelines: " + (includeJpaGuidelines == null ? "default" : includeJpaGuidelines));
         System.out.println("Selected test group: " + selectedGroupValue + ", directory=" + resolvedTestDir);
 
         // Truncate all tables referenced in test cases before running tests
@@ -96,7 +104,12 @@ public class TestRunner {
             try {
                 // 1. Execute test case (which should generate, compile, and register dynamic entities)
                 TestCaseExecutorService.TestCaseResult result =
-                        testCaseExecutorService.executeTestCase(testFile.toPath(), effectiveProfile, includeProjectContext);
+                        testCaseExecutorService.executeTestCase(
+                                testFile.toPath(),
+                                effectiveProfile,
+                                includeProjectContext,
+                                includeJpaGuidelines
+                        );
 
                 // 2. Clear entities and recreate EntityManagerFactory AFTER registration
                 beanRegistrar.clearEntities();
@@ -197,7 +210,8 @@ public class TestRunner {
         response.put("generationOptions", Map.of(
                 "promptProfile", effectiveProfile.name(),
                 "includeProjectContext", includeProjectContext,
-                "group", selectedGroupValue
+                "group", selectedGroupValue,
+                "includeJpaGuidelines", includeJpaGuidelines == null ? "default" : includeJpaGuidelines
         ));
         response.put("selectedGroup", selectedGroupValue);
         response.put("resolvedTestCasesDir", resolvedTestDir.toString());

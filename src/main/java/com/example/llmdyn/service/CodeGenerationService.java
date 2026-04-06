@@ -25,6 +25,9 @@ public class CodeGenerationService {
     @Value("${dynamic.compile.output:./generated-classes}")
     private String compileOutput;
 
+    @Value("${prompt.enhanced.include-jpa-guidelines:true}")
+    private boolean includeJpaGuidelinesDefault;
+
     public CodeGenerationService(LLMServiceFactory llmServiceFactory,
                                  DynamicCodeExecutor dynamicCodeExecutor,
                                  ProjectContextService projectContextService) {
@@ -51,7 +54,20 @@ public class CodeGenerationService {
                                      PromptProfile promptProfile,
                                      boolean includeProjectContext,
                                      String runLabel) throws Exception {
+        return generateAndCompile(fullClassName, prompt, testCases, promptProfile, includeProjectContext, runLabel, null);
+    }
+
+    public String generateAndCompile(String fullClassName,
+                                     String prompt,
+                                     List<TestCase.TestScenario> testCases,
+                                     PromptProfile promptProfile,
+                                     boolean includeProjectContext,
+                                     String runLabel,
+                                     Boolean includeJpaGuidelines) throws Exception {
         PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
+        boolean effectiveIncludeJpaGuidelines = includeJpaGuidelines == null
+                ? includeJpaGuidelinesDefault
+                : includeJpaGuidelines;
         String projectContext = includeProjectContext ? projectContextService.getOptimizedProjectContext() : "";
 
         String methodNames = "";
@@ -64,7 +80,7 @@ public class CodeGenerationService {
 
         String finalPrompt = effectiveProfile == PromptProfile.SIMPLE
                 ? buildSimplePrompt(projectContext, prompt, fullClassName, methodNames)
-                : buildEnhancedPrompt(projectContext, prompt, fullClassName, methodNames);
+                : buildEnhancedPrompt(projectContext, prompt, fullClassName, methodNames, effectiveIncludeJpaGuidelines);
 
         String llmResponse = llmServiceFactory.getService().call(finalPrompt);
         String sourceCode = extractJavaCode(llmResponse);
@@ -90,19 +106,24 @@ public class CodeGenerationService {
     private String buildEnhancedPrompt(String projectContext,
                                        String prompt,
                                        String fullClassName,
-                                       String methodNames) {
+                                       String methodNames,
+                                       boolean includeJpaGuidelines) {
         String contextPrefix = projectContext == null || projectContext.isBlank()
                 ? ""
                 : "Project Context:\n" + projectContext + "\n\n";
 
-        return contextPrefix + "User Request:\n" + prompt +
-                "\n\nIMPORTANT: " +
-                "1. The class MUST be named exactly: " + fullClassName +
-                "\n2. For JPA entities, repositories, services, and controllers:" +
+        String jpaGuidelines = includeJpaGuidelines
+                ? "\n2. For JPA entities, repositories, services, and controllers:" +
                 "\n   - Entity must have @Entity, @Table, @Id, @GeneratedValue annotations" +
                 "\n   - Repository must extend JpaRepository" +
                 "\n   - Service must be annotated with @Service and have @Transactional methods" +
-                "\n   - Service methods should accept/return entity objects or DTOs" +
+                "\n   - Service methods should accept/return entity objects or DTOs"
+                : "\n2. JPA-specific constraints are disabled unless explicitly requested.";
+
+        return contextPrefix + "User Request:\n" + prompt +
+                "\n\nIMPORTANT: " +
+                "1. The class MUST be named exactly: " + fullClassName +
+                jpaGuidelines +
                 (!methodNames.isEmpty() ? "\n   - Required method names: " + methodNames : "") +
                 "\n3. Return ONLY the raw Java code without any explanations, markdown formatting, or code blocks." +
                 "\n4. Do not include ```java or ``` markers." +

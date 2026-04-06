@@ -21,12 +21,15 @@ public class TestRunnerController {
     public ResponseEntity<?> runAllTests(
             @RequestParam(name = "promptProfile", required = false) String promptProfileRaw,
             @RequestParam(name = "includeProjectContext", required = false) Boolean includeProjectContext,
-            @RequestParam(name = "group", required = false) String group
+            @RequestParam(name = "group", required = false) String group,
+            @RequestParam(name = "includeJpaGuidelines", required = false) Boolean includeJpaGuidelines
     ) {
         try {
             PromptProfile promptProfile = PromptProfile.from(promptProfileRaw);
             boolean effectiveIncludeProjectContext = includeProjectContext == null || includeProjectContext;
-            return ResponseEntity.ok(testRunner.runAllTests(promptProfile, effectiveIncludeProjectContext, group));
+            return ResponseEntity.ok(
+                    testRunner.runAllTests(promptProfile, effectiveIncludeProjectContext, group, includeJpaGuidelines)
+            );
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
         }

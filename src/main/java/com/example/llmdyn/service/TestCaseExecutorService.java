@@ -70,12 +70,19 @@ public class TestCaseExecutorService {
                                           boolean includeProjectContext) throws Exception {
 
         Path testCasePath = testCasesDir.resolve(fileName);
-        return executeTestCase(testCasePath, promptProfile, includeProjectContext);
+        return executeTestCase(testCasePath, promptProfile, includeProjectContext, null);
     }
 
     public TestCaseResult executeTestCase(Path testCasePath,
                                           PromptProfile promptProfile,
                                           boolean includeProjectContext) throws Exception {
+        return executeTestCase(testCasePath, promptProfile, includeProjectContext, null);
+    }
+
+    public TestCaseResult executeTestCase(Path testCasePath,
+                                          PromptProfile promptProfile,
+                                          boolean includeProjectContext,
+                                          Boolean includeJpaGuidelines) throws Exception {
 
         // Clear database in separate transaction
         databaseCleanupService.clearAllTables();
@@ -88,7 +95,7 @@ public class TestCaseExecutorService {
         try (InputStream is = Files.newInputStream(testCasePath)) {
             TestCase testCase = yaml.loadAs(is, TestCase.class);
             String runLabel = removeYamlSuffix(testCasePath.getFileName().toString());
-            return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel);
+            return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, includeJpaGuidelines);
         }
     }
 
@@ -101,7 +108,7 @@ public class TestCaseExecutorService {
     public TestCaseResult executeTestCase(TestCase testCase,
                                           PromptProfile promptProfile,
                                           boolean includeProjectContext) {
-        return executeTestCase(testCase, promptProfile, includeProjectContext, deriveRunLabel(testCase));
+        return executeTestCase(testCase, promptProfile, includeProjectContext, deriveRunLabel(testCase), null);
     }
 
     @Transactional(transactionManager = "transactionManager")
@@ -109,6 +116,15 @@ public class TestCaseExecutorService {
                                           PromptProfile promptProfile,
                                           boolean includeProjectContext,
                                           String runLabel) {
+        return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, null);
+    }
+
+    @Transactional(transactionManager = "transactionManager")
+    public TestCaseResult executeTestCase(TestCase testCase,
+                                          PromptProfile promptProfile,
+                                          boolean includeProjectContext,
+                                          String runLabel,
+                                          Boolean includeJpaGuidelines) {
         TestCaseResult result = new TestCaseResult(testCase.getFullClassName(), testCase.getPrompt());
         String generatedSourceSnapshot = null;
         codeGenerationService.clearLastGeneratedSource();
@@ -121,7 +137,8 @@ public class TestCaseExecutorService {
                     testCase.getTests(),
                     promptProfile,
                     includeProjectContext,
-                    runLabel
+                    runLabel,
+                    includeJpaGuidelines
             );
             generatedSourceSnapshot = codeGenerationService.getLastGeneratedSource();
 
