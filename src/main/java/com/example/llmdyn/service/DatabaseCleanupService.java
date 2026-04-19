@@ -2,13 +2,14 @@
 package com.example.llmdyn.service;
 
 import com.example.llmdyn.runtime.BeanRegistrar;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.EntityManagerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class DatabaseCleanupService {
@@ -16,57 +17,77 @@ public class DatabaseCleanupService {
     @Autowired
     private BeanRegistrar beanRegistrar;
 
-    private final EntityManagerFactory dynamicEntityManagerFactory;
+    private final JdbcTemplate jdbcTemplate;
 
-    public DatabaseCleanupService(@Qualifier("dynamicEntityManagerFactory") EntityManagerFactory dynamicEntityManagerFactory) {
-        this.dynamicEntityManagerFactory = dynamicEntityManagerFactory;
+    public DatabaseCleanupService(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     public void cleanDatabase() {
         List<Class<?>> entities = beanRegistrar.getRegisteredEntities();
-        if (entities.isEmpty()) {
-            System.out.println("ℹ️ No entities to clean, skipping database cleanup");
+        if (!entities.isEmpty()) {
+            Set<String> tables = new LinkedHashSet<>();
+            for (Class<?> entityClass : entities) {
+                tables.add(beanRegistrar.getTableName(entityClass));
+            }
+            truncateTables(tables, "registered entities");
             return;
         }
-        EntityManager em = dynamicEntityManagerFactory.createEntityManager();
-        em.getTransaction().begin();
-        try {
-            for (Class<?> entityClass : entities) {
-                String tableName = beanRegistrar.getTableName(entityClass);
-                System.out.println("Truncating table: " + tableName);
-                em.createNativeQuery("TRUNCATE TABLE \"" + tableName + "\" RESTART IDENTITY CASCADE").executeUpdate();
-            }
-            em.getTransaction().commit();
-            System.out.println("✅ Database cleaned successfully");
-        } catch (Exception e) {
-            em.getTransaction().rollback();
-            System.err.println("Failed to clean database: " + e.getMessage());
-        } finally {
-            em.close();
+
+        // Fallback keeps cleanup deterministic even when entity registry was already cleared.
+        List<String> publicTables = jdbcTemplate.queryForList(
+                "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
+                String.class
+        );
+        Set<String> filtered = publicTables.stream()
+                .filter(name -> name != null && !name.isBlank())
+                .filter(name -> !name.equalsIgnoreCase("flyway_schema_history"))
+                .filter(name -> !name.equalsIgnoreCase("databasechangelog"))
+                .filter(name -> !name.equalsIgnoreCase("databasechangeloglock"))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        if (filtered.isEmpty()) {
+            System.out.println("No public tables found to clean");
+            return;
         }
+
+        truncateTables(filtered, "public schema fallback");
     }
 
     public void clearAllTables() {
         cleanDatabase();
         beanRegistrar.clearEntities();
         beanRegistrar.recreateEntityManagerFactory();
-        System.out.println("✅ Database and entity registry cleared successfully");
+        System.out.println("Database and entity registry cleared successfully");
     }
 
-    // Truncate a single table by name
     public void truncateTable(String tableName) {
-        EntityManager em = dynamicEntityManagerFactory.createEntityManager();
-        em.getTransaction().begin();
-        try {
-            System.out.println("Truncating table: " + tableName);
-            em.createNativeQuery("TRUNCATE TABLE \"" + tableName + "\" RESTART IDENTITY CASCADE").executeUpdate();
-            em.getTransaction().commit();
-            System.out.println("✅ Table truncated: " + tableName);
-        } catch (Exception e) {
-            em.getTransaction().rollback();
-            System.err.println("Failed to truncate table " + tableName + ": " + e.getMessage());
-        } finally {
-            em.close();
+        if (tableName == null || tableName.isBlank()) {
+            return;
         }
+        truncateTables(Set.of(tableName.trim()), "single table request");
+    }
+
+    private void truncateTables(Set<String> tableNames, String source) {
+        if (tableNames == null || tableNames.isEmpty()) {
+            return;
+        }
+
+        String joinedTables = tableNames.stream()
+                .map(this::quoteIdentifier)
+                .collect(Collectors.joining(", "));
+
+        String sql = "TRUNCATE TABLE " + joinedTables + " RESTART IDENTITY CASCADE";
+        try {
+            jdbcTemplate.execute(sql);
+            System.out.println("Database cleanup succeeded from " + source + ": " + joinedTables);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to truncate tables from " + source + ": " + joinedTables, e);
+        }
+    }
+
+    private String quoteIdentifier(String identifier) {
+        String safe = identifier == null ? "" : identifier.trim().replace("\"", "\"\"");
+        return "\"" + safe + "\"";
     }
 }
