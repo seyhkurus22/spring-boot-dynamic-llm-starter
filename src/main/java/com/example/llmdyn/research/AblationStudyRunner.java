@@ -55,6 +55,8 @@ public class AblationStudyRunner {
             double elapsedSec
     ) {}
 
+    record SpreadStats(double mean, double stddev, double min, double max) {}
+
     public static void main(String[] args) throws Exception {
         Map<String, String> cli = parseArgs(args);
 
@@ -100,14 +102,15 @@ public class AblationStudyRunner {
 
         printStartupArgs(args, mode, group, repeats, sleepSec, outRoot, runDir, conditions);
 
-        for (Condition condition : conditions) {
-            System.out.println("\n[CONDITION] " + condition.name()
-                    + " | baseUrl=" + condition.baseUrl()
-                    + " | promptProfile=" + condition.promptProfile()
-                    + " | includeProjectContext=" + condition.includeProjectContext()
-                    + " | includeJpaGuidelines="
-                    + (condition.includeJpaGuidelines() == null ? "DEFAULT(null omitted)" : condition.includeJpaGuidelines()));
-            for (int i = 1; i <= repeats; i++) {
+        for (int i = 1; i <= repeats; i++) {
+            System.out.println("\n[ROUND] " + i + "/" + repeats + " (interleaved A/B)");
+            for (Condition condition : conditions) {
+                System.out.println("[CONDITION] " + condition.name()
+                        + " | baseUrl=" + condition.baseUrl()
+                        + " | promptProfile=" + condition.promptProfile()
+                        + " | includeProjectContext=" + condition.includeProjectContext()
+                        + " | includeJpaGuidelines="
+                        + (condition.includeJpaGuidelines() == null ? "DEFAULT(null omitted)" : condition.includeJpaGuidelines()));
                 long start = System.nanoTime();
                 RunRow row;
                 String url = buildUrl(group, condition);
@@ -231,7 +234,7 @@ public class AblationStudyRunner {
 
     private static void writeSummaryCsv(Path file, List<RunRow> rows, List<Condition> conditions) throws IOException {
         try (BufferedWriter w = Files.newBufferedWriter(file)) {
-            w.write("condition,okRuns,sumTotalTests,sumTotalPassed,sumTotalFailed,scenarioPassRate,scenarioPassRateCiLow,scenarioPassRateCiHigh,allPassRuns,allPassRunRate,allPassRunRateCiLow,allPassRunRateCiHigh,cmpFirstFailureRate");
+            w.write("condition,okRuns,sumTotalTests,sumTotalPassed,sumTotalFailed,scenarioPassRate,scenarioPassRateCiLow,scenarioPassRateCiHigh,allPassRuns,allPassRunRate,allPassRunRateCiLow,allPassRunRateCiHigh,cmpFirstFailureRate,runPassRateMean,runPassRateStdDev,runPassRateMin,runPassRateMax");
             w.newLine();
 
             for (Condition c : conditions) {
@@ -255,6 +258,7 @@ public class AblationStudyRunner {
                 int ffDenSum = ok.stream().mapToInt(RunRow::firstFailureDenominator).sum();
                 int cmpSum = ok.stream().mapToInt(RunRow::cmpFirstFailureCount).sum();
                 double cmpRate = ffDenSum == 0 ? 0.0 : ((double) cmpSum / ffDenSum);
+                SpreadStats spread = calculateSpread(ok);
 
                 w.write(String.join(",",
                         csv(c.name()),
@@ -269,11 +273,46 @@ public class AblationStudyRunner {
                         fmt(allPassRate),
                         fmt(allPassCi[0]),
                         fmt(allPassCi[1]),
-                        fmt(cmpRate)
+                        fmt(cmpRate),
+                        fmt(spread.mean()),
+                        fmt(spread.stddev()),
+                        fmt(spread.min()),
+                        fmt(spread.max())
                 ));
                 w.newLine();
             }
         }
+    }
+
+    private static SpreadStats calculateSpread(List<RunRow> okRows) {
+        if (okRows == null || okRows.isEmpty()) {
+            return new SpreadStats(0.0, 0.0, 0.0, 0.0);
+        }
+
+        int n = okRows.size();
+        double sum = 0.0;
+        double min = Double.POSITIVE_INFINITY;
+        double max = Double.NEGATIVE_INFINITY;
+
+        for (RunRow row : okRows) {
+            double value = row.scenarioPassRate();
+            sum += value;
+            min = Math.min(min, value);
+            max = Math.max(max, value);
+        }
+
+        double mean = sum / n;
+        if (n < 2) {
+            return new SpreadStats(mean, 0.0, min, max);
+        }
+
+        double varianceSum = 0.0;
+        for (RunRow row : okRows) {
+            double diff = row.scenarioPassRate() - mean;
+            varianceSum += diff * diff;
+        }
+        double stddev = Math.sqrt(varianceSum / (n - 1));
+        return new SpreadStats(mean, stddev, min, max);
     }
 
     private static double[] wilson(int success, int total) {
@@ -392,6 +431,7 @@ public class AblationStudyRunner {
             double[] passCi = wilson(sumPassed, sumTests);
             double allPassRate = okRuns == 0 ? 0.0 : ((double) allPassRuns / okRuns);
             double[] allPassCi = wilson(allPassRuns, okRuns);
+            SpreadStats spread = calculateSpread(ok);
 
             System.out.println("[SUMMARY] " + c.name()
                     + " | okRuns=" + okRuns
@@ -400,6 +440,10 @@ public class AblationStudyRunner {
                     + " | failed=" + sumFailed
                     + " | passRate=" + fmt(passRate)
                     + " (CI95 " + fmt(passCi[0]) + "-" + fmt(passCi[1]) + ")"
+                    + " | runMean=" + fmt(spread.mean())
+                    + " | runStdDev=" + fmt(spread.stddev())
+                    + " | runMin=" + fmt(spread.min())
+                    + " | runMax=" + fmt(spread.max())
                     + " | allPassRunRate=" + fmt(allPassRate)
                     + " (CI95 " + fmt(allPassCi[0]) + "-" + fmt(allPassCi[1]) + ")");
         }
