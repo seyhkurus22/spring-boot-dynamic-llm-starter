@@ -89,6 +89,18 @@ class ErrorClassifierTest {
     }
 
     @Test
+    void classifyHibernateFloatingScaleAsPersistenceSchemaMismatch() {
+        FailureDetail detail = ErrorClassifier.classify(
+                "execution",
+                new IllegalArgumentException("scale has no meaning for floating point numbers"),
+                "Failed to recreate dynamic EntityManagerFactory: scale has no meaning for floating point numbers"
+        );
+
+        assertEquals(FailureLevel.LEVEL_4_PERSISTENCE_DATABASE, detail.getLevel());
+        assertEquals(ErrorCode.DB_SCHEMA_MISMATCH, detail.getErrorCode());
+    }
+
+    @Test
     void functionalFailureUsesAssertionMismatchCode() {
         FailureDetail detail = ErrorClassifier.functionalFailure("execution", "Assertion mismatch in method 'x'");
 

@@ -125,6 +125,9 @@ public final class ErrorClassifier {
     }
 
     private static ErrorCode classifyPersistenceCode(Throwable throwable, String normalizedMessage) {
+        if (looksLikeHibernateNumericScaleMapping(normalizedMessage)) {
+            return ErrorCode.DB_SCHEMA_MISMATCH;
+        }
         if (hasCause(throwable, SQLException.class) || normalizedMessage.contains("sqlexception")) {
             return ErrorCode.DB_SQL_EXCEPTION;
         }
@@ -181,10 +184,19 @@ public final class ErrorClassifier {
         return msg.contains("persistenceexception")
                 || msg.contains("dataintegrityviolationexception")
                 || msg.contains("hibernate")
+                || msg.contains("entitymanagerfactory")
                 || msg.contains("ddl")
                 || msg.contains("constraint")
                 || msg.contains("column")
-                || msg.contains("relation");
+                || msg.contains("relation")
+                || looksLikeHibernateNumericScaleMapping(msg);
+    }
+
+    private static boolean looksLikeHibernateNumericScaleMapping(String message) {
+        String msg = normalize(message);
+        return msg.contains("scale has no meaning for floating point numbers")
+                || (msg.contains("precision") && msg.contains("scale") && (msg.contains("double") || msg.contains("float")))
+                || (msg.contains("floating point") && msg.contains("scale"));
     }
 
     private static String normalize(String message) {

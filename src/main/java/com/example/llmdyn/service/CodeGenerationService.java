@@ -117,7 +117,9 @@ public class CodeGenerationService {
                 "\n   - Entity must have @Entity, @Table, @Id, @GeneratedValue annotations" +
                 "\n   - Repository must extend JpaRepository" +
                 "\n   - Service must be annotated with @Service and have @Transactional methods" +
-                "\n   - Service methods should accept/return entity objects or DTOs"
+                "\n   - Service methods should accept/return entity objects or DTOs" +
+                "\n   - For SQL DECIMAL/NUMERIC columns, use BigDecimal (not Double/Float)" +
+                "\n   - Never use @Column(scale=...) or @Column(precision=..., scale=...) on Double/Float fields"
                 : "\n2. JPA-specific constraints are disabled unless explicitly requested.";
 
         return contextPrefix + "User Request:\n" + prompt +
@@ -188,6 +190,16 @@ public class CodeGenerationService {
             );
         }
 
+        List<String> invalidJpaNumericMappings = findInvalidJpaNumericMappings(sourceCode);
+        if (!invalidJpaNumericMappings.isEmpty()) {
+            System.out.println("[GEN-VALIDATION] Invalid JPA numeric mapping detected. Reasons: " + invalidJpaNumericMappings);
+            System.out.println("[GEN-VALIDATION] Problematic code excerpt:");
+            System.out.println(extractProblemLines(sourceCode));
+            throw new IllegalStateException(
+                    "Generated output contains invalid JPA numeric mapping. Reasons: " + invalidJpaNumericMappings
+            );
+        }
+
         Pattern declaration = Pattern.compile("\\b(class|interface|enum)\\s+\\w+");
         if (!declaration.matcher(sourceCode).find()) {
             String preview = sourceCode.trim();
@@ -219,6 +231,19 @@ public class CodeGenerationService {
         return reasons;
     }
 
+    private List<String> findInvalidJpaNumericMappings(String sourceCode) {
+        List<String> reasons = new ArrayList<>();
+        Pattern floatingScalePattern = Pattern.compile(
+                "@Column\\s*\\((?s:[^)]*\\bscale\\b[^)]*)\\)\\s*(?:@\\w+(?:\\([^)]*\\))?\\s*)*private\\s+(Double|Float|double|float)\\s+(\\w+)\\s*;",
+                Pattern.MULTILINE
+        );
+        Matcher matcher = floatingScalePattern.matcher(sourceCode);
+        while (matcher.find()) {
+            reasons.add("field:" + matcher.group(2) + " type:" + matcher.group(1) + " uses @Column(precision/scale)");
+        }
+        return reasons;
+    }
+
     private String extractProblemLines(String sourceCode) {
         String[] lines = sourceCode.split("\\R");
         StringBuilder sb = new StringBuilder();
@@ -227,6 +252,8 @@ public class CodeGenerationService {
             if (lower.contains("getters and setters")
                     || lower.contains("// repository")
                     || lower.contains("todo")
+                    || (lower.contains("precision") && lower.contains("scale"))
+                    || lower.matches("\\s*private\\s+(double|float)\\s+\\w+\\s*;")
                     || lower.matches("\\s*(//\\s*)?\\.\\.\\.\\s*")) {
                 sb.append(String.format("%4d | %s%n", i + 1, lines[i]));
             }
