@@ -31,7 +31,13 @@ public class AblationStudyRunner {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
-    record Condition(String name, String promptProfile, boolean includeProjectContext, boolean includeJpaGuidelines) {}
+    record Condition(
+            String name,
+            String baseUrl,
+            String promptProfile,
+            boolean includeProjectContext,
+            Boolean includeJpaGuidelines
+    ) {}
 
     record RunRow(
             String condition,
@@ -53,14 +59,36 @@ public class AblationStudyRunner {
         Map<String, String> cli = parseArgs(args);
 
         String baseUrl = cli.getOrDefault("baseUrl", "http://localhost:8080");
+        String baseUrlA = cli.getOrDefault("baseUrlA", baseUrl);
+        String baseUrlB = cli.getOrDefault("baseUrlB", baseUrlA);
         String group = cli.getOrDefault("group", "db-crud-jpa");
         int repeats = Integer.parseInt(cli.getOrDefault("repeats", "30"));
         Path outRoot = Path.of(cli.getOrDefault("outDir", "research-results"));
         double sleepSec = Double.parseDouble(cli.getOrDefault("sleepSec", "0.5"));
 
+        String promptProfile = cli.getOrDefault("promptProfile", "ENHANCED");
+        boolean includeProjectContext = Boolean.parseBoolean(cli.getOrDefault("includeProjectContext", "true"));
+        String mode = cli.getOrDefault("mode", "explicit");
+        boolean explicitMode = "explicit".equalsIgnoreCase(mode);
+
+        boolean jpaA = Boolean.parseBoolean(cli.getOrDefault("jpaA", "true"));
+        boolean jpaB = Boolean.parseBoolean(cli.getOrDefault("jpaB", "false"));
+
         List<Condition> conditions = List.of(
-                new Condition("A_guidelines_on", "ENHANCED", true, true),
-                new Condition("B_guidelines_off", "ENHANCED", true, false)
+                new Condition(
+                        "A",
+                        baseUrlA,
+                        promptProfile,
+                        includeProjectContext,
+                        explicitMode ? jpaA : null
+                ),
+                new Condition(
+                        "B",
+                        baseUrlB,
+                        promptProfile,
+                        includeProjectContext,
+                        explicitMode ? jpaB : null
+                )
         );
 
         Path runDir = outRoot.resolve("ablation-" + group + "-" + LocalDateTime.now().format(TS));
@@ -70,14 +98,21 @@ public class AblationStudyRunner {
         HttpClient client = HttpClient.newHttpClient();
         List<RunRow> allRows = new ArrayList<>();
 
-        System.out.println("[INFO] Output: " + runDir.toAbsolutePath());
+        printStartupArgs(args, mode, group, repeats, sleepSec, outRoot, runDir, conditions);
 
         for (Condition condition : conditions) {
+            System.out.println("\n[CONDITION] " + condition.name()
+                    + " | baseUrl=" + condition.baseUrl()
+                    + " | promptProfile=" + condition.promptProfile()
+                    + " | includeProjectContext=" + condition.includeProjectContext()
+                    + " | includeJpaGuidelines="
+                    + (condition.includeJpaGuidelines() == null ? "DEFAULT(null omitted)" : condition.includeJpaGuidelines()));
             for (int i = 1; i <= repeats; i++) {
                 long start = System.nanoTime();
                 RunRow row;
+                String url = buildUrl(group, condition);
+                System.out.println("[RUN-START] condition=" + condition.name() + " run=" + i + "/" + repeats + " -> " + url);
                 try {
-                    String url = buildUrl(baseUrl, group, condition);
                     HttpRequest req = HttpRequest.newBuilder(URI.create(url)).GET().build();
                     HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
 
@@ -143,25 +178,29 @@ public class AblationStudyRunner {
                 }
 
                 allRows.add(row);
+                printRunResult(row);
                 Thread.sleep((long) (sleepSec * 1000));
             }
         }
 
         writeRunsCsv(runDir.resolve("runs.csv"), allRows);
         writeSummaryCsv(runDir.resolve("summary.csv"), allRows, conditions);
+        printConsoleComparison(conditions, allRows);
 
         failFastIfSystemicServerFailure(runDir, allRows);
 
         System.out.println("[DONE] Results in: " + runDir.toAbsolutePath());
     }
 
-    private static String buildUrl(String baseUrl, String group, Condition c) {
-        String query = "promptProfile=" + enc(c.promptProfile)
-                + "&includeProjectContext=" + enc(Boolean.toString(c.includeProjectContext))
-                + "&group=" + enc(group)
-                + "&includeJpaGuidelines=" + enc(Boolean.toString(c.includeJpaGuidelines));
-
-        return baseUrl.replaceAll("/+$", "") + "/api/test-runner/run-all?" + query;
+    private static String buildUrl(String group, Condition c) {
+        StringBuilder query = new StringBuilder();
+        query.append("promptProfile=").append(enc(c.promptProfile()));
+        query.append("&includeProjectContext=").append(enc(Boolean.toString(c.includeProjectContext())));
+        query.append("&group=").append(enc(group));
+        if (c.includeJpaGuidelines() != null) {
+            query.append("&includeJpaGuidelines=").append(enc(Boolean.toString(c.includeJpaGuidelines())));
+        }
+        return c.baseUrl().replaceAll("/+$", "") + "/api/test-runner/run-all?" + query;
     }
 
     private static void writeRunsCsv(Path file, List<RunRow> rows) throws IOException {
@@ -197,7 +236,7 @@ public class AblationStudyRunner {
 
             for (Condition c : conditions) {
                 List<RunRow> ok = rows.stream()
-                        .filter(r -> r.condition().equals(c.name) && r.status().equals("OK"))
+                        .filter(r -> r.condition().equals(c.name()) && r.status().equals("OK"))
                         .sorted(Comparator.comparingInt(RunRow::runIndex))
                         .toList();
 
@@ -218,7 +257,7 @@ public class AblationStudyRunner {
                 double cmpRate = ffDenSum == 0 ? 0.0 : ((double) cmpSum / ffDenSum);
 
                 w.write(String.join(",",
-                        csv(c.name),
+                        csv(c.name()),
                         Integer.toString(okRuns),
                         Integer.toString(sumTests),
                         Integer.toString(sumPassed),
@@ -286,6 +325,104 @@ public class AblationStudyRunner {
     private static boolean isHttp5xx(Exception ex) {
         String message = ex == null ? "" : sanitize(ex.getMessage());
         return message.startsWith("HTTP 5");
+    }
+
+    private static void printStartupArgs(String[] rawArgs,
+                                         String mode,
+                                         String group,
+                                         int repeats,
+                                         double sleepSec,
+                                         Path outRoot,
+                                         Path runDir,
+                                         List<Condition> conditions) {
+        System.out.println("==================================================");
+        System.out.println("[INFO] AblationStudyRunner starting");
+        System.out.println("[ARGS-RAW] " + String.join(" ", rawArgs));
+        System.out.println("[ARGS-PARSED] mode=" + mode
+                + ", group=" + group
+                + ", repeats=" + repeats
+                + ", sleepSec=" + sleepSec
+                + ", outDir=" + outRoot.toAbsolutePath());
+        for (Condition c : conditions) {
+            System.out.println("[PLAN] " + c.name()
+                    + " => baseUrl=" + c.baseUrl()
+                    + ", promptProfile=" + c.promptProfile()
+                    + ", includeProjectContext=" + c.includeProjectContext()
+                    + ", includeJpaGuidelines="
+                    + (c.includeJpaGuidelines() == null ? "DEFAULT(null omitted)" : c.includeJpaGuidelines()));
+        }
+        System.out.println("[INFO] Output: " + runDir.toAbsolutePath());
+        System.out.println("==================================================");
+    }
+
+    private static void printRunResult(RunRow row) {
+        if ("OK".equals(row.status())) {
+            System.out.println("[RUN-OK] condition=" + row.condition()
+                    + " run=" + row.runIndex()
+                    + " tests=" + row.totalTests()
+                    + " passed=" + row.totalPassed()
+                    + " failed=" + row.totalFailed()
+                    + " passRate=" + fmt(row.scenarioPassRate())
+                    + " cmpRate=" + fmt(row.cmpFirstFailureRate())
+                    + " elapsedSec=" + fmt(row.elapsedSec()));
+            return;
+        }
+
+        System.out.println("[RUN-ERROR] condition=" + row.condition()
+                + " run=" + row.runIndex()
+                + " http5xx=" + row.http5xx()
+                + " elapsedSec=" + fmt(row.elapsedSec())
+                + " error=" + row.error());
+    }
+
+    private static void printConsoleComparison(List<Condition> conditions, List<RunRow> rows) {
+        System.out.println("\n==================== CONSOLE SUMMARY ====================");
+        for (Condition c : conditions) {
+            List<RunRow> ok = rows.stream()
+                    .filter(r -> r.condition().equals(c.name()) && "OK".equals(r.status()))
+                    .toList();
+
+            int okRuns = ok.size();
+            int sumTests = ok.stream().mapToInt(RunRow::totalTests).sum();
+            int sumPassed = ok.stream().mapToInt(RunRow::totalPassed).sum();
+            int sumFailed = ok.stream().mapToInt(RunRow::totalFailed).sum();
+            int allPassRuns = (int) ok.stream().filter(r -> r.totalFailed() == 0).count();
+
+            double passRate = sumTests == 0 ? 0.0 : ((double) sumPassed / sumTests);
+            double[] passCi = wilson(sumPassed, sumTests);
+            double allPassRate = okRuns == 0 ? 0.0 : ((double) allPassRuns / okRuns);
+            double[] allPassCi = wilson(allPassRuns, okRuns);
+
+            System.out.println("[SUMMARY] " + c.name()
+                    + " | okRuns=" + okRuns
+                    + " | tests=" + sumTests
+                    + " | passed=" + sumPassed
+                    + " | failed=" + sumFailed
+                    + " | passRate=" + fmt(passRate)
+                    + " (CI95 " + fmt(passCi[0]) + "-" + fmt(passCi[1]) + ")"
+                    + " | allPassRunRate=" + fmt(allPassRate)
+                    + " (CI95 " + fmt(allPassCi[0]) + "-" + fmt(allPassCi[1]) + ")");
+        }
+
+        if (conditions.size() == 2) {
+            String a = conditions.get(0).name();
+            String b = conditions.get(1).name();
+
+            List<RunRow> okA = rows.stream().filter(r -> r.condition().equals(a) && "OK".equals(r.status())).toList();
+            List<RunRow> okB = rows.stream().filter(r -> r.condition().equals(b) && "OK".equals(r.status())).toList();
+
+            int testsA = okA.stream().mapToInt(RunRow::totalTests).sum();
+            int passA = okA.stream().mapToInt(RunRow::totalPassed).sum();
+            int testsB = okB.stream().mapToInt(RunRow::totalTests).sum();
+            int passB = okB.stream().mapToInt(RunRow::totalPassed).sum();
+
+            double rateA = testsA == 0 ? 0.0 : (double) passA / testsA;
+            double rateB = testsB == 0 ? 0.0 : (double) passB / testsB;
+
+            System.out.println("[DELTA] (B - A) scenarioPassRate=" + fmt(rateB - rateA)
+                    + " (" + fmt((rateB - rateA) * 100.0) + " percentage points)");
+        }
+        System.out.println("=========================================================");
     }
 
     private static void failFastIfSystemicServerFailure(Path runDir, List<RunRow> rows) throws IOException {
