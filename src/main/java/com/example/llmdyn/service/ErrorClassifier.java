@@ -125,6 +125,10 @@ public final class ErrorClassifier {
     }
 
     private static ErrorCode classifyPersistenceCode(Throwable throwable, String normalizedMessage) {
+        if (normalizedMessage.contains("entitymanagerfactory is closed")
+                || normalizedMessage.contains("sessionfactoryimpl.validatenotclosed")) {
+            return ErrorCode.DB_PERSISTENCE_EXCEPTION;
+        }
         if (looksLikeHibernateNumericScaleMapping(normalizedMessage)) {
             return ErrorCode.DB_SCHEMA_MISMATCH;
         }
@@ -185,6 +189,8 @@ public final class ErrorClassifier {
                 || msg.contains("dataintegrityviolationexception")
                 || msg.contains("hibernate")
                 || msg.contains("entitymanagerfactory")
+                || msg.contains("sessionfactoryimpl.validatenotclosed")
+                || msg.contains("is closed")
                 || msg.contains("ddl")
                 || msg.contains("constraint")
                 || msg.contains("column")

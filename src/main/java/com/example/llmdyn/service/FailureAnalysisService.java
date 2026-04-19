@@ -33,8 +33,11 @@ public class FailureAnalysisService {
                                  String errorMessage,
                                  Throwable throwable,
                                  FailureDetail failureDetail) {
+        String deterministicNote = buildDeterministicNote(errorMessage, throwable, failureDetail);
         if (!enabled) {
-            return "LLM failure analysis disabled by configuration.";
+            return deterministicNote != null
+                    ? deterministicNote
+                    : "LLM failure analysis disabled by configuration.";
         }
 
         String analysisPrompt = buildAnalysisPrompt(
@@ -50,7 +53,9 @@ public class FailureAnalysisService {
         try {
             return llmServiceFactory.getService().call(analysisPrompt);
         } catch (Exception ex) {
-            return "LLM failure analysis unavailable: " + ex.getMessage();
+            return deterministicNote != null
+                    ? deterministicNote
+                    : "LLM failure analysis unavailable: " + ex.getMessage();
         }
     }
 
@@ -73,6 +78,7 @@ public class FailureAnalysisService {
                 "WhyItHappened: <2-3 bullet-like clauses in one line>\n" +
                 "SuggestedFixes: <up to 3 short actionable fixes separated by '; '>\n" +
                 "Confidence: <low|medium|high>\n\n" +
+                "If evidence is insufficient, explicitly state 'insufficient evidence' and list what is missing; do not guess.\n\n" +
                 "Context:\n" +
                 "Stage: " + safe(stage) + "\n" +
                 "ErrorCode: " + errorCode + "\n" +
@@ -105,5 +111,44 @@ public class FailureAnalysisService {
 
     private String safe(String value) {
         return value == null || value.isBlank() ? "N/A" : value;
+    }
+
+    private String buildDeterministicNote(String errorMessage,
+                                          Throwable throwable,
+                                          FailureDetail failureDetail) {
+        if (failureDetail == null || failureDetail.getErrorCode() == null) {
+            return null;
+        }
+
+        String code = failureDetail.getErrorCode().name();
+        String combinedEvidence = (safe(errorMessage) + " "
+                + safe(failureDetail.getRootCauseMessage()) + " "
+                + safe(failureDetail.getExceptionType()) + " "
+                + safe(failureDetail.getRootCauseType())).toLowerCase();
+
+        if ("DB_SQL_EXCEPTION".equals(code) || "DB_PERSISTENCE_EXCEPTION".equals(code)) {
+            if (combinedEvidence.contains("entitymanagerfactory is closed")) {
+                return "RootCause: EntityManagerFactory was closed before a database operation was attempted.\n"
+                        + "WhyItHappened: dynamic cleanup/recreation closed the active EMF; subsequent persistence access reused a stale lifecycle path; failure surfaced in DB stage.\n"
+                        + "SuggestedFixes: avoid stale EMF references in cleanup services; use JDBC-based cleanup for truncation; keep EMF recreation sequence isolated from concurrent request handling.\n"
+                        + "Confidence: high";
+            }
+
+            if (throwable == null || "N/A".equals(safe(failureDetail.getRootCauseMessage()))) {
+                return "RootCause: insufficient evidence to identify an exact SQL root cause (classified as DB_SQL_EXCEPTION).\n"
+                        + "WhyItHappened: captured error lacks concrete root-cause message/stack details; classifier matched broad DB patterns; LLM cannot infer specifics reliably.\n"
+                        + "SuggestedFixes: persist full throwable cause chain; include SQLState/vendor code in logs; enrich failure payload with root exception text before analysis.\n"
+                        + "Confidence: medium";
+            }
+        }
+
+        if (combinedEvidence.contains("entitymanagerfactory is closed")) {
+            return "RootCause: EntityManagerFactory lifecycle was closed before request processing completed.\n"
+                    + "WhyItHappened: persistence infrastructure attempted to open an EntityManager after EMF closure; runtime lifecycle ordering caused stale access; failure propagated to the current stage.\n"
+                    + "SuggestedFixes: ensure EMF recreation is serialized with request flow; disable OpenEntityManagerInView for experiment runs; add lifecycle guards before DB actions.\n"
+                    + "Confidence: high";
+        }
+
+        return null;
     }
 }

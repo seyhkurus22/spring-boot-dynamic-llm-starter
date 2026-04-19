@@ -101,6 +101,18 @@ class ErrorClassifierTest {
     }
 
     @Test
+    void classifyClosedEntityManagerFactoryAsPersistenceException() {
+        FailureDetail detail = ErrorClassifier.classify(
+                "execution",
+                new IllegalStateException("EntityManagerFactory is closed"),
+                "Request processing failed: java.lang.IllegalStateException: EntityManagerFactory is closed"
+        );
+
+        assertEquals(FailureLevel.LEVEL_4_PERSISTENCE_DATABASE, detail.getLevel());
+        assertEquals(ErrorCode.DB_PERSISTENCE_EXCEPTION, detail.getErrorCode());
+    }
+
+    @Test
     void functionalFailureUsesAssertionMismatchCode() {
         FailureDetail detail = ErrorClassifier.functionalFailure("execution", "Assertion mismatch in method 'x'");
 
