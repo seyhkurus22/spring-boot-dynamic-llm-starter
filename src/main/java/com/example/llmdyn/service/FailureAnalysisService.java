@@ -134,6 +134,15 @@ public class FailureAnalysisService {
                         + "Confidence: high";
             }
 
+            if (combinedEvidence.contains("unable to rollback against jdbc connection")
+                    || combinedEvidence.contains("transactionexception")
+                    || combinedEvidence.contains("connection is closed")) {
+                return "RootCause: JDBC connection was already closed when transaction rollback/execution was attempted.\n"
+                        + "WhyItHappened: transaction lifecycle reached rollback with a closed pooled connection; earlier DB operation/cleanup likely invalidated active connection context; persistence layer propagated rollback failure.\n"
+                        + "SuggestedFixes: ensure connection/transaction scope is not reused after cleanup; avoid EMF/connection invalidation during in-flight requests; add defensive checks and recreate transaction boundary before DB calls.\n"
+                        + "Confidence: high";
+            }
+
             if (throwable == null || "N/A".equals(safe(failureDetail.getRootCauseMessage()))) {
                 return "RootCause: insufficient evidence to identify an exact SQL root cause (classified as DB_SQL_EXCEPTION).\n"
                         + "WhyItHappened: captured error lacks concrete root-cause message/stack details; classifier matched broad DB patterns; LLM cannot infer specifics reliably.\n"

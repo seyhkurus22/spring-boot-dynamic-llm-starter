@@ -129,6 +129,11 @@ public final class ErrorClassifier {
                 || normalizedMessage.contains("sessionfactoryimpl.validatenotclosed")) {
             return ErrorCode.DB_PERSISTENCE_EXCEPTION;
         }
+        if (normalizedMessage.contains("unable to rollback against jdbc connection")
+                || normalizedMessage.contains("transactionexception")
+                || normalizedMessage.contains("connection is closed")) {
+            return ErrorCode.DB_PERSISTENCE_EXCEPTION;
+        }
         if (looksLikeHibernateNumericScaleMapping(normalizedMessage)) {
             return ErrorCode.DB_SCHEMA_MISMATCH;
         }

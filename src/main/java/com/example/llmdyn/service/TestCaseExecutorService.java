@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
@@ -206,19 +207,21 @@ public class TestCaseExecutorService {
                     }
 
                 } catch (Exception e) {
-                    System.err.println("Test failed: " + scenario.getMethodName() + " - " + e.getMessage());
+                    Throwable analysisThrowable = unwrapForAnalysis(e);
+                    String failureMessage = buildFailureMessage(e, analysisThrowable);
+                    System.err.println("Test failed: " + scenario.getMethodName() + " - " + failureMessage);
                     e.printStackTrace();
-                    FailureDetail failureDetail = ErrorClassifier.classify("execution", e, e.getMessage());
+                    FailureDetail failureDetail = ErrorClassifier.classify("execution", analysisThrowable, failureMessage);
                     String llmNotes = failureAnalysisService.analyzeFailure(
                             "execution",
                             testCase.getPrompt(),
                             testCase.getFullClassName(),
                             generatedSourceSnapshot,
-                            e.getMessage(),
-                            e,
+                            failureMessage,
+                            analysisThrowable,
                             failureDetail
                     );
-                    result.addError(scenario.getMethodName(), e.getMessage(), e, failureDetail, llmNotes);
+                    result.addError(scenario.getMethodName(), failureMessage, analysisThrowable, failureDetail, llmNotes);
                 }
             }
         } catch (Exception e) {
@@ -299,6 +302,40 @@ public class TestCaseExecutorService {
         } catch (Exception ex) {
             return String.valueOf(value);
         }
+    }
+
+    private Throwable unwrapForAnalysis(Throwable throwable) {
+        if (throwable instanceof InvocationTargetException invocation && invocation.getTargetException() != null) {
+            return invocation.getTargetException();
+        }
+        return throwable;
+    }
+
+    private String buildFailureMessage(Throwable original, Throwable analysisThrowable) {
+        StringBuilder sb = new StringBuilder();
+        if (analysisThrowable != null) {
+            sb.append(analysisThrowable.getClass().getSimpleName());
+            if (analysisThrowable.getMessage() != null && !analysisThrowable.getMessage().isBlank()) {
+                sb.append(": ").append(analysisThrowable.getMessage());
+            }
+            Throwable root = analysisThrowable;
+            while (root.getCause() != null) {
+                root = root.getCause();
+            }
+            if (root != analysisThrowable) {
+                sb.append(" | rootCause=").append(root.getClass().getSimpleName());
+                if (root.getMessage() != null && !root.getMessage().isBlank()) {
+                    sb.append(": ").append(root.getMessage());
+                }
+            }
+        }
+        if (sb.length() == 0 && original != null) {
+            sb.append(original.getClass().getSimpleName());
+            if (original.getMessage() != null && !original.getMessage().isBlank()) {
+                sb.append(": ").append(original.getMessage());
+            }
+        }
+        return sb.length() == 0 ? "Unknown execution failure" : sb.toString();
     }
 
     public static class TestCaseResult {

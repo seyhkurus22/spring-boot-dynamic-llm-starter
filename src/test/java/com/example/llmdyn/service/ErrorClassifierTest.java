@@ -113,6 +113,18 @@ class ErrorClassifierTest {
     }
 
     @Test
+    void classifyClosedJdbcRollbackAsPersistenceException() {
+        FailureDetail detail = ErrorClassifier.classify(
+                "execution",
+                new RuntimeException("Unable to rollback against JDBC Connection", new SQLException("Connection is closed")),
+                "JpaSystemException: Unable to rollback against JDBC Connection; Connection is closed"
+        );
+
+        assertEquals(FailureLevel.LEVEL_4_PERSISTENCE_DATABASE, detail.getLevel());
+        assertEquals(ErrorCode.DB_PERSISTENCE_EXCEPTION, detail.getErrorCode());
+    }
+
+    @Test
     void functionalFailureUsesAssertionMismatchCode() {
         FailureDetail detail = ErrorClassifier.functionalFailure("execution", "Assertion mismatch in method 'x'");
 
