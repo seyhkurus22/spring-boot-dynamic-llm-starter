@@ -1,0 +1,137 @@
+prompt: >
+  Implement advanced soft-delete lifecycle for Customer and PurchaseOrder with restore/reactivate edge cases.
+  Customer fields: id, name, email, tier, deleted, deletedAt.
+  PurchaseOrder fields: id, customer (many-to-one), orderNo, amount NUMERIC(12,2), status, createdAt, deleted, deletedAt.
+
+  Required behavior:
+  - createCustomer(name,email,tier)
+  - createOrder(customerId, orderRequest)
+  - softDeleteCustomer(customerId): soft-delete customer and all active child orders.
+  - restoreCustomer(customerId): restore customer and all previously soft-deleted child orders.
+  - getCustomerById(customerId): active-only read (return null for deleted).
+  - getAllActiveCustomers()
+  - getActiveOrdersByCustomerId(customerId)
+  - getAllCustomersIncludingDeleted()
+  - getAllOrdersIncludingDeleted()
+
+  Edge constraints:
+  - Operations must be transactional and idempotent where reasonable.
+  - Restored entities must have deleted=false and deletedAt cleared.
+  - Sorting: all list-returning methods must be ordered by id ascending.
+  - amount must be mapped with BigDecimal.
+
+  SQL reference:
+  CREATE TABLE customer (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    tier VARCHAR(20) NOT NULL,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMP NULL
+  );
+
+  CREATE TABLE purchase_order (
+    id SERIAL PRIMARY KEY,
+    customer_id BIGINT NOT NULL REFERENCES customer(id),
+    order_no VARCHAR(40) NOT NULL,
+    amount NUMERIC(12,2) NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMP NULL
+  );
+
+fullClassName: "com.example.llmdyn.dynamic.service.CustomerLifecycleService"
+
+tests:
+  - methodName: "createCustomer"
+    args:
+      - name: "Bob Restore"
+        email: "bob@example.com"
+        tier: "GOLD"
+    expectedResult:
+      id: 1
+      email: "bob@example.com"
+      deleted: false
+
+  - methodName: "createOrder"
+    args:
+      - 1
+      - orderNo: "PO-2001"
+        amount: 10.25
+        status: "NEW"
+    expectedResult:
+      id: 1
+      orderNo: "PO-2001"
+      amount: 10.25
+      deleted: false
+
+  - methodName: "createOrder"
+    args:
+      - 1
+      - orderNo: "PO-2002"
+        amount: 31.75
+        status: "PAID"
+    expectedResult:
+      id: 2
+      orderNo: "PO-2002"
+      amount: 31.75
+      deleted: false
+
+  - methodName: "softDeleteCustomer"
+    args: [1]
+    expectedResult: null
+
+  - methodName: "getCustomerById"
+    args: [1]
+    expectedResult: null
+
+  - methodName: "getActiveOrdersByCustomerId"
+    args: [1]
+    expectedResult: []
+
+  - methodName: "getAllOrdersIncludingDeleted"
+    args: []
+    expectedResult:
+      - id: 1
+        orderNo: "PO-2001"
+        deleted: true
+      - id: 2
+        orderNo: "PO-2002"
+        deleted: true
+
+  - methodName: "restoreCustomer"
+    args: [1]
+    expectedResult:
+      id: 1
+      email: "bob@example.com"
+      deleted: false
+
+  - methodName: "getCustomerById"
+    args: [1]
+    expectedResult:
+      id: 1
+      email: "bob@example.com"
+      deleted: false
+
+  - methodName: "getActiveOrdersByCustomerId"
+    args: [1]
+    expectedResult:
+      - id: 1
+        orderNo: "PO-2001"
+        deleted: false
+      - id: 2
+        orderNo: "PO-2002"
+        deleted: false
+
+  - methodName: "softDeleteCustomer"
+    args: [1]
+    expectedResult: null
+
+  - methodName: "getAllCustomersIncludingDeleted"
+    args: []
+    expectedResult:
+      - id: 1
+        email: "bob@example.com"
+        deleted: true
+

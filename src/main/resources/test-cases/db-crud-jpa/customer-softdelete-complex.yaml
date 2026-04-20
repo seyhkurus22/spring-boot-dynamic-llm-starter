@@ -1,0 +1,116 @@
+prompt: >
+  Implement soft-delete CRUD for Customer and PurchaseOrder.
+  Customer fields: id, name, email, tier, deleted, deletedAt.
+  PurchaseOrder fields: id, customer (many-to-one), orderNo, amount NUMERIC(12,2), status, createdAt, deleted, deletedAt.
+
+  Required behavior:
+  - Soft-delete customer and cascade soft-delete all related orders in one transaction.
+  - Normal read methods must return only active (not deleted) records.
+  - Include dedicated methods to fetch including deleted records.
+  - Enforce uniqueness: email must be unique among active customers only (re-create allowed after soft delete).
+  - Keep list outputs sorted by id ascending for deterministic tests.
+  - amount must be BigDecimal-compatible with NUMERIC(12,2).
+
+  SQL reference:
+  CREATE TABLE customer (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    tier VARCHAR(20) NOT NULL,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMP NULL
+  );
+
+  CREATE TABLE purchase_order (
+    id SERIAL PRIMARY KEY,
+    customer_id BIGINT NOT NULL REFERENCES customer(id),
+    order_no VARCHAR(40) NOT NULL,
+    amount NUMERIC(12,2) NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMP NULL
+  );
+
+fullClassName: "com.example.llmdyn.dynamic.service.CustomerService"
+
+tests:
+  - methodName: "createCustomer"
+    args:
+      - name: "Alice Soft"
+        email: "alice@example.com"
+        tier: "GOLD"
+    expectedResult:
+      id: 1
+      email: "alice@example.com"
+      tier: "GOLD"
+      deleted: false
+
+  - methodName: "createOrder"
+    args:
+      - 1
+      - orderNo: "PO-1001"
+        amount: 120.50
+        status: "NEW"
+    expectedResult:
+      id: 1
+      orderNo: "PO-1001"
+      amount: 120.50
+      status: "NEW"
+      deleted: false
+
+  - methodName: "getAllActiveCustomers"
+    args: []
+    expectedResult:
+      - id: 1
+        email: "alice@example.com"
+        deleted: false
+
+  - methodName: "getActiveOrdersByCustomerId"
+    args: [1]
+    expectedResult:
+      - id: 1
+        orderNo: "PO-1001"
+        amount: 120.50
+        deleted: false
+
+  - methodName: "softDeleteCustomer"
+    args: [1]
+    expectedResult: null
+
+  - methodName: "getCustomerById"
+    args: [1]
+    expectedResult: null
+
+  - methodName: "getActiveOrdersByCustomerId"
+    args: [1]
+    expectedResult: []
+
+  - methodName: "createCustomer"
+    args:
+      - name: "Alice Recreated"
+        email: "alice@example.com"
+        tier: "SILVER"
+    expectedResult:
+      id: 2
+      email: "alice@example.com"
+      tier: "SILVER"
+      deleted: false
+
+  - methodName: "getAllCustomersIncludingDeleted"
+    args: []
+    expectedResult:
+      - id: 1
+        email: "alice@example.com"
+        deleted: true
+      - id: 2
+        email: "alice@example.com"
+        deleted: false
+
+  - methodName: "getAllOrdersIncludingDeleted"
+    args: []
+    expectedResult:
+      - id: 1
+        orderNo: "PO-1001"
+        deleted: true
+
