@@ -142,6 +142,14 @@ public class FailureAnalysisService {
             }
         }
 
+        if ("EXEC_ASSERTION_MISMATCH".equals(code)) {
+            String details = safe(errorMessage);
+            return "RootCause: Generated behavior does not match expected test output for the invoked method.\n"
+                    + "WhyItHappened: assertion comparison failed in dynamic execution; method output diverged from expected values; details=" + truncate(details, 400) + ".\n"
+                    + "SuggestedFixes: inspect generated method logic for field mapping and update semantics; validate argument conversion and numeric/date handling; add targeted prompt constraints for the failing method contract.\n"
+                    + "Confidence: medium";
+        }
+
         if (combinedEvidence.contains("entitymanagerfactory is closed")) {
             return "RootCause: EntityManagerFactory lifecycle was closed before request processing completed.\n"
                     + "WhyItHappened: persistence infrastructure attempted to open an EntityManager after EMF closure; runtime lifecycle ordering caused stale access; failure propagated to the current stage.\n"

@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
 public class TestCaseExecutorService {
@@ -27,6 +28,7 @@ public class TestCaseExecutorService {
     private final EntityManager entityManager;
     private final Path testCasesDir;
     private final DatabaseCleanupService databaseCleanupService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
     public TestCaseExecutorService(DynamicTestExecutionService testExecutionService,
@@ -183,13 +185,24 @@ public class TestCaseExecutorService {
                             ", Actual: " + testResult.getActualResult() +
                             ", Expected: " + testResult.getExpectedResult());
 
-                    result.addScenarioResult(scenario.getMethodName(), testResult);
-                    if (!testResult.isSuccess()) {
+                    if (testResult.isSuccess()) {
+                        result.addScenarioResult(scenario.getMethodName(), testResult);
+                    } else {
                         FailureDetail failureDetail = ErrorClassifier.functionalFailure(
                                 "execution",
                                 "Assertion mismatch in method '" + scenario.getMethodName() + "'"
                         );
-                        result.captureFirstFailure(failureDetail);
+                        String assertionContext = buildAssertionMismatchMessage(scenario, args, testResult);
+                        String llmNotes = failureAnalysisService.analyzeFailure(
+                                "execution",
+                                testCase.getPrompt(),
+                                testCase.getFullClassName(),
+                                generatedSourceSnapshot,
+                                assertionContext,
+                                null,
+                                failureDetail
+                        );
+                        result.addScenarioResult(scenario.getMethodName(), testResult, failureDetail, llmNotes);
                     }
 
                 } catch (Exception e) {
@@ -271,6 +284,23 @@ public class TestCaseExecutorService {
         return Character.toLowerCase(simpleClassName.charAt(0)) + simpleClassName.substring(1);
     }
 
+    private String buildAssertionMismatchMessage(TestCase.TestScenario scenario,
+                                                 Object[] args,
+                                                 DynamicTestExecutionService.TestResult testResult) {
+        return "Assertion mismatch in method '" + scenario.getMethodName() + "'. "
+                + "args=" + toJsonSafe(args)
+                + "; expected=" + toJsonSafe(testResult.getExpectedResult())
+                + "; actual=" + toJsonSafe(testResult.getActualResult());
+    }
+
+    private String toJsonSafe(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception ex) {
+            return String.valueOf(value);
+        }
+    }
+
     public static class TestCaseResult {
         private final String className;
         private final String prompt;
@@ -290,6 +320,19 @@ public class TestCaseExecutorService {
                 passed++;
             } else {
                 failed++;
+            }
+        }
+
+        public void addScenarioResult(String methodName,
+                                      DynamicTestExecutionService.TestResult testResult,
+                                      FailureDetail failureDetail,
+                                      String llmNotes) {
+            scenarioResults.add(new ScenarioResult(methodName, testResult, null, null, failureDetail, llmNotes));
+            if (testResult.isSuccess()) {
+                passed++;
+            } else {
+                failed++;
+                captureFirstFailure(failureDetail);
             }
         }
 
