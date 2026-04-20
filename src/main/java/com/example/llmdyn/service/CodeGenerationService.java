@@ -84,12 +84,13 @@ public class CodeGenerationService {
 
         String llmResponse = llmServiceFactory.getService().call(finalPrompt);
         String sourceCode = extractJavaCode(llmResponse);
-        validateExtractedJavaSource(sourceCode);
-        lastGeneratedSource.set(sourceCode);
+        String sanitizedSourceCode = stripAccessorPlaceholderHeaders(sourceCode);
+        validateExtractedJavaSource(sanitizedSourceCode);
+        lastGeneratedSource.set(sanitizedSourceCode);
 
         return dynamicCodeExecutor.compileLoadAndRegister(
                 fullClassName,
-                sourceCode,
+                sanitizedSourceCode,
                 Path.of(compileOutput),
                 runLabel
         );
@@ -178,6 +179,14 @@ public class CodeGenerationService {
         code = code.replaceAll("(?m)^---.*---\\s*$", "");
 
         return code.trim();
+    }
+
+    private String stripAccessorPlaceholderHeaders(String sourceCode) {
+        if (sourceCode == null || sourceCode.isBlank()) {
+            return sourceCode;
+        }
+
+        return sourceCode.replaceAll("(?im)^\\s*//\\s*(?:getters\\s*(?:and|/)\\s*setters|accessors)\\s*$\\n?", "").trim();
     }
 
     private void validateExtractedJavaSource(String sourceCode) {
