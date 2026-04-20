@@ -4,11 +4,25 @@ import com.example.llmdyn.llm.LLMServiceFactory;
 import com.example.llmdyn.model.PromptProfile;
 import com.example.llmdyn.model.TestCase;
 import com.example.llmdyn.runtime.DynamicCodeExecutor;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.util.JavacTask;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import javax.lang.model.element.Modifier;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
 import java.nio.file.Path;
+import java.net.URI;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -186,7 +200,15 @@ public class CodeGenerationService {
             return sourceCode;
         }
 
-        return sourceCode.replaceAll("(?im)^\\s*//\\s*(?:getters\\s*(?:and|/)\\s*setters|accessors)\\s*$\\n?", "").trim();
+        return sourceCode.lines()
+                .filter(line -> {
+                    String normalized = line.trim().toLowerCase();
+                    return !normalized.equals("// getters and setters")
+                            && !normalized.equals("// getters/setters")
+                            && !normalized.equals("// accessors");
+                })
+                .collect(Collectors.joining(System.lineSeparator()))
+                .trim();
     }
 
     private void validateExtractedJavaSource(String sourceCode) {
@@ -214,6 +236,16 @@ public class CodeGenerationService {
             );
         }
 
+        List<String> accessorIssues = findMissingAccessorMethods(sourceCode);
+        if (!accessorIssues.isEmpty()) {
+            System.out.println("[GEN-VALIDATION] Missing accessor methods detected. Reasons: " + accessorIssues);
+            System.out.println("[GEN-VALIDATION] Problematic code excerpt:");
+            System.out.println(extractProblemLines(sourceCode));
+            throw new IllegalStateException(
+                    "Generated output is missing required getter/setter methods. Reasons: " + accessorIssues
+            );
+        }
+
         Pattern declaration = Pattern.compile("\\b(class|interface|enum)\\s+\\w+");
         if (!declaration.matcher(sourceCode).find()) {
             String preview = sourceCode.trim();
@@ -229,10 +261,6 @@ public class CodeGenerationService {
     private List<String> findPlaceholderReasons(String sourceCode) {
         List<String> reasons = new ArrayList<>();
         String normalized = sourceCode.toLowerCase();
-        if (normalized.contains("// getters and setters")) {
-            reasons.add("comment:// getters and setters");
-        }
-
         if (normalized.contains("todo")) {
             reasons.add("token:todo");
         }
@@ -244,6 +272,157 @@ public class CodeGenerationService {
 
         return reasons;
     }
+
+    private List<String> findMissingAccessorMethods(String sourceCode) {
+        List<String> issues = new ArrayList<>();
+
+        if (sourceCode == null || sourceCode.isBlank() || isNonBeanLikeType(sourceCode)) {
+            return issues;
+        }
+
+        CompilationUnitTree compilationUnit = parseCompilationUnit(sourceCode);
+        if (compilationUnit == null) {
+            return issues;
+        }
+
+        for (Tree typeDeclaration : compilationUnit.getTypeDecls()) {
+            if (!(typeDeclaration instanceof ClassTree classTree) || classTree.getKind() != Tree.Kind.CLASS) {
+                continue;
+            }
+
+            for (Tree member : classTree.getMembers()) {
+                if (!(member instanceof VariableTree variableTree)) {
+                    continue;
+                }
+
+                if (variableTree.getModifiers().getFlags().contains(Modifier.STATIC)) {
+                    continue;
+                }
+
+                String fieldName = variableTree.getName().toString();
+                String suffix = toAccessorSuffix(fieldName);
+                boolean booleanField = isBooleanType(variableTree.getType().toString());
+
+                if (!hasGetter(classTree, suffix, booleanField)) {
+                    issues.add("missing getter for field:" + fieldName);
+                }
+
+                if (!variableTree.getModifiers().getFlags().contains(Modifier.FINAL) && !hasSetter(classTree, suffix)) {
+                    issues.add("missing setter for field:" + fieldName);
+                }
+            }
+        }
+
+        return issues;
+    }
+
+    private boolean isNonBeanLikeType(String sourceCode) {
+        CompilationUnitTree compilationUnit = parseCompilationUnit(sourceCode);
+        if (compilationUnit == null) {
+            return false;
+        }
+
+        for (Tree typeDeclaration : compilationUnit.getTypeDecls()) {
+            if (!(typeDeclaration instanceof ClassTree classTree) || classTree.getKind() != Tree.Kind.CLASS) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private CompilationUnitTree parseCompilationUnit(String sourceCode) {
+        try {
+            JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+            if (compiler == null) {
+                return null;
+            }
+
+            try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null, null)) {
+                JavaFileObject sourceFile = new InMemoryJavaSource("Generated.java", sourceCode);
+                JavacTask task = (JavacTask) compiler.getTask(null, fileManager, null, List.of("-proc:none"), null, List.of(sourceFile));
+                Iterable<? extends CompilationUnitTree> parsedUnits = task.parse();
+                Iterator<? extends CompilationUnitTree> iterator = parsedUnits.iterator();
+                return iterator.hasNext() ? iterator.next() : null;
+            }
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private boolean hasGetter(ClassTree classTree, String suffix, boolean booleanField) {
+        for (Tree member : classTree.getMembers()) {
+            if (!(member instanceof MethodTree methodTree)) {
+                continue;
+            }
+
+            String methodName = methodTree.getName().toString();
+            boolean standardGetter = methodName.equals("get" + suffix)
+                    && methodTree.getParameters().isEmpty();
+            boolean booleanGetter = booleanField
+                    && methodName.equals("is" + suffix)
+                    && methodTree.getParameters().isEmpty();
+
+            if (standardGetter || booleanGetter) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean hasSetter(ClassTree classTree, String suffix) {
+        for (Tree member : classTree.getMembers()) {
+            if (!(member instanceof MethodTree methodTree)) {
+                continue;
+            }
+
+            if (methodTree.getName().contentEquals("set" + suffix)
+                    && methodTree.getParameters().size() == 1
+                    && methodTree.getReturnType() != null
+                    && "void".contentEquals(methodTree.getReturnType().toString())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean isBooleanType(String typeName) {
+        if (typeName == null || typeName.isBlank()) {
+            return false;
+        }
+
+        String simpleTypeName = typeName.contains(".")
+                ? typeName.substring(typeName.lastIndexOf('.') + 1)
+                : typeName;
+        return "boolean".equals(simpleTypeName) || "Boolean".equals(simpleTypeName);
+    }
+
+    private String toAccessorSuffix(String fieldName) {
+        if (fieldName == null || fieldName.isBlank()) {
+            return fieldName;
+        }
+        if (fieldName.length() == 1) {
+            return fieldName.toUpperCase();
+        }
+        return Character.toUpperCase(fieldName.charAt(0)) + fieldName.substring(1);
+    }
+
+    private static final class InMemoryJavaSource extends SimpleJavaFileObject {
+        private final String source;
+
+        private InMemoryJavaSource(String className, String source) {
+            super(URI.create("string:///" + className.replace('.', '/') + JavaFileObject.Kind.SOURCE.extension), JavaFileObject.Kind.SOURCE);
+            this.source = source;
+        }
+
+        @Override
+        public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+            return source;
+        }
+    }
+
 
     private List<String> findInvalidJpaNumericMappings(String sourceCode) {
         List<String> reasons = new ArrayList<>();
@@ -263,8 +442,7 @@ public class CodeGenerationService {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < lines.length; i++) {
             String lower = lines[i].toLowerCase();
-            if (lower.contains("getters and setters")
-                    || lower.contains("// repository")
+            if (lower.contains("// repository")
                     || lower.contains("todo")
                     || (lower.contains("precision") && lower.contains("scale"))
                     || lower.matches("\\s*private\\s+(double|float)\\s+\\w+\\s*;")
