@@ -114,14 +114,14 @@ public class CodeGenerationService {
 
         String jpaGuidelines = includeJpaGuidelines
                 ? """
-2. For JPA entities, repositories, services, and controllers:
-   - Entity must have @Entity, @Table, @Id, @GeneratedValue annotations
-   - Repository must extend JpaRepository
-   - Service must be annotated with @Service and have @Transactional methods
-   - Service methods should accept/return entity objects or DTOs
-   - For SQL DECIMAL/NUMERIC columns, use BigDecimal (not Double/Float)
-   - Never use @Column(scale=...) or @Column(precision=..., scale=...) on Double/Float fields
-"""
+                2. For JPA entities, repositories, services, and controllers:
+                   - Entity must have @Entity, @Table, @Id, @GeneratedValue annotations
+                   - Repository must extend JpaRepository
+                   - Service must be annotated with @Service and have @Transactional methods
+                   - Service methods should accept/return entity objects or DTOs
+                   - For SQL DECIMAL/NUMERIC columns, use BigDecimal (not Double/Float)
+                   - Never use @Column(scale=...) or @Column(precision=..., scale=...) on Double/Float fields
+                """
                 : "\n2. JPA-specific constraints are disabled unless explicitly requested.";
 
         return contextPrefix + "User Request:\n" + prompt +
