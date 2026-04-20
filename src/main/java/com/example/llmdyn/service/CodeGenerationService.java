@@ -113,13 +113,15 @@ public class CodeGenerationService {
                 : "Project Context:\n" + projectContext + "\n\n";
 
         String jpaGuidelines = includeJpaGuidelines
-                ? "\n2. For JPA entities, repositories, services, and controllers:" +
-                "\n   - Entity must have @Entity, @Table, @Id, @GeneratedValue annotations" +
-                "\n   - Repository must extend JpaRepository" +
-                "\n   - Service must be annotated with @Service and have @Transactional methods" +
-                "\n   - Service methods should accept/return entity objects or DTOs" +
-                "\n   - For SQL DECIMAL/NUMERIC columns, use BigDecimal (not Double/Float)" +
-                "\n   - Never use @Column(scale=...) or @Column(precision=..., scale=...) on Double/Float fields"
+                ? """
+2. For JPA entities, repositories, services, and controllers:
+   - Entity must have @Entity, @Table, @Id, @GeneratedValue annotations
+   - Repository must extend JpaRepository
+   - Service must be annotated with @Service and have @Transactional methods
+   - Service methods should accept/return entity objects or DTOs
+   - For SQL DECIMAL/NUMERIC columns, use BigDecimal (not Double/Float)
+   - Never use @Column(scale=...) or @Column(precision=..., scale=...) on Double/Float fields
+"""
                 : "\n2. JPA-specific constraints are disabled unless explicitly requested.";
 
         return contextPrefix + "User Request:\n" + prompt +
@@ -131,7 +133,9 @@ public class CodeGenerationService {
                 "\n4. Do not include ```java or ``` markers." +
                 "\n5. Just provide the pure Java source code that can be directly compiled." +
                 "\n6. Do NOT use placeholders/stubs like '...', 'TODO', '// Getters and Setters', or '// Repository'." +
-                "\n7. If getters/setters, repository, service, or controller are required by the request, implement them fully.";
+                "\n7. If getters/setters, repository, service, or controller are required by the request, implement them fully." +
+                "\n8. If the requested class has fields, generate complete getter and setter methods for every applicable field; never replace them with placeholder comments or stubs." +
+                "\n9. Only omit accessors when the type is inherently non-bean-like (for example, interfaces or utility classes) and the request does not require them.";
     }
 
     private String buildSimplePrompt(String projectContext,
@@ -146,7 +150,8 @@ public class CodeGenerationService {
                 "Task:\n" + prompt +
                 "\n\nClass name: " + fullClassName +
                 (!methodNames.isEmpty() ? "\nRequired method names: " + methodNames : "") +
-                "\nReturn Java code only.";
+                "\nReturn Java code only." +
+                "\nIf the requested class has fields, generate complete getter and setter methods for every applicable field; do not use placeholder comments such as '// Getters and Setters'.";
     }
 
     private String extractJavaCode(String response) {
@@ -259,7 +264,7 @@ public class CodeGenerationService {
             }
         }
 
-        if (sb.length() == 0) {
+        if (sb.isEmpty()) {
             for (int i = 0; i < Math.min(lines.length, 20); i++) {
                 sb.append(String.format("%4d | %s%n", i + 1, lines[i]));
             }
