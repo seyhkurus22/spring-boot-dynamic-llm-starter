@@ -1,39 +1,41 @@
 // Java
 package com.example.llmdyn.runtime;
 
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.util.JavacTask;
+import com.sun.source.util.SourcePositions;
+import com.sun.source.util.Trees;
 import jakarta.persistence.Entity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.context.support.GenericApplicationContext;
 
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+import java.net.URI;
 import java.nio.file.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.*;
 
 @Service
+@SuppressWarnings("unused")
 public class DynamicCodeExecutor {
 
     private static final DateTimeFormatter RUN_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
-    private final GenericApplicationContext applicationContext;
-    private final Map<String, DynamicClassLoader> classLoaders = new ConcurrentHashMap<>();
     private final BeanRegistrar beanRegistrar;
 
-    private DynamicClassLoader currentClassLoader;
-
-    public ClassLoader getDynamicClassLoader() {
-        return this.currentClassLoader;
-    }
-
     // Use the shared, Spring-managed BeanRegistrar
-    public DynamicCodeExecutor(GenericApplicationContext ctx, BeanRegistrar beanRegistrar) {
-        this.applicationContext = ctx;
+    public DynamicCodeExecutor(BeanRegistrar beanRegistrar) {
         this.beanRegistrar = beanRegistrar;
     }
 
+    @SuppressWarnings("unused")
     public String compileLoadAndRegister(String fullClassName, String sourceCode, Path baseOutputDir) throws Exception {
         return compileLoadAndRegister(fullClassName, sourceCode, baseOutputDir, null);
     }
@@ -43,7 +45,6 @@ public class DynamicCodeExecutor {
                                          Path baseOutputDir,
                                          String runLabel) throws Exception {
         Map<String, String> classFiles = extractClasses(sourceCode);
-        classFiles = normalizePrimaryClass(fullClassName, sourceCode, classFiles);
         if (classFiles.isEmpty()) {
             String preview = sourceCode.trim();
             if (preview.length() > 300) {
@@ -60,6 +61,8 @@ public class DynamicCodeExecutor {
                     ))
             );
         }
+
+        classFiles = normalizePrimaryClass(fullClassName, sourceCode, classFiles);
         return compileLoadAndRegisterMultiple(classFiles, baseOutputDir, runLabel);
     }
 
@@ -74,12 +77,19 @@ public class DynamicCodeExecutor {
             return extractedClasses;
         }
 
-        // When a single class is generated, trust the requested class name to avoid comment-driven misidentification.
-        if (extractedClasses.size() == 1) {
-            return new LinkedHashMap<>(Map.of(requestedFullClassName, sourceCode));
-        }
-
-        return extractedClasses;
+        String available = String.join(", ", extractedClasses.keySet());
+        String message = "Requested main class was not generated: " + requestedFullClassName
+                + ". Extracted classes: " + available;
+        throw new DynamicCompilationException(
+                message,
+                List.of(new DynamicCompiler.CompilationDiagnostic(
+                        "ERROR",
+                        null,
+                        -1,
+                        -1,
+                        message
+                ))
+        );
     }
 
     private String compileLoadAndRegisterMultiple(Map<String, String> classFiles,
@@ -125,53 +135,52 @@ public class DynamicCodeExecutor {
         }
 
         // Load all classes
-        DynamicClassLoader loader = new DynamicClassLoader(work, this.getClass().getClassLoader());
-        this.currentClassLoader = loader;
         Map<String, Class<?>> loadedClasses = new LinkedHashMap<>();
 
-        for (String fullClassName : classFiles.keySet()) {
-            classLoaders.put(fullClassName, loader);
-            Class<?> clazz = loader.loadClass(fullClassName);
-            loadedClasses.put(fullClassName, clazz);
-        }
-
-        // Separate entities, repositories, and other beans
-        List<Map.Entry<String, Class<?>>> entities = new ArrayList<>();
-        List<Map.Entry<String, Class<?>>> repositories = new ArrayList<>();
-        List<Map.Entry<String, Class<?>>> others = new ArrayList<>();
-
-        for (Map.Entry<String, Class<?>> entry : loadedClasses.entrySet()) {
-            Class<?> clazz = entry.getValue();
-            if (clazz.isAnnotationPresent(Entity.class)) {
-                entities.add(entry);
-            } else if (JpaRepository.class.isAssignableFrom(clazz)) {
-                repositories.add(entry);
-            } else {
-                others.add(entry);
+        try (DynamicClassLoader loader = new DynamicClassLoader(work, this.getClass().getClassLoader())) {
+            for (String fullClassName : classFiles.keySet()) {
+                Class<?> clazz = loader.loadClass(fullClassName);
+                loadedClasses.put(fullClassName, clazz);
             }
-        }
 
-        // Step 1: Register all entities first
-        for (Map.Entry<String, Class<?>> entry : entities) {
-            String beanName = generateBeanName(entry.getValue());
-            beanRegistrar.registerBean(entry.getValue(), beanName);
-        }
+            // Separate entities, repositories, and other beans
+            List<Map.Entry<String, Class<?>>> entities = new ArrayList<>();
+            List<Map.Entry<String, Class<?>>> repositories = new ArrayList<>();
+            List<Map.Entry<String, Class<?>>> others = new ArrayList<>();
 
-        // Step 2: Recreate EntityManagerFactory with all entities
-        if (!entities.isEmpty()) {
-            beanRegistrar.recreateEntityManagerFactory();
-        }
+            for (Map.Entry<String, Class<?>> entry : loadedClasses.entrySet()) {
+                Class<?> clazz = entry.getValue();
+                if (clazz.isAnnotationPresent(Entity.class)) {
+                    entities.add(entry);
+                } else if (JpaRepository.class.isAssignableFrom(clazz)) {
+                    repositories.add(entry);
+                } else {
+                    others.add(entry);
+                }
+            }
 
-        // Step 3: Register repositories
-        for (Map.Entry<String, Class<?>> entry : repositories) {
-            String beanName = generateBeanName(entry.getValue());
-            beanRegistrar.registerBean(entry.getValue(), beanName);
-        }
+            // Step 1: Register all entities first
+            for (Map.Entry<String, Class<?>> entry : entities) {
+                String beanName = generateBeanName(entry.getValue());
+                beanRegistrar.registerBean(entry.getValue(), beanName);
+            }
 
-        // Step 4: Register other beans (services, controllers, etc.) or track non-beans
-        for (Map.Entry<String, Class<?>> entry : others) {
-            String beanName = generateBeanName(entry.getValue());
-            beanRegistrar.registerBean(entry.getValue(), beanName);
+            // Step 2: Recreate EntityManagerFactory with all entities
+            if (!entities.isEmpty()) {
+                beanRegistrar.recreateEntityManagerFactory();
+            }
+
+            // Step 3: Register repositories
+            for (Map.Entry<String, Class<?>> entry : repositories) {
+                String beanName = generateBeanName(entry.getValue());
+                beanRegistrar.registerBean(entry.getValue(), beanName);
+            }
+
+            // Step 4: Register other beans (services, controllers, etc.) or track non-beans
+            for (Map.Entry<String, Class<?>> entry : others) {
+                String beanName = generateBeanName(entry.getValue());
+                beanRegistrar.registerBean(entry.getValue(), beanName);
+            }
         }
 
         return "SUCCESS";
@@ -204,85 +213,155 @@ public class DynamicCodeExecutor {
             return classes;
         }
 
-        // Ignore comment text so words like "class for" in Javadoc are not parsed as a type declaration.
-        String sanitizedSource = sourceCode
-                .replaceAll("(?s)/\\*.*?\\*/", " ")
-                .replaceAll("(?m)//.*$", " ");
-
-        // Split by package declarations (each package = one class file)
-        String[] parts = sanitizedSource.split("(?=package\\s+[\\w.]+;)");
-        String[] originalParts = sourceCode.split("(?=package\\s+[\\w.]+;)");
-
-        for (int i = 0; i < parts.length; i++) {
-            String part = parts[i];
-            String trimmed = part.trim();
-            if (trimmed.isEmpty()) continue;
-            String original = i < originalParts.length ? originalParts[i].trim() : sourceCode;
-
-            // Extract package name
-            Pattern pkgPattern = Pattern.compile("package\\s+([\\w.]+);");
-            Matcher pkgMatcher = pkgPattern.matcher(trimmed);
-            String packageName = "";
-            if (pkgMatcher.find()) {
-                packageName = pkgMatcher.group(1);
-            }
-
-            // Prefer public top-level types, then fallback to package-private declarations.
-            Pattern classPattern = Pattern.compile("\\bpublic\\s+(class|interface|enum)\\s+(\\w+)");
-            Matcher classMatcher = classPattern.matcher(trimmed);
-            boolean found = classMatcher.find();
-            if (!found) {
-                classPattern = Pattern.compile("\\b(class|interface|enum)\\s+(\\w+)");
-                classMatcher = classPattern.matcher(trimmed);
-                found = classMatcher.find();
-            }
-            if (found) {
-                String className = classMatcher.group(2);
-                String fullClassName = packageName.isEmpty() ? className : packageName + "." + className;
-                classes.put(fullClassName, original);
-            }
+        ParsedSourceUnit parsed = parseSourceUnit(sourceCode);
+        if (parsed != null) {
+            extractClassesFromParsedUnit(parsed, classes);
         }
 
-        // Fallback: if no package declarations found, treat as single class
-        if (classes.isEmpty()) {
-            Pattern classPattern = Pattern.compile("\\bpublic\\s+(class|interface|enum)\\s+(\\w+)");
-            Matcher matcher = classPattern.matcher(sanitizedSource);
-            boolean found = matcher.find();
-            if (!found) {
-                classPattern = Pattern.compile("\\b(class|interface|enum)\\s+(\\w+)");
-                matcher = classPattern.matcher(sanitizedSource);
-                found = matcher.find();
-            }
-            if (found) {
-                String className = matcher.group(2);
-                classes.put(className, sourceCode);
+        if (!classes.isEmpty()) {
+            return classes;
+        }
+
+        // Fallback for concatenated multi-package output: parse each package-delimited source unit with AST.
+        for (String unitSource : splitSourceUnits(sourceCode)) {
+            ParsedSourceUnit unit = parseSourceUnit(unitSource);
+            if (unit != null) {
+                extractClassesFromParsedUnit(unit, classes);
             }
         }
 
         return classes;
     }
 
-    public Object executeMethod(String fullClassName, String methodName, Object[] args) throws Exception {
-        DynamicClassLoader loader = classLoaders.get(fullClassName);
-        if (loader == null) {
-            throw new IllegalStateException("Class not compiled yet: " + fullClassName);
+    private void extractClassesFromParsedUnit(ParsedSourceUnit parsed,
+                                              Map<String, String> classes) {
+        CompilationUnitTree compilationUnit = parsed.compilationUnit;
+        String packageName = compilationUnit.getPackageName() == null
+                ? ""
+                : compilationUnit.getPackageName().toString();
+
+        List<? extends Tree> typeDecls = compilationUnit.getTypeDecls();
+        if (typeDecls.isEmpty()) {
+            return;
         }
 
-        Class<?> clazz = loader.loadClass(fullClassName);
-        Object instance = clazz.getDeclaredConstructor().newInstance();
-
-        java.lang.reflect.Method method = null;
-        for (java.lang.reflect.Method m : clazz.getMethods()) {
-            if (m.getName().equals(methodName) && m.getParameterCount() == args.length) {
-                method = m;
-                break;
+        long firstTypeStart = Long.MAX_VALUE;
+        for (Tree typeDecl : typeDecls) {
+            if (typeDecl instanceof ClassTree classTree && isSupportedTopLevelType(classTree)) {
+                long start = parsed.sourcePositions.getStartPosition(compilationUnit, typeDecl);
+                if (start >= 0 && start < firstTypeStart) {
+                    firstTypeStart = start;
+                }
             }
         }
 
-        if (method == null) {
-            throw new NoSuchMethodException("Method not found: " + methodName);
+        String prefix = "";
+        if (firstTypeStart > 0 && firstTypeStart <= parsed.sourceCode.length()) {
+            prefix = parsed.sourceCode.substring(0, (int) firstTypeStart);
         }
 
-        return method.invoke(instance, args);
+        for (Tree typeDecl : typeDecls) {
+            if (!(typeDecl instanceof ClassTree classTree) || !isSupportedTopLevelType(classTree)) {
+                continue;
+            }
+
+            String className = classTree.getSimpleName() == null ? "" : classTree.getSimpleName().toString();
+            if (className.isBlank()) {
+                continue;
+            }
+
+            long start = parsed.sourcePositions.getStartPosition(compilationUnit, typeDecl);
+            long end = parsed.sourcePositions.getEndPosition(compilationUnit, typeDecl);
+            String typeSource = extractSourceSlice(parsed.sourceCode, start, end);
+            if (typeSource.isBlank()) {
+                continue;
+            }
+
+            String fullClassName = packageName.isBlank() ? className : packageName + "." + className;
+            classes.put(fullClassName, prefix + typeSource);
+        }
     }
+
+    private boolean isSupportedTopLevelType(ClassTree classTree) {
+        Tree.Kind kind = classTree.getKind();
+        return kind == Tree.Kind.CLASS || kind == Tree.Kind.INTERFACE || kind == Tree.Kind.ENUM;
+    }
+
+    private List<String> splitSourceUnits(String sourceCode) {
+        String[] parts = sourceCode.split("(?=package\\s+[\\w.]+;)");
+        List<String> units = new ArrayList<>();
+        for (String part : parts) {
+            if (part != null && !part.isBlank()) {
+                units.add(part);
+            }
+        }
+        if (units.isEmpty() && !sourceCode.isBlank()) {
+            units.add(sourceCode);
+        }
+        return units;
+    }
+
+    private String extractSourceSlice(String sourceCode, long start, long end) {
+        if (start < 0 || end < 0 || start >= sourceCode.length()) {
+            return "";
+        }
+
+        int safeStart = (int) Math.max(0, Math.min(start, sourceCode.length()));
+        int safeEnd = (int) Math.max(safeStart, Math.min(end, sourceCode.length()));
+        return sourceCode.substring(safeStart, safeEnd).trim();
+    }
+
+    private ParsedSourceUnit parseSourceUnit(String sourceCode) {
+        try {
+            JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+            if (compiler == null) {
+                return null;
+            }
+
+            try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null, null)) {
+                JavaFileObject sourceFile = new InMemoryJavaSource("Generated.java", sourceCode);
+                JavacTask task = (JavacTask) compiler.getTask(null, fileManager, null, List.of("-proc:none"), null, List.of(sourceFile));
+                Iterator<? extends CompilationUnitTree> iterator = task.parse().iterator();
+                if (!iterator.hasNext()) {
+                    return null;
+                }
+
+                CompilationUnitTree compilationUnit = iterator.next();
+                Trees trees = Trees.instance(task);
+                SourcePositions sourcePositions = trees.getSourcePositions();
+                return new ParsedSourceUnit(sourceCode, compilationUnit, sourcePositions);
+            }
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private static final class ParsedSourceUnit {
+        private final String sourceCode;
+        private final CompilationUnitTree compilationUnit;
+        private final SourcePositions sourcePositions;
+
+        private ParsedSourceUnit(String sourceCode,
+                                 CompilationUnitTree compilationUnit,
+                                 SourcePositions sourcePositions) {
+            this.sourceCode = sourceCode;
+            this.compilationUnit = compilationUnit;
+            this.sourcePositions = sourcePositions;
+        }
+    }
+
+    private static final class InMemoryJavaSource extends SimpleJavaFileObject {
+        private final String source;
+
+        private InMemoryJavaSource(String className, String source) {
+            super(URI.create("string:///" + className.replace('.', '/') + JavaFileObject.Kind.SOURCE.extension), JavaFileObject.Kind.SOURCE);
+            this.source = source;
+        }
+
+        @Override
+        public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+            return source;
+        }
+    }
+
 }
