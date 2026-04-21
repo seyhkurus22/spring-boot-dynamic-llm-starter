@@ -141,7 +141,7 @@ public class CodeGenerationService {
 
         return contextPrefix + "User Request:\n" + prompt +
                 "\n\nIMPORTANT: " +
-                "1. The class MUST be named exactly: " + fullClassName +
+                "\n1. The requested main class MUST be named exactly: " + fullClassName +
                 jpaGuidelines +
                 (!methodNames.isEmpty() ? "\n   - Required method names: " + methodNames : "") +
                 "\n3. Return ONLY a JSON array. No explanations, markdown formatting, or code blocks." +
@@ -154,7 +154,13 @@ public class CodeGenerationService {
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
                 "\n10. Do NOT replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
                 "\n11. Do NOT omit getters/setters for bean-like classes such as entities, DTOs, services, or controllers." +
-                "\n12. If getters/setters, repository, service, or controller are required by the request, implement them fully.";
+                "\n12. If getters/setters, repository, service, or controller are required by the request, implement them fully." +
+                "\n\nExample output:" +
+                "\n[" +
+                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.model.Customer\",\"sourceCode\":\"package com.example.llmdyn.dynamic.model;\\n\\npublic class Customer {}\\n\"}," +
+                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.model.PurchaseOrder\",\"sourceCode\":\"package com.example.llmdyn.dynamic.model;\\n\\npublic class PurchaseOrder {}\\n\"}," +
+                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.service.CustomerService\",\"sourceCode\":\"package com.example.llmdyn.dynamic.service;\\n\\npublic class CustomerService {}\\n\"}" +
+                "\n]";
     }
 
     private String buildSimplePrompt(String projectContext,
@@ -167,7 +173,7 @@ public class CodeGenerationService {
 
         return contextPrefix +
                 "Task:\n" + prompt +
-                "\n\nClass name: " + fullClassName +
+                "\nRequested main class: " + fullClassName +
                 (!methodNames.isEmpty() ? "\nRequired method names: " + methodNames : "") +
                 "\nReturn ONLY a JSON array. No explanations, markdown formatting, or code blocks." +
                 "\nEach array item must contain 'fullClassName' and 'sourceCode'." +
@@ -176,7 +182,13 @@ public class CodeGenerationService {
                 "\nThe requested main class must appear in the array exactly as: " + fullClassName +
                 "\nIf the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
-                "\nDo not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'.";
+                "\nDo not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
+                "\n\nExample output:" +
+                "\n[" +
+                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.model.Customer\",\"sourceCode\":\"package com.example.llmdyn.dynamic.model;\\n\\npublic class Customer {}\\n\"}," +
+                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.model.PurchaseOrder\",\"sourceCode\":\"package com.example.llmdyn.dynamic.model;\\n\\npublic class PurchaseOrder {}\\n\"}," +
+                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.service.CustomerService\",\"sourceCode\":\"package com.example.llmdyn.dynamic.service;\\n\\npublic class CustomerService {}\\n\"}" +
+                "\n]";
     }
 
     private String extractJavaCode(String response) {
