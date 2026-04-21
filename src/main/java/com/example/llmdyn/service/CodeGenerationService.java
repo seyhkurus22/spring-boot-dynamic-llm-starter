@@ -149,6 +149,7 @@ public class CodeGenerationService {
                 "\n5. Keep the current package structure; each array item may use its own package declaration." +
                 "\n6. Do NOT put multiple package declarations in a single sourceCode value." +
                 "\n7. The requested main class must appear in the array exactly as: " + fullClassName +
+                "\n   The package declaration inside that sourceCode value must match the package portion of " + fullClassName + " exactly." +
                 "\n8. Supporting classes such as entities, repositories, services, and controllers may appear as separate array items." +
                 "\n9. If the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
@@ -180,6 +181,7 @@ public class CodeGenerationService {
                 "\nKeep the current package structure; each array item may use its own package declaration." +
                 "\nDo NOT put multiple package declarations in a single sourceCode value." +
                 "\nThe requested main class must appear in the array exactly as: " + fullClassName +
+                "\nThe package declaration inside that sourceCode value must match the package portion of " + fullClassName + " exactly." +
                 "\nIf the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
                 "\nDo not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
