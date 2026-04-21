@@ -147,10 +147,11 @@ public class CodeGenerationService {
                 "\n3. Return ONLY the raw Java code without any explanations, markdown formatting, or code blocks." +
                 "\n4. Do not include ```java or ``` markers." +
                 "\n5. Just provide the pure Java source code that can be directly compiled." +
-                "\n6. Do NOT use placeholders/stubs like '...', 'TODO', '// Getters and Setters', or '// Repository'." +
-                "\n7. If getters/setters, repository, service, or controller are required by the request, implement them fully." +
-                "\n8. If the requested class has fields, generate complete getter and setter methods for every applicable field; never replace them with placeholder comments or stubs." +
-                "\n9. Only omit accessors when the type is inherently non-bean-like (for example, interfaces or utility classes) and the request does not require them.";
+                "\n6. If the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
+                "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
+                "\n7. Do NOT replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
+                "\n8. Do NOT omit getters/setters for bean-like classes such as entities, DTOs, services, or controllers." +
+                "\n9. If getters/setters, repository, service, or controller are required by the request, implement them fully.";
     }
 
     private String buildSimplePrompt(String projectContext,
@@ -166,7 +167,9 @@ public class CodeGenerationService {
                 "\n\nClass name: " + fullClassName +
                 (!methodNames.isEmpty() ? "\nRequired method names: " + methodNames : "") +
                 "\nReturn Java code only." +
-                "\nIf the requested class has fields, generate complete getter and setter methods for every applicable field; do not use placeholder comments such as '// Getters and Setters'.";
+                "\nIf the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
+                "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
+                "\nDo not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'.";
     }
 
     private String extractJavaCode(String response) {
@@ -459,3 +462,4 @@ public class CodeGenerationService {
         return sb.toString();
     }
 }
+
