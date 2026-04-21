@@ -144,14 +144,17 @@ public class CodeGenerationService {
                 "1. The class MUST be named exactly: " + fullClassName +
                 jpaGuidelines +
                 (!methodNames.isEmpty() ? "\n   - Required method names: " + methodNames : "") +
-                "\n3. Return ONLY the raw Java code without any explanations, markdown formatting, or code blocks." +
-                "\n4. Do not include ```java or ``` markers." +
-                "\n5. Just provide the pure Java source code that can be directly compiled." +
-                "\n6. If the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
+                "\n3. Return ONLY a JSON array. No explanations, markdown formatting, or code blocks." +
+                "\n4. Each array item must contain 'fullClassName' and 'sourceCode'." +
+                "\n5. Keep the current package structure; each array item may use its own package declaration." +
+                "\n6. Do NOT put multiple package declarations in a single sourceCode value." +
+                "\n7. The requested main class must appear in the array exactly as: " + fullClassName +
+                "\n8. Supporting classes such as entities, repositories, services, and controllers may appear as separate array items." +
+                "\n9. If the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
-                "\n7. Do NOT replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
-                "\n8. Do NOT omit getters/setters for bean-like classes such as entities, DTOs, services, or controllers." +
-                "\n9. If getters/setters, repository, service, or controller are required by the request, implement them fully.";
+                "\n10. Do NOT replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
+                "\n11. Do NOT omit getters/setters for bean-like classes such as entities, DTOs, services, or controllers." +
+                "\n12. If getters/setters, repository, service, or controller are required by the request, implement them fully.";
     }
 
     private String buildSimplePrompt(String projectContext,
@@ -166,7 +169,11 @@ public class CodeGenerationService {
                 "Task:\n" + prompt +
                 "\n\nClass name: " + fullClassName +
                 (!methodNames.isEmpty() ? "\nRequired method names: " + methodNames : "") +
-                "\nReturn Java code only." +
+                "\nReturn ONLY a JSON array. No explanations, markdown formatting, or code blocks." +
+                "\nEach array item must contain 'fullClassName' and 'sourceCode'." +
+                "\nKeep the current package structure; each array item may use its own package declaration." +
+                "\nDo NOT put multiple package declarations in a single sourceCode value." +
+                "\nThe requested main class must appear in the array exactly as: " + fullClassName +
                 "\nIf the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
                 "\nDo not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'.";

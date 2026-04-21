@@ -7,6 +7,8 @@ import com.sun.source.tree.Tree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.Trees;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.Entity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,7 @@ import java.util.*;
 public class DynamicCodeExecutor {
 
     private static final DateTimeFormatter RUN_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final BeanRegistrar beanRegistrar;
 
@@ -213,6 +216,11 @@ public class DynamicCodeExecutor {
             return classes;
         }
 
+        Map<String, String> jsonClasses = extractClassesFromJsonArray(sourceCode);
+        if (!jsonClasses.isEmpty()) {
+            return jsonClasses;
+        }
+
         ParsedSourceUnit parsed = parseSourceUnit(sourceCode);
         if (parsed != null) {
             extractClassesFromParsedUnit(parsed, classes);
@@ -231,6 +239,44 @@ public class DynamicCodeExecutor {
         }
 
         return classes;
+    }
+
+    private Map<String, String> extractClassesFromJsonArray(String sourceCode) {
+        Map<String, String> classes = new LinkedHashMap<>();
+        String trimmed = sourceCode.trim();
+        if (!trimmed.startsWith("[")) {
+            return classes;
+        }
+
+        try {
+            JsonNode root = OBJECT_MAPPER.readTree(trimmed);
+            if (!root.isArray()) {
+                return classes;
+            }
+
+            for (JsonNode item : root) {
+                if (item == null || !item.isObject()) {
+                    continue;
+                }
+
+                String fullClassName = textValue(item, "fullClassName");
+                String classSource = textValue(item, "sourceCode");
+                if (fullClassName == null || fullClassName.isBlank() || classSource == null || classSource.isBlank()) {
+                    continue;
+                }
+
+                classes.put(fullClassName.trim(), classSource);
+            }
+        } catch (Exception ex) {
+            return new LinkedHashMap<>();
+        }
+
+        return classes;
+    }
+
+    private String textValue(JsonNode node, String fieldName) {
+        JsonNode field = node.get(fieldName);
+        return field == null || field.isNull() ? null : field.asText();
     }
 
     private void extractClassesFromParsedUnit(ParsedSourceUnit parsed,

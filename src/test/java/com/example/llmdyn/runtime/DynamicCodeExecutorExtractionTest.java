@@ -36,5 +36,32 @@ class DynamicCodeExecutorExtractionTest {
         assertTrue(classes.containsKey("com.example.llmdyn.dynamic.utils.Helper"));
         assertEquals(2, classes.size());
     }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void extractClassesParsesJsonArrayOfClassUnits() throws Exception {
+        String code = """
+                [
+                  {
+                    "fullClassName": "com.example.llmdyn.dynamic.model.Customer",
+                    "sourceCode": "package com.example.llmdyn.dynamic.model; public class Customer {}"
+                  },
+                  {
+                    "fullClassName": "com.example.llmdyn.dynamic.service.CustomerService",
+                    "sourceCode": "package com.example.llmdyn.dynamic.service; public class CustomerService {}"
+                  }
+                ]
+                """;
+
+        DynamicCodeExecutor executor = new DynamicCodeExecutor(null);
+        Method extractClasses = DynamicCodeExecutor.class.getDeclaredMethod("extractClasses", String.class);
+        extractClasses.setAccessible(true);
+
+        Map<String, String> classes = (Map<String, String>) extractClasses.invoke(executor, code);
+
+        assertEquals(2, classes.size());
+        assertTrue(classes.containsKey("com.example.llmdyn.dynamic.model.Customer"));
+        assertTrue(classes.containsKey("com.example.llmdyn.dynamic.service.CustomerService"));
+    }
 }
 
