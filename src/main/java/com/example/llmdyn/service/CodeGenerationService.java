@@ -215,14 +215,14 @@ public class CodeGenerationService {
     private String extractJavaCode(String response) {
         response = response.trim();
 
-        Pattern pattern = Pattern.compile("```java\\s*\\n(.*?)\\n```", Pattern.DOTALL);
+        Pattern pattern = Pattern.compile("```(?:\\w+)?\\s*\\n(.*?)\\n```", Pattern.DOTALL);
         Matcher matcher = pattern.matcher(response);
 
         String code;
         if (matcher.find()) {
             code = matcher.group(1).trim();
         } else {
-            Pattern genericPattern = Pattern.compile("```\\s*\\n(.*?)\\n```", Pattern.DOTALL);
+            Pattern genericPattern = Pattern.compile("```[^\\n]*\\n(.*?)\\n```", Pattern.DOTALL);
             Matcher genericMatcher = genericPattern.matcher(response);
 
             if (genericMatcher.find()) {

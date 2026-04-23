@@ -48,6 +48,9 @@ public class DynamicCodeExecutor {
                                          Path baseOutputDir,
                                          String runLabel) throws Exception {
         Map<String, String> classFiles = extractClasses(sourceCode);
+        System.out.println("[GEN-EXTRACT] Requested main class: " + fullClassName);
+        System.out.println("[GEN-EXTRACT] Extracted classes: "
+                + (classFiles.isEmpty() ? "<none>" : String.join(", ", classFiles.keySet())));
         if (classFiles.isEmpty()) {
             String preview = sourceCode.trim();
             if (preview.length() > 300) {
@@ -216,12 +219,14 @@ public class DynamicCodeExecutor {
             return classes;
         }
 
-        Map<String, String> jsonClasses = extractClassesFromJsonArray(sourceCode);
+        String normalizedSource = normalizeStructuredPayload(sourceCode);
+
+        Map<String, String> jsonClasses = extractClassesFromJsonArray(normalizedSource);
         if (!jsonClasses.isEmpty()) {
             return jsonClasses;
         }
 
-        ParsedSourceUnit parsed = parseSourceUnit(sourceCode);
+        ParsedSourceUnit parsed = parseSourceUnit(normalizedSource);
         if (parsed != null) {
             extractClassesFromParsedUnit(parsed, classes);
         }
@@ -231,7 +236,7 @@ public class DynamicCodeExecutor {
         }
 
         // Fallback for concatenated multi-package output: parse each package-delimited source unit with AST.
-        for (String unitSource : splitSourceUnits(sourceCode)) {
+        for (String unitSource : splitSourceUnits(normalizedSource)) {
             ParsedSourceUnit unit = parseSourceUnit(unitSource);
             if (unit != null) {
                 extractClassesFromParsedUnit(unit, classes);
@@ -244,28 +249,38 @@ public class DynamicCodeExecutor {
     private Map<String, String> extractClassesFromJsonArray(String sourceCode) {
         Map<String, String> classes = new LinkedHashMap<>();
         String trimmed = sourceCode.trim();
-        if (!trimmed.startsWith("[")) {
+        if (trimmed.isBlank()) {
             return classes;
         }
 
         try {
             JsonNode root = OBJECT_MAPPER.readTree(trimmed);
-            if (!root.isArray()) {
+            JsonNode items = root;
+            if (root.isObject()) {
+                items = findJsonClassArrayNode(root);
+            }
+            if (items == null || !items.isArray()) {
                 return classes;
             }
 
-            for (JsonNode item : root) {
+            for (JsonNode item : items) {
                 if (item == null || !item.isObject()) {
                     continue;
                 }
 
-                String fullClassName = textValue(item, "fullClassName");
-                String classSource = textValue(item, "sourceCode");
-                if (fullClassName == null || fullClassName.isBlank() || classSource == null || classSource.isBlank()) {
+                String classSource = unwrapSingleFencedBlock(firstNonBlankText(item,
+                        "sourceCode", "code", "content", "source"));
+                if (classSource == null || classSource.isBlank()) {
                     continue;
                 }
 
-                classes.put(fullClassName.trim(), classSource);
+                String fullClassName = firstNonBlankText(item, "fullClassName", "className", "name");
+                String resolvedClassName = resolveClassName(fullClassName, classSource);
+                if (resolvedClassName == null || resolvedClassName.isBlank()) {
+                    continue;
+                }
+
+                classes.put(resolvedClassName.trim(), classSource);
             }
         } catch (Exception ex) {
             return new LinkedHashMap<>();
@@ -274,9 +289,116 @@ public class DynamicCodeExecutor {
         return classes;
     }
 
-    private String textValue(JsonNode node, String fieldName) {
-        JsonNode field = node.get(fieldName);
-        return field == null || field.isNull() ? null : field.asText();
+    private String firstNonBlankText(JsonNode node, String... fieldNames) {
+        if (node == null || fieldNames == null) {
+            return null;
+        }
+        for (String fieldName : fieldNames) {
+            JsonNode field = node.get(fieldName);
+            if (field != null && !field.isNull()) {
+                String value = field.asText();
+                if (value != null && !value.isBlank()) {
+                    return value;
+                }
+            }
+        }
+        return null;
+    }
+
+    private JsonNode findJsonClassArrayNode(JsonNode root) {
+        if (root == null || !root.isObject()) {
+            return null;
+        }
+
+        if (isJsonClassItem(root)) {
+            return OBJECT_MAPPER.createArrayNode().add(root);
+        }
+
+        for (String field : List.of("files", "classes", "items", "sources", "result")) {
+            JsonNode node = root.get(field);
+            if (node != null && node.isArray()) {
+                return node;
+            }
+        }
+
+        return null;
+    }
+
+    private boolean isJsonClassItem(JsonNode node) {
+        return firstNonBlankText(node, "sourceCode", "code", "content", "source") != null;
+    }
+
+    private String resolveClassName(String fullClassName, String classSource) {
+        if (fullClassName != null && !fullClassName.isBlank() && !"java".equals(fullClassName.trim())) {
+            return fullClassName.trim();
+        }
+
+        ParsedSourceUnit parsed = parseSourceUnit(classSource);
+        if (parsed == null) {
+            return fullClassName;
+        }
+
+        String packageName = parsed.compilationUnit.getPackageName() == null
+                ? ""
+                : parsed.compilationUnit.getPackageName().toString();
+        for (Tree typeDecl : parsed.compilationUnit.getTypeDecls()) {
+            if (typeDecl instanceof ClassTree classTree && isSupportedTopLevelType(classTree)) {
+                String className = classTree.getSimpleName() == null ? "" : classTree.getSimpleName().toString();
+                if (!className.isBlank()) {
+                    return packageName.isBlank() ? className : packageName + "." + className;
+                }
+            }
+        }
+
+        return fullClassName;
+    }
+
+    private String normalizeStructuredPayload(String raw) {
+        if (raw == null) {
+            return "";
+        }
+
+        String trimmed = unwrapSingleFencedBlock(raw).trim();
+        if (trimmed.isBlank()) {
+            return trimmed;
+        }
+
+        if (trimmed.startsWith("{")) {
+            try {
+                JsonNode root = OBJECT_MAPPER.readTree(trimmed);
+                JsonNode arrayNode = findJsonClassArrayNode(root);
+                if (arrayNode != null && arrayNode.isArray()) {
+                    return arrayNode.toString();
+                }
+            } catch (Exception ignored) {
+                // Keep original when payload is not valid JSON.
+            }
+        }
+
+        return trimmed;
+    }
+
+    private String unwrapSingleFencedBlock(String raw) {
+        if (raw == null) {
+            return null;
+        }
+
+        String trimmed = raw.trim();
+        if (!trimmed.startsWith("```")) {
+            return trimmed;
+        }
+
+        int firstNewline = trimmed.indexOf('\n');
+        if (firstNewline < 0) {
+            return trimmed;
+        }
+
+        int closingFence = trimmed.lastIndexOf("```");
+        if (closingFence <= firstNewline) {
+            return trimmed;
+        }
+
+        return trimmed.substring(firstNewline + 1, closingFence).trim();
     }
 
     private void extractClassesFromParsedUnit(ParsedSourceUnit parsed,
