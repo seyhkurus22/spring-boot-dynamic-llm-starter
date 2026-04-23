@@ -156,12 +156,9 @@ public class CodeGenerationService {
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
                 "\n11. Do NOT omit getters/setters for bean-like classes such as entities, DTOs, services, or controllers." +
                 "\n12. If getters/setters, repository, service, or controller are required by the request, implement them fully." +
-                "\n\nExample output:" +
-                "\n[" +
-                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.model.Customer\",\"sourceCode\":\"package com.example.llmdyn.dynamic.model;\\n\\npublic class Customer {}\\n\"}," +
-                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.model.PurchaseOrder\",\"sourceCode\":\"package com.example.llmdyn.dynamic.model;\\n\\npublic class PurchaseOrder {}\\n\"}," +
-                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.service.CustomerService\",\"sourceCode\":\"package com.example.llmdyn.dynamic.service;\\n\\npublic class CustomerService {}\\n\"}" +
-                "\n]";
+                "\n13. The FIRST array item must be the requested main class exactly: " + fullClassName +
+                "\n14. Do not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
+                "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
     }
 
     private String buildSimplePrompt(String projectContext,
@@ -186,12 +183,33 @@ public class CodeGenerationService {
                 "\nIf the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
                 "\nDo not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
-                "\n\nExample output:" +
-                "\n[" +
-                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.model.Customer\",\"sourceCode\":\"package com.example.llmdyn.dynamic.model;\\n\\npublic class Customer {}\\n\"}," +
-                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.model.PurchaseOrder\",\"sourceCode\":\"package com.example.llmdyn.dynamic.model;\\n\\npublic class PurchaseOrder {}\\n\"}," +
-                "\n  {\"fullClassName\":\"com.example.llmdyn.dynamic.service.CustomerService\",\"sourceCode\":\"package com.example.llmdyn.dynamic.service;\\n\\npublic class CustomerService {}\\n\"}" +
-                "\n]";
+                "\nThe FIRST array item must be the requested main class exactly: " + fullClassName +
+                "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
+    }
+
+    private String buildJsonArrayExample(String fullClassName) {
+        String requested = (fullClassName == null || fullClassName.isBlank())
+                ? "com.example.llmdyn.dynamic.service.MainService"
+                : fullClassName.trim();
+        String mainPackage = packagePart(requested);
+        String mainSimpleName = simpleNamePart(requested);
+
+        return "[\n" +
+                "  {\"fullClassName\":\"" + requested + "\",\"sourceCode\":\"package " + mainPackage + ";\\n\\npublic class " + mainSimpleName + " {}\\n\"},\n" +
+                "  {\"fullClassName\":\"com.example.llmdyn.dynamic.model.SampleEntity\",\"sourceCode\":\"package com.example.llmdyn.dynamic.model;\\n\\npublic class SampleEntity {}\\n\"}\n" +
+                "]";
+    }
+
+    private String packagePart(String fullClassName) {
+        int lastDot = fullClassName.lastIndexOf('.');
+        return lastDot > 0 ? fullClassName.substring(0, lastDot) : "com.example.llmdyn.dynamic.service";
+    }
+
+    private String simpleNamePart(String fullClassName) {
+        int lastDot = fullClassName.lastIndexOf('.');
+        return lastDot >= 0 && lastDot < fullClassName.length() - 1
+                ? fullClassName.substring(lastDot + 1)
+                : "MainService";
     }
 
     private String extractJavaCode(String response) {
