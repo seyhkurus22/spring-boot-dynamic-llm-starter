@@ -1,0 +1,47 @@
+prompt: "Write a JPA entity class for a table called \"task\" CREATE TABLE task ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, description VARCHAR(1000), priority VARCHAR(20) NOT NULL, is_completed BOOLEAN DEFAULT FALSE, due_date DATE ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.TaskService"
+tests:
+  - methodName: "createTask"
+    args:
+      - title: "Write report"
+        description: "Quarterly financial report"
+        priority: "HIGH"
+        isCompleted: false
+        dueDate: "2026-02-28"
+    expectedResult:
+      id: 1
+      title: "Write report"
+      description: "Quarterly financial report"
+      priority: "HIGH"
+      isCompleted: false
+      dueDate: "2026-02-28"
+
+  - methodName: "getTaskById"
+    args: [1]
+    expectedResult:
+      id: 1
+      title: "Write report"
+      priority: "HIGH"
+      isCompleted: false
+
+  - methodName: "updateTask"
+    args:
+      - 1
+      - title: "Write report"
+        description: "Quarterly financial report"
+        priority: "HIGH"
+        isCompleted: true
+        dueDate: "2026-02-28"
+    expectedResult:
+      id: 1
+      isCompleted: true
+
+  - methodName: "getAllTasks"
+    args: []
+    expectedResult:
+      - title: "Write report"
+        isCompleted: true
+
+  - methodName: "deleteTask"
+    args: [1]
+    expectedResult: null

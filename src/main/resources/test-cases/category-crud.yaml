@@ -1,0 +1,37 @@
+prompt: "Write a JPA entity class for a table called \"category\" CREATE TABLE category ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL UNIQUE, description VARCHAR(500) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.CategoryService"
+tests:
+  - methodName: "createCategory"
+    args:
+      - name: "Electronics"
+        description: "All electronic devices and accessories"
+    expectedResult:
+      id: 1
+      name: "Electronics"
+      description: "All electronic devices and accessories"
+
+  - methodName: "getCategoryById"
+    args: [1]
+    expectedResult:
+      id: 1
+      name: "Electronics"
+      description: "All electronic devices and accessories"
+
+  - methodName: "updateCategory"
+    args:
+      - 1
+      - name: "Electronics"
+        description: "Updated electronic products description"
+    expectedResult:
+      id: 1
+      name: "Electronics"
+      description: "Updated electronic products description"
+
+  - methodName: "getAllCategories"
+    args: []
+    expectedResult:
+      - name: "Electronics"
+
+  - methodName: "deleteCategory"
+    args: [1]
+    expectedResult: null

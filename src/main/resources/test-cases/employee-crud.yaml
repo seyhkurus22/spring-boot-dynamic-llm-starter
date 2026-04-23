@@ -1,0 +1,49 @@
+prompt: "Write a JPA entity class for a table called \"employee\" CREATE TABLE employee ( id SERIAL PRIMARY KEY, full_name VARCHAR(255) NOT NULL, email VARCHAR(255) UNIQUE NOT NULL, salary NUMERIC(12, 2), hire_date DATE NOT NULL, department VARCHAR(100) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.EmployeeService"
+tests:
+  - methodName: "createEmployee"
+    args:
+      - fullName: "Carol Davis"
+        email: "carol.davis@company.com"
+        salary: 75000.00
+        hireDate: "2024-06-01"
+        department: "Engineering"
+    expectedResult:
+      id: 1
+      fullName: "Carol Davis"
+      email: "carol.davis@company.com"
+      salary: 75000.00
+      hireDate: "2024-06-01"
+      department: "Engineering"
+
+  - methodName: "getEmployeeById"
+    args: [1]
+    expectedResult:
+      id: 1
+      fullName: "Carol Davis"
+      email: "carol.davis@company.com"
+      salary: 75000.00
+      hireDate: "2024-06-01"
+      department: "Engineering"
+
+  - methodName: "updateEmployee"
+    args:
+      - 1
+      - fullName: "Carol Davis"
+        email: "carol.davis@company.com"
+        salary: 82500.00
+        hireDate: "2024-06-01"
+        department: "Engineering"
+    expectedResult:
+      id: 1
+      salary: 82500.00
+
+  - methodName: "getAllEmployees"
+    args: []
+    expectedResult:
+      - fullName: "Carol Davis"
+        department: "Engineering"
+
+  - methodName: "deleteEmployee"
+    args: [1]
+    expectedResult: null

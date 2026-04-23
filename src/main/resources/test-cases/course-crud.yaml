@@ -1,0 +1,45 @@
+prompt: "Write a JPA entity class for a table called \"course\" CREATE TABLE course ( id SERIAL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, title VARCHAR(255) NOT NULL, credits INTEGER NOT NULL, instructor VARCHAR(255) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.CourseService"
+tests:
+  - methodName: "createCourse"
+    args:
+      - code: "CS101"
+        title: "Introduction to Computer Science"
+        credits: 3
+        instructor: "Dr. Emily Chen"
+    expectedResult:
+      id: 1
+      code: "CS101"
+      title: "Introduction to Computer Science"
+      credits: 3
+      instructor: "Dr. Emily Chen"
+
+  - methodName: "getCourseById"
+    args: [1]
+    expectedResult:
+      id: 1
+      code: "CS101"
+      title: "Introduction to Computer Science"
+      credits: 3
+
+  - methodName: "updateCourse"
+    args:
+      - 1
+      - code: "CS101"
+        title: "Introduction to Computer Science and Programming"
+        credits: 4
+        instructor: "Dr. Emily Chen"
+    expectedResult:
+      id: 1
+      title: "Introduction to Computer Science and Programming"
+      credits: 4
+
+  - methodName: "getAllCourses"
+    args: []
+    expectedResult:
+      - code: "CS101"
+        credits: 4
+
+  - methodName: "deleteCourse"
+    args: [1]
+    expectedResult: null

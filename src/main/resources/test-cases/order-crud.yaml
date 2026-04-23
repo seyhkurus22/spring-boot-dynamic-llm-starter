@@ -1,0 +1,49 @@
+prompt: "Write a JPA entity class for a table called \"customer_order\" CREATE TABLE customer_order ( id SERIAL PRIMARY KEY, customer_name VARCHAR(255) NOT NULL, total_amount NUMERIC(10, 2) NOT NULL, status VARCHAR(50) NOT NULL, order_date DATE NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.CustomerOrderService"
+tests:
+  - methodName: "createCustomerOrder"
+    args:
+      - customerName: "Bob Wilson"
+        totalAmount: 249.50
+        status: "PENDING"
+        orderDate: "2026-01-15"
+    expectedResult:
+      id: 1
+      customerName: "Bob Wilson"
+      totalAmount: 249.50
+      status: "PENDING"
+      orderDate: "2026-01-15"
+
+  - methodName: "getCustomerOrderById"
+    args: [1]
+    expectedResult:
+      id: 1
+      customerName: "Bob Wilson"
+      totalAmount: 249.50
+      status: "PENDING"
+      orderDate: "2026-01-15"
+
+  - methodName: "updateCustomerOrder"
+    args:
+      - 1
+      - customerName: "Bob Wilson"
+        totalAmount: 299.99
+        status: "SHIPPED"
+        orderDate: "2026-01-15"
+    expectedResult:
+      id: 1
+      customerName: "Bob Wilson"
+      totalAmount: 299.99
+      status: "SHIPPED"
+      orderDate: "2026-01-15"
+
+  - methodName: "getAllCustomerOrders"
+    args: []
+    expectedResult:
+      - customerName: "Bob Wilson"
+        totalAmount: 299.99
+        status: "SHIPPED"
+
+  - methodName: "deleteCustomerOrder"
+    args: [1]
+    expectedResult: null
