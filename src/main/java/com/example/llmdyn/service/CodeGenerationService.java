@@ -22,8 +22,12 @@ import javax.tools.ToolProvider;
 import java.nio.file.Path;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -91,10 +95,11 @@ public class CodeGenerationService {
                     .distinct()
                     .collect(Collectors.joining(", "));
         }
+        String methodContracts = buildMethodContracts(testCases);
 
         String finalPrompt = effectiveProfile == PromptProfile.SIMPLE
-                ? buildSimplePrompt(projectContext, prompt, fullClassName, methodNames)
-                : buildEnhancedPrompt(projectContext, prompt, fullClassName, methodNames, effectiveIncludeJpaGuidelines);
+                ? buildSimplePrompt(projectContext, prompt, fullClassName, methodNames, methodContracts)
+                : buildEnhancedPrompt(projectContext, prompt, fullClassName, methodNames, methodContracts, effectiveIncludeJpaGuidelines);
 
         String llmResponse = llmServiceFactory.getService().call(finalPrompt);
         String sourceCode = extractJavaCode(llmResponse);
@@ -122,6 +127,7 @@ public class CodeGenerationService {
                                        String prompt,
                                        String fullClassName,
                                        String methodNames,
+                                       String methodContracts,
                                        boolean includeJpaGuidelines) {
         String contextPrefix = projectContext == null || projectContext.isBlank()
                 ? ""
@@ -156,15 +162,20 @@ public class CodeGenerationService {
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
                 "\n11. Do NOT omit getters/setters for bean-like classes such as entities, DTOs, services, or controllers." +
                 "\n12. If getters/setters, repository, service, or controller are required by the request, implement them fully." +
-                "\n13. The FIRST array item must be the requested main class exactly: " + fullClassName +
-                "\n14. Do not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
+                "\n13. HARD CONSTRAINT: array[0].fullClassName MUST be exactly " + fullClassName + "." +
+                "\n14. HARD CONSTRAINT: array[0].sourceCode MUST declare package " + packagePart(fullClassName) + " and public class " + simpleNamePart(fullClassName) + "." +
+                "\n15. Do not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'" +
+                (!methodContracts.isBlank()
+                        ? "\n16. Method signature contract (must be callable with these exact arities/shapes):\n" + methodContracts
+                        : "") +
                 "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
     }
 
     private String buildSimplePrompt(String projectContext,
                                      String prompt,
                                      String fullClassName,
-                                     String methodNames) {
+                                     String methodNames,
+                                     String methodContracts) {
         String contextPrefix = projectContext == null || projectContext.isBlank()
                 ? ""
                 : "Project Context:\n" + projectContext + "\n\n";
@@ -183,8 +194,63 @@ public class CodeGenerationService {
                 "\nIf the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
                 "\nDo not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
-                "\nThe FIRST array item must be the requested main class exactly: " + fullClassName +
+                "\nHARD CONSTRAINT: array[0].fullClassName MUST be exactly " + fullClassName +
+                "\nHARD CONSTRAINT: array[0].sourceCode MUST declare package " + packagePart(fullClassName) + " and public class " + simpleNamePart(fullClassName) + "." +
+                (!methodContracts.isBlank()
+                        ? "\nMethod signature contract (must be callable with these exact arities/shapes):\n" + methodContracts
+                        : "") +
                 "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
+    }
+
+    private String buildMethodContracts(List<TestCase.TestScenario> testCases) {
+        if (testCases == null || testCases.isEmpty()) {
+            return "";
+        }
+
+        Map<String, Set<String>> contractsByMethod = new LinkedHashMap<>();
+        for (TestCase.TestScenario scenario : testCases) {
+            if (scenario == null || scenario.getMethodName() == null || scenario.getMethodName().isBlank()) {
+                continue;
+            }
+
+            List<Object> args = scenario.getArgs();
+            int arity = args == null ? 0 : args.size();
+            String shape = args == null || args.isEmpty()
+                    ? ""
+                    : args.stream().map(this::describeArgShape).collect(Collectors.joining(", "));
+            String signature = scenario.getMethodName() + "(" + shape + ")" + " [arity=" + arity + "]";
+
+            contractsByMethod
+                    .computeIfAbsent(scenario.getMethodName(), key -> new LinkedHashSet<>())
+                    .add(signature);
+        }
+
+        return contractsByMethod.values().stream()
+                .flatMap(Set::stream)
+                .map(signature -> " - " + signature)
+                .collect(Collectors.joining("\n"));
+    }
+
+    private String describeArgShape(Object arg) {
+        if (arg == null) {
+            return "Object";
+        }
+        if (arg instanceof String) {
+            return "String";
+        }
+        if (arg instanceof Boolean) {
+            return "Boolean";
+        }
+        if (arg instanceof Number) {
+            return "Number";
+        }
+        if (arg instanceof List<?>) {
+            return "List";
+        }
+        if (arg instanceof Map<?, ?>) {
+            return "ObjectMap";
+        }
+        return arg.getClass().getSimpleName();
     }
 
     private String buildJsonArrayExample(String fullClassName) {
