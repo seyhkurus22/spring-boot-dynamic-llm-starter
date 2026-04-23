@@ -102,14 +102,20 @@ public class CodeGenerationService {
                 : buildEnhancedPrompt(projectContext, prompt, fullClassName, methodNames, methodContracts, effectiveIncludeJpaGuidelines);
 
         String llmResponse = llmServiceFactory.getService().call(finalPrompt);
-        String sourceCode = extractJavaCode(llmResponse);
-        String sanitizedSourceCode = stripAccessorPlaceholderHeaders(sourceCode);
-        validateExtractedJavaSource(sanitizedSourceCode);
-        lastGeneratedSource.set(sanitizedSourceCode);
+        String extractedPayload = extractJavaCode(llmResponse);
+        String compilationInput;
+        if (isStructuredPayload(extractedPayload)) {
+            compilationInput = extractedPayload.trim();
+        } else {
+            String sanitizedSourceCode = stripAccessorPlaceholderHeaders(extractedPayload);
+            validateExtractedJavaSource(sanitizedSourceCode);
+            compilationInput = sanitizedSourceCode;
+        }
+        lastGeneratedSource.set(compilationInput);
 
         return dynamicCodeExecutor.compileLoadAndRegister(
                 fullClassName,
-                sanitizedSourceCode,
+                compilationInput,
                 Path.of(compileOutput),
                 runLabel
         );
@@ -142,6 +148,7 @@ public class CodeGenerationService {
                    - Service methods should accept/return entity objects or DTOs
                    - For SQL DECIMAL/NUMERIC columns, use BigDecimal (not Double/Float)
                    - Never use @Column(scale=...) or @Column(precision=..., scale=...) on Double/Float fields
+                   - For each generated @Entity X used by the main service, generate repository interface XRepository in com.example.llmdyn.dynamic.repository extending JpaRepository<X, Long>
                 """
                 : "\n2. JPA-specific constraints are disabled unless explicitly requested.";
 
@@ -165,8 +172,13 @@ public class CodeGenerationService {
                 "\n13. HARD CONSTRAINT: array[0].fullClassName MUST be exactly " + fullClassName + "." +
                 "\n14. HARD CONSTRAINT: array[0].sourceCode MUST declare package " + packagePart(fullClassName) + " and public class " + simpleNamePart(fullClassName) + "." +
                 "\n15. Do not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'" +
+                "\n16. HARD CONSTRAINT: Do NOT import or reference generated domain/service/repository/controller classes outside com.example.llmdyn.dynamic.*" +
+                "\n17. HARD CONSTRAINT: Every referenced generated type must be included as an item in the same JSON array." +
                 (!methodContracts.isBlank()
-                        ? "\n16. Method signature contract (must be callable with these exact arities/shapes):\n" + methodContracts
+                        ? "\n18. Method signature contract (must be callable with these exact arities/shapes):\n" + methodContracts
+                        : "") +
+                (!methodNames.isBlank()
+                        ? "\n19. Each required method above must be implemented on the requested main class with exactly the tested arity (do not add mandatory extra parameters)."
                         : "") +
                 "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
     }
@@ -193,11 +205,16 @@ public class CodeGenerationService {
                 "\nThe package declaration inside that sourceCode value must match the package portion of " + fullClassName + " exactly." +
                 "\nIf the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
-                "\nDo not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'." +
+                "\nDo not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'" +
                 "\nHARD CONSTRAINT: array[0].fullClassName MUST be exactly " + fullClassName +
                 "\nHARD CONSTRAINT: array[0].sourceCode MUST declare package " + packagePart(fullClassName) + " and public class " + simpleNamePart(fullClassName) + "." +
+                "\nHARD CONSTRAINT: Do NOT import or reference generated domain/service/repository/controller classes outside com.example.llmdyn.dynamic.*" +
+                "\nHARD CONSTRAINT: Every referenced generated type must be included as an item in the same JSON array." +
                 (!methodContracts.isBlank()
                         ? "\nMethod signature contract (must be callable with these exact arities/shapes):\n" + methodContracts
+                        : "") +
+                (!methodNames.isBlank()
+                        ? "\nEach required method above must be implemented on the requested main class with exactly the tested arity (do not add mandatory extra parameters)."
                         : "") +
                 "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
     }
@@ -302,6 +319,14 @@ public class CodeGenerationService {
         code = code.replaceAll("(?m)^---.*---\\s*$", "");
 
         return code.trim();
+    }
+
+    private boolean isStructuredPayload(String payload) {
+        if (payload == null || payload.isBlank()) {
+            return false;
+        }
+        String trimmed = payload.trim();
+        return trimmed.startsWith("[") || trimmed.startsWith("{");
     }
 
     private String stripAccessorPlaceholderHeaders(String sourceCode) {
