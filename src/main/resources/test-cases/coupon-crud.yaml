@@ -1,0 +1,46 @@
+prompt: "Write a JPA entity class for a table called \"coupon\" CREATE TABLE coupon ( id SERIAL PRIMARY KEY, code VARCHAR(32) NOT NULL UNIQUE, discount_percent INTEGER NOT NULL CHECK (discount_percent BETWEEN 1 AND 100), max_uses INTEGER, expires_at TIMESTAMP NOT NULL, is_active BOOLEAN DEFAULT TRUE ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.CouponService"
+tests:
+  - methodName: "createCoupon"
+    args:
+      - code: "SUMMER25"
+        discountPercent: 25
+        maxUses: 1000
+        expiresAt: "2026-08-31T23:59:59"
+        isActive: true
+    expectedResult:
+      id: 1
+      code: "SUMMER25"
+      discountPercent: 25
+      maxUses: 1000
+      isActive: true
+
+  - methodName: "getCouponById"
+    args: [1]
+    expectedResult:
+      id: 1
+      code: "SUMMER25"
+      discountPercent: 25
+
+  - methodName: "updateCoupon"
+    args:
+      - 1
+      - code: "SUMMER25"
+        discountPercent: 30
+        maxUses: 500
+        expiresAt: "2026-08-31T23:59:59"
+        isActive: true
+    expectedResult:
+      id: 1
+      discountPercent: 30
+      maxUses: 500
+
+  - methodName: "getAllCoupons"
+    args: []
+    expectedResult:
+      - code: "SUMMER25"
+        discountPercent: 30
+
+  - methodName: "deleteCoupon"
+    args: [1]
+    expectedResult: null

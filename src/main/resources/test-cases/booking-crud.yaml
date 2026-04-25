@@ -1,0 +1,49 @@
+prompt: "Write a JPA entity class for a table called \"booking\" CREATE TABLE booking ( id SERIAL PRIMARY KEY, reference VARCHAR(20) NOT NULL UNIQUE, guest_name VARCHAR(255) NOT NULL, room_number VARCHAR(10) NOT NULL, check_in DATE NOT NULL, check_out DATE NOT NULL, total_price NUMERIC(10, 2) NOT NULL, confirmed BOOLEAN DEFAULT FALSE ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.BookingService"
+tests:
+  - methodName: "createBooking"
+    args:
+      - reference: "BK-20260420"
+        guestName: "Jane Doe"
+        roomNumber: "302"
+        checkIn: "2026-05-10"
+        checkOut: "2026-05-14"
+        totalPrice: 480.00
+        confirmed: false
+    expectedResult:
+      id: 1
+      reference: "BK-20260420"
+      guestName: "Jane Doe"
+      totalPrice: 480.00
+      confirmed: false
+
+  - methodName: "getBookingById"
+    args: [1]
+    expectedResult:
+      id: 1
+      reference: "BK-20260420"
+      confirmed: false
+
+  - methodName: "updateBooking"
+    args:
+      - 1
+      - reference: "BK-20260420"
+        guestName: "Jane Doe"
+        roomNumber: "302"
+        checkIn: "2026-05-10"
+        checkOut: "2026-05-14"
+        totalPrice: 480.00
+        confirmed: true
+    expectedResult:
+      id: 1
+      confirmed: true
+
+  - methodName: "getAllBookings"
+    args: []
+    expectedResult:
+      - reference: "BK-20260420"
+        confirmed: true
+
+  - methodName: "deleteBooking"
+    args: [1]
+    expectedResult: null

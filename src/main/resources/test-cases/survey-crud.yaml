@@ -1,0 +1,48 @@
+prompt: "Write a JPA entity class for a table called \"survey\" CREATE TABLE survey ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, description VARCHAR(1000), opens_on DATE NOT NULL, closes_on DATE NOT NULL, response_count INTEGER NOT NULL DEFAULT 0, anonymous BOOLEAN DEFAULT TRUE ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.SurveyService"
+tests:
+  - methodName: "createSurvey"
+    args:
+      - title: "Customer Satisfaction Q2"
+        description: "Quarterly satisfaction survey for premium users"
+        opensOn: "2026-04-01"
+        closesOn: "2026-04-30"
+        responseCount: 0
+        anonymous: true
+    expectedResult:
+      id: 1
+      title: "Customer Satisfaction Q2"
+      responseCount: 0
+      anonymous: true
+
+  - methodName: "getSurveyById"
+    args: [1]
+    expectedResult:
+      id: 1
+      title: "Customer Satisfaction Q2"
+      anonymous: true
+
+  - methodName: "updateSurvey"
+    args:
+      - 1
+      - title: "Customer Satisfaction Q2"
+        description: "Quarterly satisfaction survey for premium users"
+        opensOn: "2026-04-01"
+        closesOn: "2026-05-15"
+        responseCount: 247
+        anonymous: false
+    expectedResult:
+      id: 1
+      closesOn: "2026-05-15"
+      responseCount: 247
+      anonymous: false
+
+  - methodName: "getAllSurveys"
+    args: []
+    expectedResult:
+      - title: "Customer Satisfaction Q2"
+        responseCount: 247
+
+  - methodName: "deleteSurvey"
+    args: [1]
+    expectedResult: null

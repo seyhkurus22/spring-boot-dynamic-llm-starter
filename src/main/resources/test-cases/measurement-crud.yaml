@@ -1,0 +1,41 @@
+prompt: "Write a JPA entity class for a table called \"measurement\" CREATE TABLE measurement ( id SERIAL PRIMARY KEY, sensor_id VARCHAR(50) NOT NULL, value DOUBLE PRECISION NOT NULL, unit VARCHAR(20) NOT NULL, recorded_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.MeasurementService"
+tests:
+  - methodName: "createMeasurement"
+    args:
+      - sensorId: "SENSOR-A1"
+        value: 23.45
+        unit: "Celsius"
+        recordedAt: "2026-04-20T08:00:00"
+    expectedResult:
+      id: 1
+      sensorId: "SENSOR-A1"
+      value: 23.45
+      unit: "Celsius"
+
+  - methodName: "getMeasurementById"
+    args: [1]
+    expectedResult:
+      id: 1
+      value: 23.45
+
+  - methodName: "updateMeasurement"
+    args:
+      - 1
+      - sensorId: "SENSOR-A1"
+        value: 24.10
+        unit: "Celsius"
+        recordedAt: "2026-04-20T08:00:00"
+    expectedResult:
+      id: 1
+      value: 24.10
+
+  - methodName: "getAllMeasurements"
+    args: []
+    expectedResult:
+      - sensorId: "SENSOR-A1"
+        value: 24.10
+
+  - methodName: "deleteMeasurement"
+    args: [1]
+    expectedResult: null

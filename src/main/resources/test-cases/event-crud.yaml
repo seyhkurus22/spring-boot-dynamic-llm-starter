@@ -1,0 +1,45 @@
+prompt: "Write a JPA entity class for a table called \"event\" CREATE TABLE event ( id SERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, location VARCHAR(255), start_at TIMESTAMP NOT NULL, end_at TIMESTAMP, organizer VARCHAR(255) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.EventService"
+tests:
+  - methodName: "createEvent"
+    args:
+      - name: "Annual Tech Summit"
+        location: "Istanbul Convention Center"
+        startAt: "2026-09-15T09:00:00"
+        endAt: "2026-09-15T18:00:00"
+        organizer: "TechCo"
+    expectedResult:
+      id: 1
+      name: "Annual Tech Summit"
+      startAt: "2026-09-15T09:00:00"
+      endAt: "2026-09-15T18:00:00"
+
+  - methodName: "getEventById"
+    args: [1]
+    expectedResult:
+      id: 1
+      name: "Annual Tech Summit"
+      organizer: "TechCo"
+
+  - methodName: "updateEvent"
+    args:
+      - 1
+      - name: "Annual Tech Summit"
+        location: "Online"
+        startAt: "2026-09-15T10:00:00"
+        endAt: "2026-09-15T17:00:00"
+        organizer: "TechCo"
+    expectedResult:
+      id: 1
+      location: "Online"
+      startAt: "2026-09-15T10:00:00"
+
+  - methodName: "getAllEvents"
+    args: []
+    expectedResult:
+      - name: "Annual Tech Summit"
+        location: "Online"
+
+  - methodName: "deleteEvent"
+    args: [1]
+    expectedResult: null

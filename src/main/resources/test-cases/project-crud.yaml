@@ -1,0 +1,49 @@
+prompt: "Write a JPA entity class for a table called \"project\" CREATE TABLE project ( id SERIAL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, name VARCHAR(255) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'PLANNING', budget NUMERIC(14, 2), starts_on DATE NOT NULL, ends_on DATE ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.ProjectService"
+tests:
+  - methodName: "createProject"
+    args:
+      - code: "PRJ-001"
+        name: "Mobile App Redesign"
+        status: "PLANNING"
+        budget: 75000.00
+        startsOn: "2026-05-01"
+        endsOn: null
+    expectedResult:
+      id: 1
+      code: "PRJ-001"
+      name: "Mobile App Redesign"
+      status: "PLANNING"
+      budget: 75000.00
+
+  - methodName: "getProjectById"
+    args: [1]
+    expectedResult:
+      id: 1
+      code: "PRJ-001"
+      status: "PLANNING"
+
+  - methodName: "updateProject"
+    args:
+      - 1
+      - code: "PRJ-001"
+        name: "Mobile App Redesign"
+        status: "ACTIVE"
+        budget: 90000.00
+        startsOn: "2026-05-01"
+        endsOn: "2026-12-31"
+    expectedResult:
+      id: 1
+      status: "ACTIVE"
+      budget: 90000.00
+      endsOn: "2026-12-31"
+
+  - methodName: "getAllProjects"
+    args: []
+    expectedResult:
+      - code: "PRJ-001"
+        status: "ACTIVE"
+
+  - methodName: "deleteProject"
+    args: [1]
+    expectedResult: null

@@ -1,0 +1,48 @@
+prompt: "Write a JPA entity class for a table called \"recipe\" CREATE TABLE recipe ( id SERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, ingredients TEXT NOT NULL, instructions TEXT NOT NULL, prep_minutes SMALLINT NOT NULL, cook_minutes SMALLINT NOT NULL, servings SMALLINT NOT NULL DEFAULT 4 ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.RecipeService"
+tests:
+  - methodName: "createRecipe"
+    args:
+      - name: "Spaghetti Carbonara"
+        ingredients: "Spaghetti, eggs, pancetta, parmesan, black pepper"
+        instructions: "Boil pasta. Cook pancetta. Mix eggs and cheese. Combine off heat."
+        prepMinutes: 10
+        cookMinutes: 15
+        servings: 2
+    expectedResult:
+      id: 1
+      name: "Spaghetti Carbonara"
+      prepMinutes: 10
+      cookMinutes: 15
+      servings: 2
+
+  - methodName: "getRecipeById"
+    args: [1]
+    expectedResult:
+      id: 1
+      name: "Spaghetti Carbonara"
+      servings: 2
+
+  - methodName: "updateRecipe"
+    args:
+      - 1
+      - name: "Spaghetti Carbonara"
+        ingredients: "Spaghetti, eggs, pancetta, parmesan, black pepper, salt"
+        instructions: "Boil pasta. Cook pancetta. Mix eggs and cheese. Combine off heat."
+        prepMinutes: 10
+        cookMinutes: 20
+        servings: 4
+    expectedResult:
+      id: 1
+      cookMinutes: 20
+      servings: 4
+
+  - methodName: "getAllRecipes"
+    args: []
+    expectedResult:
+      - name: "Spaghetti Carbonara"
+        servings: 4
+
+  - methodName: "deleteRecipe"
+    args: [1]
+    expectedResult: null

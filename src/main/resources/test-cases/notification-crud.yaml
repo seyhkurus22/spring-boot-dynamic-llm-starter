@@ -1,0 +1,46 @@
+prompt: "Write a JPA entity class for a table called \"notification\" CREATE TABLE notification ( id SERIAL PRIMARY KEY, recipient VARCHAR(255) NOT NULL, channel VARCHAR(20) NOT NULL, subject VARCHAR(255) NOT NULL, body VARCHAR(2000), is_read BOOLEAN DEFAULT FALSE, sent_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.NotificationService"
+tests:
+  - methodName: "createNotification"
+    args:
+      - recipient: "alice@example.com"
+        channel: "EMAIL"
+        subject: "Welcome aboard"
+        body: "Thanks for joining our platform."
+        isRead: false
+        sentAt: "2026-04-20T12:00:00"
+    expectedResult:
+      id: 1
+      recipient: "alice@example.com"
+      channel: "EMAIL"
+      isRead: false
+
+  - methodName: "getNotificationById"
+    args: [1]
+    expectedResult:
+      id: 1
+      subject: "Welcome aboard"
+      isRead: false
+
+  - methodName: "updateNotification"
+    args:
+      - 1
+      - recipient: "alice@example.com"
+        channel: "EMAIL"
+        subject: "Welcome aboard"
+        body: "Thanks for joining our platform."
+        isRead: true
+        sentAt: "2026-04-20T12:00:00"
+    expectedResult:
+      id: 1
+      isRead: true
+
+  - methodName: "getAllNotifications"
+    args: []
+    expectedResult:
+      - recipient: "alice@example.com"
+        isRead: true
+
+  - methodName: "deleteNotification"
+    args: [1]
+    expectedResult: null

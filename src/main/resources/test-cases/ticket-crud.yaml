@@ -1,0 +1,47 @@
+prompt: "Write a JPA entity class for a table called \"ticket\" CREATE TABLE ticket ( id SERIAL PRIMARY KEY, subject VARCHAR(255) NOT NULL, description VARCHAR(2000), status VARCHAR(20) NOT NULL DEFAULT 'OPEN', priority VARCHAR(10) NOT NULL DEFAULT 'NORMAL', assignee VARCHAR(100), created_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.TicketService"
+tests:
+  - methodName: "createTicket"
+    args:
+      - subject: "Login button broken"
+        description: "Clicking the login button does nothing on Safari"
+        status: "OPEN"
+        priority: "HIGH"
+        assignee: "support-team"
+        createdAt: "2026-04-20T09:00:00"
+    expectedResult:
+      id: 1
+      subject: "Login button broken"
+      status: "OPEN"
+      priority: "HIGH"
+
+  - methodName: "getTicketById"
+    args: [1]
+    expectedResult:
+      id: 1
+      subject: "Login button broken"
+      priority: "HIGH"
+
+  - methodName: "updateTicket"
+    args:
+      - 1
+      - subject: "Login button broken"
+        description: "Fixed in PR #42"
+        status: "RESOLVED"
+        priority: "HIGH"
+        assignee: "alice"
+        createdAt: "2026-04-20T09:00:00"
+    expectedResult:
+      id: 1
+      status: "RESOLVED"
+      assignee: "alice"
+
+  - methodName: "getAllTickets"
+    args: []
+    expectedResult:
+      - subject: "Login button broken"
+        status: "RESOLVED"
+
+  - methodName: "deleteTicket"
+    args: [1]
+    expectedResult: null

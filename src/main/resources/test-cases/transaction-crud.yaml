@@ -1,0 +1,45 @@
+prompt: "Write a JPA entity class for a table called \"financial_transaction\" CREATE TABLE financial_transaction ( id SERIAL PRIMARY KEY, reference VARCHAR(64) NOT NULL UNIQUE, amount DECIMAL(20, 4) NOT NULL, fee DECIMAL(10, 4), currency CHAR(3) NOT NULL, executed_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.FinancialTransactionService"
+tests:
+  - methodName: "createFinancialTransaction"
+    args:
+      - reference: "TXN-2026-0001"
+        amount: 1234.5678
+        fee: 12.3456
+        currency: "USD"
+        executedAt: "2026-04-20T10:15:30"
+    expectedResult:
+      id: 1
+      reference: "TXN-2026-0001"
+      amount: 1234.5678
+      fee: 12.3456
+      currency: "USD"
+
+  - methodName: "getFinancialTransactionById"
+    args: [1]
+    expectedResult:
+      id: 1
+      reference: "TXN-2026-0001"
+      amount: 1234.5678
+
+  - methodName: "updateFinancialTransaction"
+    args:
+      - 1
+      - reference: "TXN-2026-0001"
+        amount: 1500.0000
+        fee: 15.0000
+        currency: "USD"
+        executedAt: "2026-04-20T10:15:30"
+    expectedResult:
+      id: 1
+      amount: 1500.0000
+
+  - methodName: "getAllFinancialTransactions"
+    args: []
+    expectedResult:
+      - reference: "TXN-2026-0001"
+        amount: 1500.0000
+
+  - methodName: "deleteFinancialTransaction"
+    args: [1]
+    expectedResult: null

@@ -1,0 +1,44 @@
+prompt: "Write a JPA entity class for a table called \"account\" CREATE TABLE account ( id SERIAL PRIMARY KEY, username VARCHAR(50) NOT NULL UNIQUE, email VARCHAR(255) NOT NULL UNIQUE, display_name VARCHAR(100), is_active BOOLEAN DEFAULT TRUE ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.AccountService"
+tests:
+  - methodName: "createAccount"
+    args:
+      - username: "alice42"
+        email: "alice@example.com"
+        displayName: "Alice"
+        isActive: true
+    expectedResult:
+      id: 1
+      username: "alice42"
+      email: "alice@example.com"
+      displayName: "Alice"
+      isActive: true
+
+  - methodName: "getAccountById"
+    args: [1]
+    expectedResult:
+      id: 1
+      username: "alice42"
+      isActive: true
+
+  - methodName: "updateAccount"
+    args:
+      - 1
+      - username: "alice42"
+        email: "alice@example.com"
+        displayName: "Alice Doe"
+        isActive: false
+    expectedResult:
+      id: 1
+      displayName: "Alice Doe"
+      isActive: false
+
+  - methodName: "getAllAccounts"
+    args: []
+    expectedResult:
+      - username: "alice42"
+        isActive: false
+
+  - methodName: "deleteAccount"
+    args: [1]
+    expectedResult: null

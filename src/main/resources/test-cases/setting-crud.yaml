@@ -1,0 +1,45 @@
+prompt: "Write a JPA entity class for a table called \"setting\" CREATE TABLE setting ( id SERIAL PRIMARY KEY, key_name VARCHAR(100) NOT NULL UNIQUE, value_text VARCHAR(500), value_number INTEGER, value_flag BOOLEAN, scope VARCHAR(50) NOT NULL DEFAULT 'GLOBAL' ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.SettingService"
+tests:
+  - methodName: "createSetting"
+    args:
+      - keyName: "max_retries"
+        valueText: null
+        valueNumber: 5
+        valueFlag: null
+        scope: "GLOBAL"
+    expectedResult:
+      id: 1
+      keyName: "max_retries"
+      valueNumber: 5
+      scope: "GLOBAL"
+
+  - methodName: "getSettingById"
+    args: [1]
+    expectedResult:
+      id: 1
+      keyName: "max_retries"
+      valueNumber: 5
+
+  - methodName: "updateSetting"
+    args:
+      - 1
+      - keyName: "max_retries"
+        valueText: null
+        valueNumber: 10
+        valueFlag: null
+        scope: "TENANT"
+    expectedResult:
+      id: 1
+      valueNumber: 10
+      scope: "TENANT"
+
+  - methodName: "getAllSettings"
+    args: []
+    expectedResult:
+      - keyName: "max_retries"
+        valueNumber: 10
+
+  - methodName: "deleteSetting"
+    args: [1]
+    expectedResult: null

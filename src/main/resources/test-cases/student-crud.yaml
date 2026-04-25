@@ -1,0 +1,46 @@
+prompt: "Write a JPA entity class for a table called \"student\" CREATE TABLE student ( id SERIAL PRIMARY KEY, student_number VARCHAR(20) NOT NULL UNIQUE, full_name VARCHAR(200) NOT NULL, gpa NUMERIC(3, 2) CHECK (gpa BETWEEN 0.00 AND 4.00), enrolled_on DATE NOT NULL, graduated BOOLEAN DEFAULT FALSE ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.StudentService"
+tests:
+  - methodName: "createStudent"
+    args:
+      - studentNumber: "S2023001"
+        fullName: "Mehmet Yilmaz"
+        gpa: 3.45
+        enrolledOn: "2023-09-15"
+        graduated: false
+    expectedResult:
+      id: 1
+      studentNumber: "S2023001"
+      fullName: "Mehmet Yilmaz"
+      gpa: 3.45
+      graduated: false
+
+  - methodName: "getStudentById"
+    args: [1]
+    expectedResult:
+      id: 1
+      studentNumber: "S2023001"
+      gpa: 3.45
+
+  - methodName: "updateStudent"
+    args:
+      - 1
+      - studentNumber: "S2023001"
+        fullName: "Mehmet Yilmaz"
+        gpa: 3.78
+        enrolledOn: "2023-09-15"
+        graduated: true
+    expectedResult:
+      id: 1
+      gpa: 3.78
+      graduated: true
+
+  - methodName: "getAllStudents"
+    args: []
+    expectedResult:
+      - studentNumber: "S2023001"
+        graduated: true
+
+  - methodName: "deleteStudent"
+    args: [1]
+    expectedResult: null
