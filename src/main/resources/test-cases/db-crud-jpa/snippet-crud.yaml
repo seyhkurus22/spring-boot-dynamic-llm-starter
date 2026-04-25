@@ -1,0 +1,44 @@
+prompt: "Write a JPA entity class for a table called \"snippet\" CREATE TABLE snippet ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, language VARCHAR(50) NOT NULL, code VARCHAR(10000) NOT NULL, author VARCHAR(100), created_on DATE NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.SnippetService"
+tests:
+  - methodName: "createSnippet"
+    args:
+      - title: "Quick sort"
+        language: "Python"
+        code: "def quicksort(arr):\n    if len(arr) <= 1: return arr\n    pivot = arr[len(arr) // 2]\n    left = [x for x in arr if x < pivot]\n    middle = [x for x in arr if x == pivot]\n    right = [x for x in arr if x > pivot]\n    return quicksort(left) + middle + quicksort(right)"
+        author: "alice"
+        createdOn: "2026-04-15"
+    expectedResult:
+      id: 1
+      title: "Quick sort"
+      language: "Python"
+      author: "alice"
+
+  - methodName: "getSnippetById"
+    args: [1]
+    expectedResult:
+      id: 1
+      title: "Quick sort"
+      language: "Python"
+
+  - methodName: "updateSnippet"
+    args:
+      - 1
+      - title: "Quick sort"
+        language: "Python 3.11"
+        code: "def quicksort(arr): pass"
+        author: "alice"
+        createdOn: "2026-04-15"
+    expectedResult:
+      id: 1
+      language: "Python 3.11"
+
+  - methodName: "getAllSnippets"
+    args: []
+    expectedResult:
+      - title: "Quick sort"
+        language: "Python 3.11"
+
+  - methodName: "deleteSnippet"
+    args: [1]
+    expectedResult: null

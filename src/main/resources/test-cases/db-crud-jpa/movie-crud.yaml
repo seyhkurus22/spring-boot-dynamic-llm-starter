@@ -1,0 +1,47 @@
+prompt: "Write a JPA entity class for a table called \"movie\" CREATE TABLE movie ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, director VARCHAR(255), release_year INTEGER NOT NULL, genre VARCHAR(100), rating NUMERIC(3, 1) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.MovieService"
+tests:
+  - methodName: "createMovie"
+    args:
+      - title: "Inception"
+        director: "Christopher Nolan"
+        releaseYear: 2010
+        genre: "Sci-Fi"
+        rating: 8.8
+    expectedResult:
+      id: 1
+      title: "Inception"
+      director: "Christopher Nolan"
+      releaseYear: 2010
+      genre: "Sci-Fi"
+      rating: 8.8
+
+  - methodName: "getMovieById"
+    args: [1]
+    expectedResult:
+      id: 1
+      title: "Inception"
+      releaseYear: 2010
+
+  - methodName: "updateMovie"
+    args:
+      - 1
+      - title: "Inception"
+        director: "Christopher Nolan"
+        releaseYear: 2010
+        genre: "Sci-Fi Thriller"
+        rating: 9.0
+    expectedResult:
+      id: 1
+      genre: "Sci-Fi Thriller"
+      rating: 9.0
+
+  - methodName: "getAllMovies"
+    args: []
+    expectedResult:
+      - title: "Inception"
+        releaseYear: 2010
+
+  - methodName: "deleteMovie"
+    args: [1]
+    expectedResult: null

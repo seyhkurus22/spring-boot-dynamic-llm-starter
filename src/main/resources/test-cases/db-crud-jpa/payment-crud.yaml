@@ -1,0 +1,48 @@
+prompt: "Write a JPA entity class for a table called \"payment\" CREATE TABLE payment ( id SERIAL PRIMARY KEY, order_reference VARCHAR(50) NOT NULL, amount NUMERIC(12, 2) NOT NULL, currency CHAR(3) NOT NULL, payment_method VARCHAR(30) NOT NULL, processed_at TIMESTAMP NOT NULL, succeeded BOOLEAN NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.PaymentService"
+tests:
+  - methodName: "createPayment"
+    args:
+      - orderReference: "ORD-9001"
+        amount: 199.99
+        currency: "EUR"
+        paymentMethod: "CREDIT_CARD"
+        processedAt: "2026-04-20T11:00:00"
+        succeeded: true
+    expectedResult:
+      id: 1
+      orderReference: "ORD-9001"
+      amount: 199.99
+      paymentMethod: "CREDIT_CARD"
+      succeeded: true
+
+  - methodName: "getPaymentById"
+    args: [1]
+    expectedResult:
+      id: 1
+      orderReference: "ORD-9001"
+      succeeded: true
+
+  - methodName: "updatePayment"
+    args:
+      - 1
+      - orderReference: "ORD-9001"
+        amount: 199.99
+        currency: "EUR"
+        paymentMethod: "BANK_TRANSFER"
+        processedAt: "2026-04-20T11:00:00"
+        succeeded: false
+    expectedResult:
+      id: 1
+      paymentMethod: "BANK_TRANSFER"
+      succeeded: false
+
+  - methodName: "getAllPayments"
+    args: []
+    expectedResult:
+      - orderReference: "ORD-9001"
+        succeeded: false
+
+  - methodName: "deletePayment"
+    args: [1]
+    expectedResult: null

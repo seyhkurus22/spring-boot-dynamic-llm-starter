@@ -174,9 +174,9 @@ public class CodeGenerationService {
                 "\n15. Do not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'" +
                 "\n16. HARD CONSTRAINT: Do NOT import or reference generated domain/service/repository/controller classes outside com.example.llmdyn.dynamic.*" +
                 "\n17. HARD CONSTRAINT: Every referenced generated type must be included as an item in the same JSON array." +
-                (!methodContracts.isBlank()
+              /*  (!methodContracts.isBlank()
                         ? "\n18. Method signature contract (must be callable with these exact arities/shapes):\n" + methodContracts
-                        : "") +
+                        : "") +*/
                 (!methodNames.isBlank()
                         ? "\n19. Each required method above must be implemented on the requested main class with exactly the tested arity (do not add mandatory extra parameters)."
                         : "") +

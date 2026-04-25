@@ -1,0 +1,44 @@
+prompt: "Write a JPA entity class for a table called \"score\" CREATE TABLE score ( id SERIAL PRIMARY KEY, player_name VARCHAR(100) NOT NULL, points SMALLINT NOT NULL, level SMALLINT NOT NULL, achieved_on DATE NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.ScoreService"
+tests:
+  - methodName: "createScore"
+    args:
+      - playerName: "Ace"
+        points: 1500
+        level: 7
+        achievedOn: "2026-03-15"
+    expectedResult:
+      id: 1
+      playerName: "Ace"
+      points: 1500
+      level: 7
+      achievedOn: "2026-03-15"
+
+  - methodName: "getScoreById"
+    args: [1]
+    expectedResult:
+      id: 1
+      points: 1500
+      level: 7
+
+  - methodName: "updateScore"
+    args:
+      - 1
+      - playerName: "Ace"
+        points: 2200
+        level: 8
+        achievedOn: "2026-03-15"
+    expectedResult:
+      id: 1
+      points: 2200
+      level: 8
+
+  - methodName: "getAllScores"
+    args: []
+    expectedResult:
+      - playerName: "Ace"
+        points: 2200
+
+  - methodName: "deleteScore"
+    args: [1]
+    expectedResult: null

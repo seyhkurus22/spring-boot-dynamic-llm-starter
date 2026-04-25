@@ -1,0 +1,44 @@
+prompt: "Write a JPA entity class for a table called \"feedback\" CREATE TABLE feedback ( id SERIAL PRIMARY KEY, source VARCHAR(50) NOT NULL, sentiment_score REAL NOT NULL, message TEXT NOT NULL, submitted_at TIMESTAMP NOT NULL, reviewed BOOLEAN DEFAULT FALSE ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.FeedbackService"
+tests:
+  - methodName: "createFeedback"
+    args:
+      - source: "WEB_FORM"
+        sentimentScore: 0.85
+        message: "Loved the new dashboard, very intuitive!"
+        submittedAt: "2026-04-19T16:45:00"
+        reviewed: false
+    expectedResult:
+      id: 1
+      source: "WEB_FORM"
+      sentimentScore: 0.85
+      reviewed: false
+
+  - methodName: "getFeedbackById"
+    args: [1]
+    expectedResult:
+      id: 1
+      source: "WEB_FORM"
+      reviewed: false
+
+  - methodName: "updateFeedback"
+    args:
+      - 1
+      - source: "WEB_FORM"
+        sentimentScore: 0.85
+        message: "Loved the new dashboard, very intuitive!"
+        submittedAt: "2026-04-19T16:45:00"
+        reviewed: true
+    expectedResult:
+      id: 1
+      reviewed: true
+
+  - methodName: "getAllFeedbacks"
+    args: []
+    expectedResult:
+      - source: "WEB_FORM"
+        reviewed: true
+
+  - methodName: "deleteFeedback"
+    args: [1]
+    expectedResult: null

@@ -1,0 +1,46 @@
+prompt: "Write a JPA entity class for a table called \"publication\" CREATE TABLE publication ( id SERIAL PRIMARY KEY, title VARCHAR(500) NOT NULL, authors VARCHAR(1000) NOT NULL, abstract_text TEXT, doi VARCHAR(100) UNIQUE, published_on DATE NOT NULL, citations INTEGER NOT NULL DEFAULT 0 ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.PublicationService"
+tests:
+  - methodName: "createPublication"
+    args:
+      - title: "A Fine-Grained Taxonomy of LLM Disambiguation Failures"
+        authors: "Surname, A.; Surname, B."
+        abstractText: "We present a three-category taxonomy for LLM disambiguation failures across multiple domains."
+        doi: "10.1234/example.2026.001"
+        publishedOn: "2026-04-15"
+        citations: 0
+    expectedResult:
+      id: 1
+      title: "A Fine-Grained Taxonomy of LLM Disambiguation Failures"
+      doi: "10.1234/example.2026.001"
+      citations: 0
+
+  - methodName: "getPublicationById"
+    args: [1]
+    expectedResult:
+      id: 1
+      doi: "10.1234/example.2026.001"
+      citations: 0
+
+  - methodName: "updatePublication"
+    args:
+      - 1
+      - title: "A Fine-Grained Taxonomy of LLM Disambiguation Failures"
+        authors: "Surname, A.; Surname, B."
+        abstractText: "We present a three-category taxonomy for LLM disambiguation failures across multiple domains."
+        doi: "10.1234/example.2026.001"
+        publishedOn: "2026-04-15"
+        citations: 12
+    expectedResult:
+      id: 1
+      citations: 12
+
+  - methodName: "getAllPublications"
+    args: []
+    expectedResult:
+      - doi: "10.1234/example.2026.001"
+        citations: 12
+
+  - methodName: "deletePublication"
+    args: [1]
+    expectedResult: null

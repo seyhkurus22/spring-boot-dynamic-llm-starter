@@ -1,0 +1,50 @@
+prompt: "Write a JPA entity class for a table called \"customer\" CREATE TABLE customer ( id SERIAL PRIMARY KEY, first_name VARCHAR(100) NOT NULL, last_name VARCHAR(100) NOT NULL, phone VARCHAR(20), address VARCHAR(255) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.CustomerService"
+tests:
+  - methodName: "createCustomer"
+    args:
+      - firstName: "Alice"
+        lastName: "Smith"
+        phone: "+1-555-0100"
+        address: "123 Main St"
+    expectedResult:
+      id: 1
+      firstName: "Alice"
+      lastName: "Smith"
+      phone: "+1-555-0100"
+      address: "123 Main St"
+
+  - methodName: "getCustomerById"
+    args: [1]
+    expectedResult:
+      id: 1
+      firstName: "Alice"
+      lastName: "Smith"
+      phone: "+1-555-0100"
+      address: "123 Main St"
+
+  - methodName: "updateCustomer"
+    args:
+      - 1
+      - firstName: "Alice"
+        lastName: "Johnson"
+        phone: "+1-555-0200"
+        address: "456 Oak Ave"
+    expectedResult:
+      id: 1
+      firstName: "Alice"
+      lastName: "Johnson"
+      phone: "+1-555-0200"
+      address: "456 Oak Ave"
+
+  - methodName: "getAllCustomers"
+    args: []
+    expectedResult:
+      - firstName: "Alice"
+        lastName: "Johnson"
+        phone: "+1-555-0200"
+        address: "456 Oak Ave"
+
+  - methodName: "deleteCustomer"
+    args: [1]
+    expectedResult: null

@@ -1,0 +1,47 @@
+prompt: "Write a JPA entity class for a table called \"review\" CREATE TABLE review ( id SERIAL PRIMARY KEY, product_name VARCHAR(255) NOT NULL, reviewer_name VARCHAR(255) NOT NULL, rating INTEGER NOT NULL, comment VARCHAR(2000), created_at DATE NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.ReviewService"
+tests:
+  - methodName: "createReview"
+    args:
+      - productName: "Wireless Headphones"
+        reviewerName: "David Lee"
+        rating: 5
+        comment: "Excellent sound quality and comfortable fit."
+        createdAt: "2026-01-20"
+    expectedResult:
+      id: 1
+      productName: "Wireless Headphones"
+      reviewerName: "David Lee"
+      rating: 5
+      comment: "Excellent sound quality and comfortable fit."
+      createdAt: "2026-01-20"
+
+  - methodName: "getReviewById"
+    args: [1]
+    expectedResult:
+      id: 1
+      productName: "Wireless Headphones"
+      rating: 5
+
+  - methodName: "updateReview"
+    args:
+      - 1
+      - productName: "Wireless Headphones"
+        reviewerName: "David Lee"
+        rating: 4
+        comment: "Good but battery drains fast."
+        createdAt: "2026-01-20"
+    expectedResult:
+      id: 1
+      rating: 4
+      comment: "Good but battery drains fast."
+
+  - methodName: "getAllReviews"
+    args: []
+    expectedResult:
+      - productName: "Wireless Headphones"
+        rating: 4
+
+  - methodName: "deleteReview"
+    args: [1]
+    expectedResult: null

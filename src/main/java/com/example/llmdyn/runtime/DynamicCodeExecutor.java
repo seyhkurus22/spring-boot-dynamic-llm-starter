@@ -102,10 +102,10 @@ public class DynamicCodeExecutor {
     private String compileLoadAndRegisterMultiple(Map<String, String> classFiles,
                                                   Path baseOutputDir,
                                                   String runLabel) throws Exception {
-        clearBaseOutputDirectory(baseOutputDir);
-         String id = buildRunFolderName(runLabel);
-         Path work = baseOutputDir.resolve(id);
-         Files.createDirectories(work);
+        //clearBaseOutputDirectory(baseOutputDir);
+        String id = buildRunFolderName(runLabel);
+        Path work = baseOutputDir.resolve(id);
+        Files.createDirectories(work);
 
         List<Path> sourceFiles = new ArrayList<>();
 

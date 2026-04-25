@@ -1,0 +1,41 @@
+prompt: "Write a JPA entity class for a table called \"department\" CREATE TABLE department ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL UNIQUE, location VARCHAR(255), budget NUMERIC(14, 2) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.DepartmentService"
+tests:
+  - methodName: "createDepartment"
+    args:
+      - name: "Research and Development"
+        location: "Building A, Floor 3"
+        budget: 2500000.00
+    expectedResult:
+      id: 1
+      name: "Research and Development"
+      location: "Building A, Floor 3"
+      budget: 2500000.00
+
+  - methodName: "getDepartmentById"
+    args: [1]
+    expectedResult:
+      id: 1
+      name: "Research and Development"
+      budget: 2500000.00
+
+  - methodName: "updateDepartment"
+    args:
+      - 1
+      - name: "Research and Development"
+        location: "Building B, Floor 5"
+        budget: 3000000.00
+    expectedResult:
+      id: 1
+      location: "Building B, Floor 5"
+      budget: 3000000.00
+
+  - methodName: "getAllDepartments"
+    args: []
+    expectedResult:
+      - name: "Research and Development"
+        budget: 3000000.00
+
+  - methodName: "deleteDepartment"
+    args: [1]
+    expectedResult: null

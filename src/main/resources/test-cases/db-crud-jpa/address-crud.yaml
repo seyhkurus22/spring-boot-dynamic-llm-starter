@@ -1,0 +1,48 @@
+prompt: "Write a JPA entity class for a table called \"address\" CREATE TABLE address ( id SERIAL PRIMARY KEY, recipient VARCHAR(255) NOT NULL, line1 VARCHAR(255) NOT NULL, line2 VARCHAR(255), city VARCHAR(100) NOT NULL, postal_code VARCHAR(20) NOT NULL, country CHAR(2) NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.AddressService"
+tests:
+  - methodName: "createAddress"
+    args:
+      - recipient: "Alice Smith"
+        line1: "123 Main Street"
+        line2: "Apt 4B"
+        city: "Istanbul"
+        postalCode: "34000"
+        country: "TR"
+    expectedResult:
+      id: 1
+      recipient: "Alice Smith"
+      line1: "123 Main Street"
+      city: "Istanbul"
+      country: "TR"
+
+  - methodName: "getAddressById"
+    args: [1]
+    expectedResult:
+      id: 1
+      recipient: "Alice Smith"
+      postalCode: "34000"
+
+  - methodName: "updateAddress"
+    args:
+      - 1
+      - recipient: "Alice Smith"
+        line1: "456 Oak Avenue"
+        line2: null
+        city: "Ankara"
+        postalCode: "06000"
+        country: "TR"
+    expectedResult:
+      id: 1
+      line1: "456 Oak Avenue"
+      city: "Ankara"
+
+  - methodName: "getAllAddresses"
+    args: []
+    expectedResult:
+      - recipient: "Alice Smith"
+        city: "Ankara"
+
+  - methodName: "deleteAddress"
+    args: [1]
+    expectedResult: null

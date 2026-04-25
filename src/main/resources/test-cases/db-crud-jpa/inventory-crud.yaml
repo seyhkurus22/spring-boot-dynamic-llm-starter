@@ -1,0 +1,44 @@
+prompt: "Write a JPA entity class for a table called \"inventory_item\" CREATE TABLE inventory_item ( id SERIAL PRIMARY KEY, sku VARCHAR(50) NOT NULL UNIQUE, name VARCHAR(255) NOT NULL, quantity INTEGER NOT NULL CHECK (quantity >= 0), reorder_level INTEGER NOT NULL CHECK (reorder_level >= 0), warehouse VARCHAR(100) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.InventoryItemService"
+tests:
+  - methodName: "createInventoryItem"
+    args:
+      - sku: "WIDGET-100"
+        name: "Standard Widget"
+        quantity: 50
+        reorderLevel: 10
+        warehouse: "Main"
+    expectedResult:
+      id: 1
+      sku: "WIDGET-100"
+      quantity: 50
+      reorderLevel: 10
+
+  - methodName: "getInventoryItemById"
+    args: [1]
+    expectedResult:
+      id: 1
+      sku: "WIDGET-100"
+      quantity: 50
+
+  - methodName: "updateInventoryItem"
+    args:
+      - 1
+      - sku: "WIDGET-100"
+        name: "Standard Widget"
+        quantity: 25
+        reorderLevel: 10
+        warehouse: "Main"
+    expectedResult:
+      id: 1
+      quantity: 25
+
+  - methodName: "getAllInventoryItems"
+    args: []
+    expectedResult:
+      - sku: "WIDGET-100"
+        quantity: 25
+
+  - methodName: "deleteInventoryItem"
+    args: [1]
+    expectedResult: null

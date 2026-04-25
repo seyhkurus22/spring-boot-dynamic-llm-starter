@@ -1,0 +1,49 @@
+prompt: "Write a JPA entity class for a table called \"subscription\" CREATE TABLE subscription ( id SERIAL PRIMARY KEY, customer_email VARCHAR(255) NOT NULL, plan VARCHAR(50) NOT NULL, monthly_amount NUMERIC(10, 2) NOT NULL, started_on DATE NOT NULL, ends_on DATE, auto_renew BOOLEAN DEFAULT TRUE ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.SubscriptionService"
+tests:
+  - methodName: "createSubscription"
+    args:
+      - customerEmail: "alice@example.com"
+        plan: "PREMIUM"
+        monthlyAmount: 19.99
+        startedOn: "2026-01-01"
+        endsOn: null
+        autoRenew: true
+    expectedResult:
+      id: 1
+      customerEmail: "alice@example.com"
+      plan: "PREMIUM"
+      monthlyAmount: 19.99
+      autoRenew: true
+
+  - methodName: "getSubscriptionById"
+    args: [1]
+    expectedResult:
+      id: 1
+      plan: "PREMIUM"
+      autoRenew: true
+
+  - methodName: "updateSubscription"
+    args:
+      - 1
+      - customerEmail: "alice@example.com"
+        plan: "PREMIUM_PLUS"
+        monthlyAmount: 29.99
+        startedOn: "2026-01-01"
+        endsOn: "2027-01-01"
+        autoRenew: false
+    expectedResult:
+      id: 1
+      plan: "PREMIUM_PLUS"
+      monthlyAmount: 29.99
+      autoRenew: false
+
+  - methodName: "getAllSubscriptions"
+    args: []
+    expectedResult:
+      - customerEmail: "alice@example.com"
+        plan: "PREMIUM_PLUS"
+
+  - methodName: "deleteSubscription"
+    args: [1]
+    expectedResult: null

@@ -1,0 +1,46 @@
+prompt: "Write a JPA entity class for a table called \"version\" CREATE TABLE version ( id SERIAL PRIMARY KEY, app_name VARCHAR(100) NOT NULL, version_number VARCHAR(20) NOT NULL, build_count BIGINT NOT NULL DEFAULT 0, released_on DATE, is_stable BOOLEAN DEFAULT FALSE ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.VersionService"
+tests:
+  - methodName: "createVersion"
+    args:
+      - appName: "DataPipeline"
+        versionNumber: "2.4.1"
+        buildCount: 1024
+        releasedOn: "2026-03-30"
+        isStable: false
+    expectedResult:
+      id: 1
+      appName: "DataPipeline"
+      versionNumber: "2.4.1"
+      buildCount: 1024
+      isStable: false
+
+  - methodName: "getVersionById"
+    args: [1]
+    expectedResult:
+      id: 1
+      versionNumber: "2.4.1"
+      isStable: false
+
+  - methodName: "updateVersion"
+    args:
+      - 1
+      - appName: "DataPipeline"
+        versionNumber: "2.4.1"
+        buildCount: 1100
+        releasedOn: "2026-03-30"
+        isStable: true
+    expectedResult:
+      id: 1
+      buildCount: 1100
+      isStable: true
+
+  - methodName: "getAllVersions"
+    args: []
+    expectedResult:
+      - appName: "DataPipeline"
+        isStable: true
+
+  - methodName: "deleteVersion"
+    args: [1]
+    expectedResult: null

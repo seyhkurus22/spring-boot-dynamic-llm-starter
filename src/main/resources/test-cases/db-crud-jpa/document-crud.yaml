@@ -1,0 +1,43 @@
+prompt: "Write a JPA entity class for a table called \"document\" CREATE TABLE document ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, content TEXT NOT NULL, mime_type VARCHAR(100), size_bytes BIGINT NOT NULL, uploaded_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.DocumentService"
+tests:
+  - methodName: "createDocument"
+    args:
+      - title: "Project Proposal"
+        content: "This document describes the proposal for project X. Section one covers scope. Section two covers timeline. Section three covers budget."
+        mimeType: "text/plain"
+        sizeBytes: 158
+        uploadedAt: "2026-04-20T13:00:00"
+    expectedResult:
+      id: 1
+      title: "Project Proposal"
+      mimeType: "text/plain"
+      sizeBytes: 158
+
+  - methodName: "getDocumentById"
+    args: [1]
+    expectedResult:
+      id: 1
+      title: "Project Proposal"
+
+  - methodName: "updateDocument"
+    args:
+      - 1
+      - title: "Project Proposal v2"
+        content: "Updated content."
+        mimeType: "text/plain"
+        sizeBytes: 16
+        uploadedAt: "2026-04-20T13:00:00"
+    expectedResult:
+      id: 1
+      title: "Project Proposal v2"
+      sizeBytes: 16
+
+  - methodName: "getAllDocuments"
+    args: []
+    expectedResult:
+      - title: "Project Proposal v2"
+
+  - methodName: "deleteDocument"
+    args: [1]
+    expectedResult: null

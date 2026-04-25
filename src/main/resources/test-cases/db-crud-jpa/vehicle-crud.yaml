@@ -1,0 +1,47 @@
+prompt: "Write a JPA entity class for a table called \"vehicle\" CREATE TABLE vehicle ( id SERIAL PRIMARY KEY, license_plate VARCHAR(20) NOT NULL UNIQUE, make VARCHAR(50) NOT NULL, model VARCHAR(100) NOT NULL, year INTEGER NOT NULL CHECK (year >= 1900), mileage INTEGER NOT NULL DEFAULT 0, color VARCHAR(30) ); and repository service and controller for crud operations"
+fullClassName: "com.example.llmdyn.dynamic.service.VehicleService"
+tests:
+  - methodName: "createVehicle"
+    args:
+      - licensePlate: "34-ABC-123"
+        make: "Toyota"
+        model: "Corolla"
+        year: 2023
+        mileage: 12500
+        color: "Silver"
+    expectedResult:
+      id: 1
+      licensePlate: "34-ABC-123"
+      make: "Toyota"
+      year: 2023
+      mileage: 12500
+
+  - methodName: "getVehicleById"
+    args: [1]
+    expectedResult:
+      id: 1
+      licensePlate: "34-ABC-123"
+      year: 2023
+
+  - methodName: "updateVehicle"
+    args:
+      - 1
+      - licensePlate: "34-ABC-123"
+        make: "Toyota"
+        model: "Corolla"
+        year: 2023
+        mileage: 18750
+        color: "Silver"
+    expectedResult:
+      id: 1
+      mileage: 18750
+
+  - methodName: "getAllVehicles"
+    args: []
+    expectedResult:
+      - licensePlate: "34-ABC-123"
+        mileage: 18750
+
+  - methodName: "deleteVehicle"
+    args: [1]
+    expectedResult: null
