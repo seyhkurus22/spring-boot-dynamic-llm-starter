@@ -23,6 +23,7 @@ import java.nio.file.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.stream.Stream;
 
 @Service
 @SuppressWarnings("unused")
@@ -101,9 +102,10 @@ public class DynamicCodeExecutor {
     private String compileLoadAndRegisterMultiple(Map<String, String> classFiles,
                                                   Path baseOutputDir,
                                                   String runLabel) throws Exception {
-        String id = buildRunFolderName(runLabel);
-        Path work = baseOutputDir.resolve(id);
-        Files.createDirectories(work);
+        clearBaseOutputDirectory(baseOutputDir);
+         String id = buildRunFolderName(runLabel);
+         Path work = baseOutputDir.resolve(id);
+         Files.createDirectories(work);
 
         List<Path> sourceFiles = new ArrayList<>();
 
@@ -190,6 +192,33 @@ public class DynamicCodeExecutor {
         }
 
         return "SUCCESS";
+    }
+
+    private void clearBaseOutputDirectory(Path baseOutputDir) throws Exception {
+        if (baseOutputDir == null) {
+            throw new IllegalArgumentException("Base output directory must not be null.");
+        }
+
+        if (Files.exists(baseOutputDir)) {
+            if (!Files.isDirectory(baseOutputDir)) {
+                throw new IllegalStateException("Configured output path is not a directory: " + baseOutputDir);
+            }
+
+            try (Stream<Path> walk = Files.walk(baseOutputDir)) {
+                walk.sorted(Comparator.reverseOrder())
+                        .filter(path -> !path.equals(baseOutputDir))
+                        .forEach(path -> {
+                            try {
+                                Files.deleteIfExists(path);
+                            } catch (Exception ex) {
+                                throw new RuntimeException("Failed to delete generated output path: " + path, ex);
+                            }
+                        });
+            }
+        }
+
+        Files.createDirectories(baseOutputDir);
+        System.out.println("[GEN-CLEAN] Cleared generated classes directory: " + baseOutputDir.toAbsolutePath());
     }
 
     private String buildRunFolderName(String runLabel) {
@@ -533,3 +562,4 @@ public class DynamicCodeExecutor {
     }
 
 }
+
