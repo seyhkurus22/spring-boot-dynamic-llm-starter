@@ -99,7 +99,7 @@ public class CodeGenerationService {
 
         String finalPrompt = effectiveProfile == PromptProfile.SIMPLE
                 ? buildSimplePrompt(projectContext, prompt, fullClassName, methodNames, methodContracts)
-                : buildEnhancedPrompt(projectContext, prompt, fullClassName, methodNames, methodContracts, effectiveIncludeJpaGuidelines);
+                : buildEnhancedPrompt(projectContext, prompt, fullClassName, methodNames, methodContracts, effectiveIncludeJpaGuidelines, testCases);
 
         String llmResponse = llmServiceFactory.getService().call(finalPrompt);
         String extractedPayload = extractJavaCode(llmResponse);
@@ -134,7 +134,8 @@ public class CodeGenerationService {
                                        String fullClassName,
                                        String methodNames,
                                        String methodContracts,
-                                       boolean includeJpaGuidelines) {
+                                       boolean includeJpaGuidelines,
+                                       List<TestCase.TestScenario> testCases) {
         String contextPrefix = projectContext == null || projectContext.isBlank()
                 ? ""
                 : "Project Context:\n" + projectContext + "\n\n";
@@ -174,11 +175,13 @@ public class CodeGenerationService {
                 "\n15. Do not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'" +
                 "\n16. HARD CONSTRAINT: Do NOT import or reference generated domain/service/repository/controller classes outside com.example.llmdyn.dynamic.*" +
                 "\n17. HARD CONSTRAINT: Every referenced generated type must be included as an item in the same JSON array." +
-              /*  (!methodContracts.isBlank()
+                (!methodContracts.isBlank()
                         ? "\n18. Method signature contract (must be callable with these exact arities/shapes):\n" + methodContracts
-                        : "") +*/
+                        : "") +
+                "\n\n19. Test Case Method Signatures (for reference - note argument types and arity, do NOT hardcode expected values):" +
+                buildTestCaseExamples(testCases, fullClassName) +
                 (!methodNames.isBlank()
-                        ? "\n19. Each required method above must be implemented on the requested main class with exactly the tested arity (do not add mandatory extra parameters)."
+                        ? "\n\n20. Each required method above must be implemented on the requested main class with exactly the tested arity (do not add mandatory extra parameters)."
                         : "") +
                 "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
     }
@@ -246,6 +249,105 @@ public class CodeGenerationService {
                 .flatMap(Set::stream)
                 .map(signature -> " - " + signature)
                 .collect(Collectors.joining("\n"));
+    }
+
+    private String buildTestCaseExamples(List<TestCase.TestScenario> testCases, String fullClassName) {
+        if (testCases == null || testCases.isEmpty()) {
+            return "";
+        }
+
+        // Extract entity name: "com.example.llmdyn.dynamic.service.AccountService" -> "Account"
+        String entityName = extractEntityName(fullClassName);
+
+        StringBuilder sb = new StringBuilder("\n");
+        for (TestCase.TestScenario scenario : testCases) {
+            sb.append("   - ").append(scenario.getMethodName()).append("(");
+            if (scenario.getArgs() != null && !scenario.getArgs().isEmpty()) {
+                List<String> argStrings = scenario.getArgs().stream()
+                        .map(arg -> descriptiveArgString(arg, entityName))
+                        .collect(Collectors.toList());
+                sb.append(String.join(", ", argStrings));
+            }
+            sb.append(")\n");
+        }
+        return sb.toString();
+    }
+
+    private String extractEntityName(String fullClassName) {
+        if (fullClassName == null || fullClassName.isBlank()) {
+            return "Entity";
+        }
+        String simpleClassName = simpleNamePart(fullClassName);
+        // Remove "Service" suffix if present (AccountService -> Account)
+        if (simpleClassName.endsWith("Service")) {
+            return simpleClassName.substring(0, simpleClassName.length() - 7);
+        }
+        return simpleClassName;
+    }
+
+    private String descriptiveArgString(Object arg, String entityName) {
+        if (arg == null) {
+            return "null";
+        }
+        if (arg instanceof Map) {
+            // Maps represent entity objects in CRUD operations
+            Map<?, ?> map = (Map<?, ?>) arg;
+            List<String> entries = map.entrySet().stream()
+                    .limit(2)
+                    .map(e -> e.getKey() + ": " + argToString(e.getValue()))
+                    .collect(Collectors.toList());
+            String mapContent = "{" + String.join(", ", entries) + (map.size() > 2 ? ", ..." : "") + "}";
+
+            // Show map as entity object, not generic Map
+            return entityName + " " + mapContent;
+        }
+        if (arg instanceof Number) {
+            return "Long(" + arg + ")";  // Numeric args are IDs
+        }
+        if (arg instanceof String) {
+            return "\"" + arg + "\"";
+        }
+        if (arg instanceof Boolean) {
+            return "Boolean(" + arg + ")";
+        }
+        if (arg instanceof List) {
+            List<?> list = (List<?>) arg;
+            List<String> items = list.stream()
+                    .limit(2)
+                    .map(this::argToString)
+                    .collect(Collectors.toList());
+            return "List[" + String.join(", ", items) + (list.size() > 2 ? ", ..." : "") + "]";
+        }
+        return arg.toString();
+    }
+
+    private String argToString(Object arg) {
+        if (arg == null) {
+            return "null";
+        }
+        if (arg instanceof String) {
+            return "\"" + arg + "\"";
+        }
+        if (arg instanceof Number || arg instanceof Boolean) {
+            return arg.toString();
+        }
+        if (arg instanceof Map) {
+            Map<?, ?> map = (Map<?, ?>) arg;
+            List<String> entries = map.entrySet().stream()
+                    .limit(3)
+                    .map(e -> e.getKey() + ": " + argToString(e.getValue()))
+                    .collect(Collectors.toList());
+            return "{" + String.join(", ", entries) + (map.size() > 3 ? ", ..." : "") + "}";
+        }
+        if (arg instanceof List) {
+            List<?> list = (List<?>) arg;
+            List<String> items = list.stream()
+                    .limit(2)
+                    .map(this::argToString)
+                    .collect(Collectors.toList());
+            return "[" + String.join(", ", items) + (list.size() > 2 ? ", ..." : "") + "]";
+        }
+        return arg.toString();
     }
 
     private String describeArgShape(Object arg) {
