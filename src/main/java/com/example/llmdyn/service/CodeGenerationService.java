@@ -161,6 +161,24 @@ public class CodeGenerationService {
                 - The exception class implementation should be minimal but compilable and annotated with `@ResponseStatus(HttpStatus.NOT_FOUND)` for not-found semantics (or otherwise extend `RuntimeException`). Example exception structure is acceptable as long as it compiles.
                 """;
 
+        String importRules = """
+                \n
+                CRITICAL IMPORT REQUIREMENTS (MUST DO THIS OR CODE WILL NOT COMPILE):
+                Every class you reference MUST have a corresponding import.  Do NOT assume any class is available without import.
+                - BigDecimal: add `import java.math.BigDecimal;`
+                - LocalDate, LocalDateTime, LocalTime: add `import java.time.LocalDate;` `import java.time.LocalDateTime;` `import java.time.LocalTime;`
+                - HttpStatus: add `import org.springframework.http.HttpStatus;`
+                - List, Set, Optional, Map: add `import java.util.List;` `import java.util.Set;` `import java.util.Optional;` `import java.util.Map;`  (or use `import java.util.*;`)
+                - @Entity, @Table, @Id, @GeneratedValue, @Column: add `import jakarta.persistence.*;`
+                - @Service,@Repository, @Component: add `import org.springframework.stereotype.Service;` (and others as needed)
+                - @Autowired: add `import org.springframework.beans.factory.annotation.Autowired;`
+                - ResponseEntity: add `import org.springframework.http.ResponseEntity;`
+                - @RestController, @GetMapping, @PostMapping, etc: add `import org.springframework.web.bind.annotation.*;`
+                - @Transactional: add `import org.springframework.transaction.annotation.Transactional;`
+                - @ResponseStatus: add `import org.springframework.web.bind.annotation.ResponseStatus;`
+                VERIFY: Scan each sourceCode for every class name (BigDecimal, LocalDate, HttpStatus, etc.) and ensure you have written an import for it.
+                """;
+
         return contextPrefix + "User Request:\n" + prompt +
                 "\n\nIMPORTANT: " +
                 "\n1. The requested main class MUST be named exactly: " + fullClassName +
@@ -191,6 +209,7 @@ public class CodeGenerationService {
                 (!methodNames.isBlank()
                         ? "\n\n20. Each required method above must be implemented on the requested main class with exactly the tested arity (do not add mandatory extra parameters)."
                         : "") +
+                importRules +
                 exceptionRules +
                 "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
     }
@@ -203,6 +222,31 @@ public class CodeGenerationService {
         String contextPrefix = projectContext == null || projectContext.isBlank()
                 ? ""
                 : "Project Context:\n" + projectContext + "\n\n";
+
+        String importRules = """
+                \n
+                CRITICAL IMPORT REQUIREMENTS (MUST DO THIS OR CODE WILL NOT COMPILE):
+                Every class you reference MUST have a corresponding import. Do NOT assume any class is available without import.
+                - BigDecimal: add `import java.math.BigDecimal;`
+                - LocalDate, LocalDateTime, LocalTime: add `import java.time.LocalDate;` `import java.time.LocalDateTime;` `import java.time.LocalTime;`
+                - HttpStatus: add `import org.springframework.http.HttpStatus;`
+                - List, Set, Optional, Map: add `import java.util.List;` `import java.util.Set;` `import java.util.Optional;` `import java.util.Map;` (or use `import java.util.*;`)
+                - @Entity, @Table, @Id, @GeneratedValue, @Column: add `import jakarta.persistence.*;`
+                - @Service, @Repository, @Component: add `import org.springframework.stereotype.Service;` (and others as needed)
+                - @Autowired: add `import org.springframework.beans.factory.annotation.Autowired;`
+                - ResponseEntity: add `import org.springframework.http.ResponseEntity;`
+                - @RestController, @GetMapping, @PostMapping, etc: add `import org.springframework.web.bind.annotation.*;`
+                - @Transactional: add `import org.springframework.transaction.annotation.Transactional;`
+                - @ResponseStatus: add `import org.springframework.web.bind.annotation.ResponseStatus;`
+                VERIFY: Scan each sourceCode for every class name (BigDecimal, LocalDate, HttpStatus, etc.) and ensure you have written an import for it.
+                """;
+
+        String exceptionRules = """
+                \nIMPORTANT EXCEPTION HANDLING RULES:
+                - If any generated class references a custom exception (for example `ResourceNotFoundException`), MUST include it as a separate JSON array item in package `com.example.llmdyn.dynamic.exception`.
+                - Any file referencing an exception MUST include the import statement (e.g., `import com.example.llmdyn.dynamic.exception.ResourceNotFoundException;`).
+                - If you reference an exception but do NOT include its implementation, use `org.springframework.web.server.ResponseStatusException` with `HttpStatus.NOT_FOUND` instead.
+                """;
 
         return contextPrefix +
                 "Task:\n" + prompt +
@@ -228,6 +272,8 @@ public class CodeGenerationService {
                 (!methodNames.isBlank()
                         ? "\nEach required method above must be implemented on the requested main class with exactly the tested arity (do not add mandatory extra parameters)."
                         : "") +
+                importRules +
+                exceptionRules +
                 "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
     }
 
