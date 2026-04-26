@@ -153,6 +153,14 @@ public class CodeGenerationService {
                 """
                 : "\n2. JPA-specific constraints are disabled unless explicitly requested.";
 
+        String exceptionRules = """
+                \nIMPORTANT EXCEPTION HANDLING RULES:
+                - If any generated class (controller, service, repository, DTO, etc.) references a custom application exception (for example `ResourceNotFoundException`) you MUST include the exception implementation as a separate JSON array item in the same output. The exception MUST be placed in package `com.example.llmdyn.dynamic.exception` and the array item must declare its `fullClassName` exactly (for example `com.example.llmdyn.dynamic.exception.ResourceNotFoundException`) and contain a compilable `sourceCode` value.
+                - Any generated file that references an exception MUST include the corresponding import statement (for example `import com.example.llmdyn.dynamic.exception.ResourceNotFoundException;`) so the compiled sources do not rely on implicit or missing imports.
+                - If you reference an exception but do NOT include its implementation as an array item, DO NOT use that exception — instead use `org.springframework.web.server.ResponseStatusException` with `HttpStatus.NOT_FOUND`. Only generate custom exceptions when you also include their source as one of the array items.
+                - The exception class implementation should be minimal but compilable and annotated with `@ResponseStatus(HttpStatus.NOT_FOUND)` for not-found semantics (or otherwise extend `RuntimeException`). Example exception structure is acceptable as long as it compiles.
+                """;
+
         return contextPrefix + "User Request:\n" + prompt +
                 "\n\nIMPORTANT: " +
                 "\n1. The requested main class MUST be named exactly: " + fullClassName +
@@ -165,7 +173,7 @@ public class CodeGenerationService {
                 "\n7. All generated classes must stay under the package root com.example.llmdyn.dynamic (for example: .model, .repository, .service, .controller)." +
                 "\n8. The requested main class must appear in the array exactly as: " + fullClassName +
                 "\n   The package declaration inside that sourceCode value must match the package portion of " + fullClassName + " exactly." +
-                "\n9. Supporting classes such as entities, repositories, services, and controllers may appear as separate array items." +
+                "\n9. Supporting classes such as entities, repositories, services, exception, and controllers may appear as separate array items." +
                 "\n10. If the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
                 "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
                 "\n11. Do NOT omit getters/setters for bean-like classes such as entities, DTOs, services, or controllers." +
@@ -183,6 +191,7 @@ public class CodeGenerationService {
                 (!methodNames.isBlank()
                         ? "\n\n20. Each required method above must be implemented on the requested main class with exactly the tested arity (do not add mandatory extra parameters)."
                         : "") +
+                exceptionRules +
                 "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
     }
 
