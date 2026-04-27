@@ -61,6 +61,30 @@ public class DatabaseCleanupService {
         System.out.println("Database and entity registry cleared successfully");
     }
 
+    public void dropAllPublicTables() {
+        List<String> publicTables = jdbcTemplate.queryForList(
+                "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
+                String.class
+        );
+
+        if (publicTables.isEmpty()) {
+            System.out.println("No public tables found to drop");
+            return;
+        }
+
+        for (String tableName : publicTables) {
+            if (tableName == null || tableName.isBlank()) {
+                continue;
+            }
+            String sql = "DROP TABLE IF EXISTS " + quoteIdentifier(tableName) + " CASCADE";
+            jdbcTemplate.execute(sql);
+        }
+
+        beanRegistrar.clearEntities();
+        beanRegistrar.recreateEntityManagerFactory();
+        System.out.println("All public tables dropped and entity registry reset");
+    }
+
     public void truncateTable(String tableName) {
         if (tableName == null || tableName.isBlank()) {
             return;

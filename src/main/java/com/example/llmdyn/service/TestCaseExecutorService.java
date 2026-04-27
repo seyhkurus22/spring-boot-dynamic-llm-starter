@@ -29,6 +29,7 @@ public class TestCaseExecutorService {
     private final EntityManager entityManager;
     private final Path testCasesDir;
     private final DatabaseCleanupService databaseCleanupService;
+    private final boolean clearBeforeEachTestCase;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
@@ -37,13 +38,15 @@ public class TestCaseExecutorService {
                                    FailureAnalysisService failureAnalysisService,
                                    EntityManager entityManager,
                                    DatabaseCleanupService databaseCleanupService,
-                                   @Value("${testcases.dir:src/main/resources/test-cases}") String testCasesDir) {
+                                   @Value("${testcases.dir:src/main/resources/test-cases}") String testCasesDir,
+                                   @Value("${testcases.cleanup.clear-before-each-case:false}") boolean clearBeforeEachTestCase) {
         this.testExecutionService = testExecutionService;
         this.codeGenerationService = codeGenerationService;
         this.failureAnalysisService = failureAnalysisService;
         this.entityManager = entityManager;
         this.databaseCleanupService = databaseCleanupService;
         this.testCasesDir = Path.of(testCasesDir);
+        this.clearBeforeEachTestCase = clearBeforeEachTestCase;
     }
 
     public List<TestCaseResult> executeAllTestCases() throws Exception {
@@ -87,8 +90,10 @@ public class TestCaseExecutorService {
                                           boolean includeProjectContext,
                                           Boolean includeJpaGuidelines) throws Exception {
 
-        // Clear database in separate transaction
-        databaseCleanupService.clearAllTables();
+        // Optional per-test isolation. Batch run-all can disable this and reset once before starting.
+        if (clearBeforeEachTestCase) {
+            databaseCleanupService.clearAllTables();
+        }
 
         if (!Files.exists(testCasePath)) {
             throw new IllegalArgumentException("Test case file not found: " + testCasePath);

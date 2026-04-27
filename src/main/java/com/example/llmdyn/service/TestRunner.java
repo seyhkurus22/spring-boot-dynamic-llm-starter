@@ -26,17 +26,20 @@ public class TestRunner {
     private final BeanRegistrar beanRegistrar;
     private final DatabaseCleanupService databaseCleanupService;
     private final Path testCasesRootDir;
+    private final boolean dropAllTablesBeforeRunAll;
 
     public TestRunner(
             TestCaseExecutorService testCaseExecutorService,
             BeanRegistrar beanRegistrar,
             DatabaseCleanupService databaseCleanupService,
-            @Value("${testcases.root-dir:${testcases.dir:src/main/resources/test-cases}}") String testCasesRootDir
+            @Value("${testcases.root-dir:${testcases.dir:src/main/resources/test-cases}}") String testCasesRootDir,
+            @Value("${testcases.cleanup.drop-all-before-run-all:true}") boolean dropAllTablesBeforeRunAll
     ) {
         this.testCaseExecutorService = testCaseExecutorService;
         this.beanRegistrar = beanRegistrar;
         this.databaseCleanupService = databaseCleanupService;
         this.testCasesRootDir = Path.of(testCasesRootDir);
+        this.dropAllTablesBeforeRunAll = dropAllTablesBeforeRunAll;
     }
 
     public Map<String, Object> runAllTests() {
@@ -69,8 +72,12 @@ public class TestRunner {
         System.out.println("Include JPA guidelines: " + (includeJpaGuidelines == null ? "default" : includeJpaGuidelines));
         System.out.println("Selected test group: " + selectedGroupValue + ", directory=" + resolvedTestDir);
 
-        // Truncate all tables referenced in test cases before running tests
-        truncateTablesFromTestCases(resolvedTestDir);
+        // One-time reset at the beginning of batch execution.
+        if (dropAllTablesBeforeRunAll) {
+            databaseCleanupService.dropAllPublicTables();
+        } else {
+            truncateTablesFromTestCases(resolvedTestDir);
+        }
 
         File testDir = resolvedTestDir.toFile();
         File[] testFiles = testDir.listFiles((dir, name) -> name.endsWith(".yaml"));
