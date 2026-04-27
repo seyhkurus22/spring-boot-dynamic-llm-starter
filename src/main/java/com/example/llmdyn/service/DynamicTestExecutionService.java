@@ -31,6 +31,9 @@ public class DynamicTestExecutionService {
         // entity field types (Long, Float, Short, BigDecimal) automatically.
         this.objectMapper.configure(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS, false);
         this.objectMapper.configure(DeserializationFeature.USE_LONG_FOR_INTS, false);
+        // Safety net: after normalizeIsPrefixKeys handles isXxx->xxx renaming,
+        // any remaining unrecognized keys are silently ignored rather than throwing.
+        this.objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     }
 
     // -------------------------------------------------------------------------
@@ -432,11 +435,10 @@ public class DynamicTestExecutionService {
     /**
      * Converts a Map (from YAML test args) to a typed entity/DTO object using Jackson.
      *
-     * This replaces the old manual setter-loop approach. Jackson's convertValue handles:
-     *   - LocalDateTime / LocalDate / LocalTime from ISO strings (via JavaTimeModule)
-     *   - Boolean wrapper vs primitive boolean fields (getter naming irrelevant for deser)
-     *   - Float / Short / BigDecimal numeric coercion from Integer / Double
-     *   - All camelCase field name mappings matching YAML keys
+     * Before passing the map to Jackson we normalize any "isXxx" boolean keys to "xxx",
+     * because the YAML uses the raw field name (e.g. "isActive") but Jackson derives the
+     * property name from the getter (isActive() -> "active"). Without normalization Jackson
+     * throws UnrecognizedPropertyException.
      *
      * Requirements on the target class (enforced via prompt rules):
      *   - Must have a public no-args constructor (Jackson BeanDeserializer requires it)
@@ -444,7 +446,8 @@ public class DynamicTestExecutionService {
      */
     private Object convertMapToObject(Map<?, ?> map, Class<?> targetType) {
         try {
-            return objectMapper.convertValue(map, targetType);
+            Map<String, Object> normalized = normalizeIsPrefixKeys(map);
+            return objectMapper.convertValue(normalized, targetType);
         } catch (IllegalArgumentException e) {
             throw new RuntimeException(
                     "Failed to convert map to " + targetType.getSimpleName() + ". " +
@@ -452,6 +455,33 @@ public class DynamicTestExecutionService {
                             "Ensure the entity has a public no-args constructor and matching getters/setters. " +
                             "Cause: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Normalizes map keys that use an "isXxx" boolean prefix to "xxx" (camelCase).
+     *
+     * YAML test args use field names as-is: "isActive", "isRead", "isEdited".
+     * Jackson derives property names from getters: isActive() -> "active".
+     * This strips the "is" prefix when followed by an uppercase letter.
+     *
+     * Examples:
+     *   "isActive" -> "active"
+     *   "isRead"   -> "read"
+     *   "island"   -> unchanged ('l' is not uppercase)
+     */
+    private Map<String, Object> normalizeIsPrefixKeys(Map<?, ?> map) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            String key = entry.getKey().toString();
+            if (key.length() > 2 && key.startsWith("is") && Character.isUpperCase(key.charAt(2))) {
+                String normalized = Character.toLowerCase(key.charAt(2)) + key.substring(3);
+                System.out.println("  [key normalize] \"" + key + "\" -> \"" + normalized + "\"");
+                result.put(normalized, entry.getValue());
+            } else {
+                result.put(key, entry.getValue());
+            }
+        }
+        return result;
     }
 
     /**
