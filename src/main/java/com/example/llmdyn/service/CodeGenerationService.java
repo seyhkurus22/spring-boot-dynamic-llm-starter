@@ -129,6 +129,10 @@ public class CodeGenerationService {
         lastGeneratedSource.remove();
     }
 
+    // -------------------------------------------------------------------------
+    // ENHANCED PROMPT
+    // -------------------------------------------------------------------------
+
     private String buildEnhancedPrompt(String projectContext,
                                        String prompt,
                                        String fullClassName,
@@ -140,79 +144,142 @@ public class CodeGenerationService {
                 ? ""
                 : "Project Context:\n" + projectContext + "\n\n";
 
+        // --- RULE 1: Per-file import self-check (moved to top, highest priority) ---
+        String importRules = """
+                
+                RULE 1 — MANDATORY PER-FILE IMPORT CHECK (failure here causes compilation errors):
+                Before finalising EACH sourceCode value in the JSON array, scan that file line by line.
+                For every non-primitive type name that appears in the file body, verify there is a
+                matching import statement at the top of that same sourceCode string.
+                Required imports by type (add ALL that apply to each file):
+                  - BigDecimal          → import java.math.BigDecimal;
+                  - LocalDate           → import java.time.LocalDate;
+                  - LocalDateTime       → import java.time.LocalDateTime;
+                  - LocalTime           → import java.time.LocalTime;
+                  - HttpStatus          → import org.springframework.http.HttpStatus;
+                  - ResponseEntity      → import org.springframework.http.ResponseEntity;
+                  - List / Set / Optional / Map → import java.util.List; (etc., or import java.util.*;)
+                  - Sort                → import org.springframework.data.domain.Sort;
+                  - Page / Pageable     → import org.springframework.data.domain.Page; import org.springframework.data.domain.Pageable;
+                  - @Entity / @Table / @Id / @GeneratedValue / @Column → import jakarta.persistence.*;
+                  - @Service / @Repository / @Component → import org.springframework.stereotype.Service; (etc.)
+                  - @Autowired          → import org.springframework.beans.factory.annotation.Autowired;
+                  - @RestController / @GetMapping / @PostMapping / etc. → import org.springframework.web.bind.annotation.*;
+                  - @Transactional      → import org.springframework.transaction.annotation.Transactional;
+                  - @ResponseStatus     → import org.springframework.web.bind.annotation.ResponseStatus;
+                  - ResponseStatusException → import org.springframework.web.server.ResponseStatusException;
+                  - CascadeType / FetchType / GenerationType → import jakarta.persistence.*;
+                VERIFY: After writing each sourceCode, re-read it and confirm every referenced type has an import.
+                This check is MANDATORY for every file in the array, not just the main class.
+                """;
+
+        // --- RULE 2: JPA guidelines ---
         String jpaGuidelines = includeJpaGuidelines
                 ? """
-                2. For JPA entities, repositories, services, and controllers:
-                   - Entity must have @Entity, @Table, @Id, @GeneratedValue annotations
-                   - Repository must extend JpaRepository
-                   - Service must be annotated with @Service and have @Transactional methods
-                   - Service methods should accept/return entity objects or DTOs
-                   - For SQL DECIMAL/NUMERIC columns, use BigDecimal (not Double/Float)
-                   - Never use @Column(scale=...) or @Column(precision=..., scale=...) on Double/Float fields
-                   - For each generated @Entity X used by the main service, generate repository interface XRepository in com.example.llmdyn.dynamic.repository extending JpaRepository<X, Long>
+                RULE 2 — JPA STRUCTURE REQUIREMENTS:
+                  - Entity must have @Entity, @Table, @Id, @GeneratedValue annotations.
+                  - Repository interface MUST be annotated with @Repository and extend JpaRepository<X, Long>.
+                  - Service must be annotated with @Service and use @Transactional on write methods.
+                  - For SQL DECIMAL/NUMERIC columns use BigDecimal (never Double/Float).
+                  - Never use @Column(scale=...) or @Column(precision=..., scale=...) on Double/Float fields.
+                  - For each @Entity X used by the main service, generate XRepository in
+                    com.example.llmdyn.dynamic.repository extending JpaRepository<X, Long>.
                 """
-                : "\n2. JPA-specific constraints are disabled unless explicitly requested.";
+                : "RULE 2 — JPA-specific constraints are disabled unless explicitly requested.\n";
 
+        // --- RULE 3: Service method signatures (ban Map<String,Object> params) ---
+        String serviceSignatureRules = """
+                RULE 3 — SERVICE METHOD SIGNATURES (HARD CONSTRAINT):
+                  - Service methods MUST accept and return typed entity/DTO objects directly.
+                    CORRECT:   public Employee createEmployee(Employee employee) { ... }
+                    FORBIDDEN: public Employee createEmployee(Map<String, Object> map) { ... }
+                  - Using Map<String, Object> as a method parameter bypasses type safety and
+                    causes missing-import compilation failures for cast targets (BigDecimal, LocalDate, etc.).
+                  - The test case args shown in Rule 9 use object notation (e.g., Employee {name:"Alice"})
+                    to represent a typed entity instance — implement the method to accept that entity type,
+                    NOT a Map.
+                """;
+
+        // --- RULE 4: Null-safety in service methods ---
+        String nullSafetyRules = """
+                RULE 4 — NULL SAFETY (HARD CONSTRAINT):
+                  - Service methods must NEVER return null for entity lookups.
+                  - Always use: .orElseThrow(() -> new ResourceNotFoundException("... not found with id: " + id))
+                  - Returning null from getById-style methods causes NullPointerException in callers.
+                  - The delete method must also verify existence before deleting:
+                    if (!repository.existsById(id)) { throw new ResourceNotFoundException(...); }
+                    repository.deleteById(id);
+                """;
+
+        // --- RULE 5: Controller HTTP status codes ---
+        String httpStatusRules = """
+                RULE 5 — CONTROLLER HTTP STATUS CODES:
+                  - POST   (create) → return new ResponseEntity<>(created, HttpStatus.CREATED);   // 201
+                  - GET    (read)   → return ResponseEntity.ok(entity);                            // 200
+                  - PUT    (update) → return ResponseEntity.ok(updated);                           // 200
+                  - DELETE         → return ResponseEntity.noContent().build();                    // 204
+                """;
+
+        // --- RULE 6: Exception handling ---
         String exceptionRules = """
-                \nIMPORTANT EXCEPTION HANDLING RULES:
-                - If any generated class (controller, service, repository, DTO, etc.) references a custom application exception (for example `ResourceNotFoundException`) you MUST include the exception implementation as a separate JSON array item in the same output. The exception MUST be placed in package `com.example.llmdyn.dynamic.exception` and the array item must declare its `fullClassName` exactly (for example `com.example.llmdyn.dynamic.exception.ResourceNotFoundException`) and contain a compilable `sourceCode` value.
-                - Any generated file that references an exception MUST include the corresponding import statement (for example `import com.example.llmdyn.dynamic.exception.ResourceNotFoundException;`) so the compiled sources do not rely on implicit or missing imports.
-                - If you reference an exception but do NOT include its implementation as an array item, DO NOT use that exception — instead use `org.springframework.web.server.ResponseStatusException` with `HttpStatus.NOT_FOUND`. Only generate custom exceptions when you also include their source as one of the array items.
-                - The exception class implementation should be minimal but compilable and annotated with `@ResponseStatus(HttpStatus.NOT_FOUND)` for not-found semantics (or otherwise extend `RuntimeException`). Example exception structure is acceptable as long as it compiles.
+                RULE 6 — EXCEPTION HANDLING:
+                  - If any generated class references a custom exception (e.g. ResourceNotFoundException),
+                    you MUST include it as a separate JSON array item in package
+                    com.example.llmdyn.dynamic.exception, with its fullClassName declared exactly.
+                  - Every file that references the exception MUST import it explicitly:
+                    import com.example.llmdyn.dynamic.exception.ResourceNotFoundException;
+                  - If you reference an exception but do NOT include its implementation as an array item,
+                    use org.springframework.web.server.ResponseStatusException with HttpStatus.NOT_FOUND instead.
+                  - Exception class must be annotated with @ResponseStatus(HttpStatus.NOT_FOUND) and
+                    extend RuntimeException. It must be compilable.
                 """;
 
-        String importRules = """
-                \n
-                CRITICAL IMPORT REQUIREMENTS (MUST DO THIS OR CODE WILL NOT COMPILE):
-                Every class you reference MUST have a corresponding import.  Do NOT assume any class is available without import.
-                - BigDecimal: add `import java.math.BigDecimal;`
-                - LocalDate, LocalDateTime, LocalTime: add `import java.time.LocalDate;` `import java.time.LocalDateTime;` `import java.time.LocalTime;`
-                - HttpStatus: add `import org.springframework.http.HttpStatus;`
-                - List, Set, Optional, Map: add `import java.util.List;` `import java.util.Set;` `import java.util.Optional;` `import java.util.Map;`  (or use `import java.util.*;`)
-                - @Entity, @Table, @Id, @GeneratedValue, @Column: add `import jakarta.persistence.*;`
-                - @Service,@Repository, @Component: add `import org.springframework.stereotype.Service;` (and others as needed)
-                - @Autowired: add `import org.springframework.beans.factory.annotation.Autowired;`
-                - ResponseEntity: add `import org.springframework.http.ResponseEntity;`
-                - @RestController, @GetMapping, @PostMapping, etc: add `import org.springframework.web.bind.annotation.*;`
-                - @Transactional: add `import org.springframework.transaction.annotation.Transactional;`
-                - @ResponseStatus: add `import org.springframework.web.bind.annotation.ResponseStatus;`
-                VERIFY: Scan each sourceCode for every class name (BigDecimal, LocalDate, HttpStatus, etc.) and ensure you have written an import for it.
-                """;
-
-        return contextPrefix + "User Request:\n" + prompt +
-                "\n\nIMPORTANT: " +
-                "\n1. The requested main class MUST be named exactly: " + fullClassName +
-                jpaGuidelines +
-                (!methodNames.isEmpty() ? "\n   - Required method names: " + methodNames : "") +
-                "\n3. Return ONLY a JSON array. No explanations, markdown formatting, or code blocks." +
-                "\n4. Each array item must contain 'fullClassName' and 'sourceCode'." +
-                "\n5. Keep the current package structure; each array item may use its own package declaration." +
-                "\n6. Do NOT put multiple package declarations in a single sourceCode value." +
-                "\n7. All generated classes must stay under the package root com.example.llmdyn.dynamic (for example: .model, .repository, .service, .controller)." +
-                "\n8. The requested main class must appear in the array exactly as: " + fullClassName +
-                "\n   The package declaration inside that sourceCode value must match the package portion of " + fullClassName + " exactly." +
-                "\n9. Supporting classes such as entities, repositories, services, exception, and controllers may appear as separate array items." +
-                "\n10. If the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
-                "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
-                "\n11. Do NOT omit getters/setters for bean-like classes such as entities, DTOs, services, or controllers." +
-                "\n12. If getters/setters, repository, service, or controller are required by the request, implement them fully." +
-                "\n13. HARD CONSTRAINT: array[0].fullClassName MUST be exactly " + fullClassName + "." +
-                "\n14. HARD CONSTRAINT: array[0].sourceCode MUST declare package " + packagePart(fullClassName) + " and public class " + simpleNamePart(fullClassName) + "." +
-                "\n15. Do not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'" +
-                "\n16. HARD CONSTRAINT: Do NOT import or reference generated domain/service/repository/controller classes outside com.example.llmdyn.dynamic.*" +
-                "\n17. HARD CONSTRAINT: Every referenced generated type must be included as an item in the same JSON array." +
+        return contextPrefix +
+                "User Request:\n" + prompt + "\n\n" +
+                importRules + "\n" +
+                jpaGuidelines + "\n" +
+                serviceSignatureRules + "\n" +
+                nullSafetyRules + "\n" +
+                httpStatusRules + "\n" +
+                exceptionRules + "\n" +
+                "OUTPUT FORMAT CONSTRAINTS:\n" +
+                "  - The requested main class MUST be named exactly: " + fullClassName + "\n" +
+                (!methodNames.isEmpty() ? "  - Required method names: " + methodNames + "\n" : "") +
+                "  - Return ONLY a JSON array. No explanations, markdown formatting, or code blocks.\n" +
+                "  - Each array item must contain 'fullClassName' and 'sourceCode'.\n" +
+                "  - Keep the current package structure; each array item may use its own package declaration.\n" +
+                "  - Do NOT put multiple package declarations in a single sourceCode value.\n" +
+                "  - All generated classes must stay under the package root com.example.llmdyn.dynamic\n" +
+                "    (e.g. .model, .repository, .service, .controller, .exception).\n" +
+                "  - HARD CONSTRAINT: array[0].fullClassName MUST be exactly " + fullClassName + "\n" +
+                "  - HARD CONSTRAINT: array[0].sourceCode MUST declare package " + packagePart(fullClassName) +
+                " and public class " + simpleNamePart(fullClassName) + ".\n" +
+                "  - If the class has fields, generate real public getter and setter methods for every\n" +
+                "    non-static field, with full method bodies.\n" +
+                "    Example: public String getName() { return name; }\n" +
+                "             public void setName(String name) { this.name = name; }\n" +
+                "  - Do NOT replace accessors with placeholder comments ('// Getters and Setters',\n" +
+                "    '// getters/setters', '// accessors', 'TODO', or '...').\n" +
+                "  - HARD CONSTRAINT: Do NOT import or reference generated domain/service/repository/\n" +
+                "    controller classes outside com.example.llmdyn.dynamic.*\n" +
+                "  - HARD CONSTRAINT: Every referenced generated type must be included as an item in\n" +
+                "    the same JSON array.\n" +
                 (!methodContracts.isBlank()
-                        ? "\n18. Method signature contract (must be callable with these exact arities/shapes):\n" + methodContracts
+                        ? "  - Method signature contract (must be callable with these exact arities/shapes):\n" + methodContracts + "\n"
                         : "") +
-                "\n\n19. Test Case Method Signatures (for reference - note argument types and arity, do NOT hardcode expected values):" +
-                buildTestCaseExamples(testCases, fullClassName) +
+                "  - Test case args below use typed entity notation (e.g. Employee {name:\"Alice\"}) —\n" +
+                "    implement methods to accept the typed entity, NOT Map<String,Object>:" +
+                buildTestCaseExamples(testCases, fullClassName) + "\n" +
                 (!methodNames.isBlank()
-                        ? "\n\n20. Each required method above must be implemented on the requested main class with exactly the tested arity (do not add mandatory extra parameters)."
+                        ? "  - Each required method above must be implemented on the requested main class\n" +
+                          "    with exactly the tested arity (do not add mandatory extra parameters).\n"
                         : "") +
-                importRules +
-                exceptionRules +
-                "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
+                "\nExample output:\n" + buildJsonArrayExample(fullClassName);
     }
+
+    // -------------------------------------------------------------------------
+    // SIMPLE PROMPT
+    // -------------------------------------------------------------------------
 
     private String buildSimplePrompt(String projectContext,
                                      String prompt,
@@ -223,59 +290,97 @@ public class CodeGenerationService {
                 ? ""
                 : "Project Context:\n" + projectContext + "\n\n";
 
+        // Same per-file import check, condensed for simple profile
         String importRules = """
-                \n
-                CRITICAL IMPORT REQUIREMENTS (MUST DO THIS OR CODE WILL NOT COMPILE):
-                Every class you reference MUST have a corresponding import. Do NOT assume any class is available without import.
-                - BigDecimal: add `import java.math.BigDecimal;`
-                - LocalDate, LocalDateTime, LocalTime: add `import java.time.LocalDate;` `import java.time.LocalDateTime;` `import java.time.LocalTime;`
-                - HttpStatus: add `import org.springframework.http.HttpStatus;`
-                - List, Set, Optional, Map: add `import java.util.List;` `import java.util.Set;` `import java.util.Optional;` `import java.util.Map;` (or use `import java.util.*;`)
-                - @Entity, @Table, @Id, @GeneratedValue, @Column: add `import jakarta.persistence.*;`
-                - @Service, @Repository, @Component: add `import org.springframework.stereotype.Service;` (and others as needed)
-                - @Autowired: add `import org.springframework.beans.factory.annotation.Autowired;`
-                - ResponseEntity: add `import org.springframework.http.ResponseEntity;`
-                - @RestController, @GetMapping, @PostMapping, etc: add `import org.springframework.web.bind.annotation.*;`
-                - @Transactional: add `import org.springframework.transaction.annotation.Transactional;`
-                - @ResponseStatus: add `import org.springframework.web.bind.annotation.ResponseStatus;`
-                VERIFY: Scan each sourceCode for every class name (BigDecimal, LocalDate, HttpStatus, etc.) and ensure you have written an import for it.
+                
+                MANDATORY PER-FILE IMPORT CHECK (failure here causes compilation errors):
+                Before finalising EACH sourceCode value, scan that file for every non-primitive type
+                and verify a matching import exists at the top of that same sourceCode string.
+                  - BigDecimal          → import java.math.BigDecimal;
+                  - LocalDate           → import java.time.LocalDate;
+                  - LocalDateTime       → import java.time.LocalDateTime;
+                  - LocalTime           → import java.time.LocalTime;
+                  - HttpStatus          → import org.springframework.http.HttpStatus;
+                  - ResponseEntity      → import org.springframework.http.ResponseEntity;
+                  - List/Set/Optional/Map → import java.util.List; (etc.)
+                  - Sort                → import org.springframework.data.domain.Sort;
+                  - Page/Pageable       → import org.springframework.data.domain.Page; / Pageable;
+                  - @Entity etc.        → import jakarta.persistence.*;
+                  - @Service etc.       → import org.springframework.stereotype.Service; (etc.)
+                  - @Autowired          → import org.springframework.beans.factory.annotation.Autowired;
+                  - @RestController etc.→ import org.springframework.web.bind.annotation.*;
+                  - @Transactional      → import org.springframework.transaction.annotation.Transactional;
+                  - @ResponseStatus     → import org.springframework.web.bind.annotation.ResponseStatus;
+                VERIFY: Re-read each sourceCode after writing it and confirm all referenced types are imported.
                 """;
 
         String exceptionRules = """
-                \nIMPORTANT EXCEPTION HANDLING RULES:
-                - If any generated class references a custom exception (for example `ResourceNotFoundException`), MUST include it as a separate JSON array item in package `com.example.llmdyn.dynamic.exception`.
-                - Any file referencing an exception MUST include the import statement (e.g., `import com.example.llmdyn.dynamic.exception.ResourceNotFoundException;`).
-                - If you reference an exception but do NOT include its implementation, use `org.springframework.web.server.ResponseStatusException` with `HttpStatus.NOT_FOUND` instead.
+                EXCEPTION HANDLING RULES:
+                  - If any generated class references a custom exception (e.g. ResourceNotFoundException),
+                    MUST include it as a separate JSON array item in package com.example.llmdyn.dynamic.exception.
+                  - Every file referencing the exception MUST import it explicitly.
+                  - If you reference an exception but do NOT include its implementation, use
+                    org.springframework.web.server.ResponseStatusException with HttpStatus.NOT_FOUND instead.
+                """;
+
+        String serviceSignatureRules = """
+                SERVICE METHOD SIGNATURE RULES (HARD CONSTRAINT):
+                  - Service methods MUST accept typed entity/DTO objects directly, NOT Map<String, Object>.
+                  - CORRECT:   public Employee createEmployee(Employee employee)
+                  - FORBIDDEN: public Employee createEmployee(Map<String, Object> map)
+                """;
+
+        String nullSafetyRules = """
+                NULL SAFETY RULES (HARD CONSTRAINT):
+                  - Never return null from entity lookup methods.
+                  - Always use .orElseThrow(() -> new ResourceNotFoundException(...))
+                """;
+
+        String httpStatusRules = """
+                CONTROLLER HTTP STATUS RULES:
+                  - POST (create) → HttpStatus.CREATED (201)
+                  - GET  (read)   → ResponseEntity.ok(...) (200)
+                  - PUT  (update) → ResponseEntity.ok(...) (200)
+                  - DELETE        → ResponseEntity.noContent().build() (204)
                 """;
 
         return contextPrefix +
-                "Task:\n" + prompt +
-                "\nRequested main class: " + fullClassName +
-                (!methodNames.isEmpty() ? "\nRequired method names: " + methodNames : "") +
-                "\nReturn ONLY a JSON array. No explanations, markdown formatting, or code blocks." +
-                "\nEach array item must contain 'fullClassName' and 'sourceCode'." +
-                "\nKeep the current package structure; each array item may use its own package declaration." +
-                "\nDo NOT put multiple package declarations in a single sourceCode value." +
-                "\nAll generated classes must stay under the package root com.example.llmdyn.dynamic (for example: .model, .repository, .service, .controller)." +
-                "\nThe requested main class must appear in the array exactly as: " + fullClassName +
-                "\nThe package declaration inside that sourceCode value must match the package portion of " + fullClassName + " exactly." +
-                "\nIf the class has fields, generate real public getter and setter methods for every non-static field, with full method bodies." +
-                "\n   Example: public String getName() { return name; } and public void setName(String name) { this.name = name; }" +
-                "\nDo not replace accessors with placeholder comments or section headers such as '// Getters and Setters', '// getters/setters', '// accessors', 'TODO', or '...'" +
-                "\nHARD CONSTRAINT: array[0].fullClassName MUST be exactly " + fullClassName +
-                "\nHARD CONSTRAINT: array[0].sourceCode MUST declare package " + packagePart(fullClassName) + " and public class " + simpleNamePart(fullClassName) + "." +
-                "\nHARD CONSTRAINT: Do NOT import or reference generated domain/service/repository/controller classes outside com.example.llmdyn.dynamic.*" +
-                "\nHARD CONSTRAINT: Every referenced generated type must be included as an item in the same JSON array." +
+                "Task:\n" + prompt + "\n\n" +
+                importRules + "\n" +
+                serviceSignatureRules + "\n" +
+                nullSafetyRules + "\n" +
+                httpStatusRules + "\n" +
+                exceptionRules + "\n" +
+                "Requested main class: " + fullClassName + "\n" +
+                (!methodNames.isEmpty() ? "Required method names: " + methodNames + "\n" : "") +
+                "Return ONLY a JSON array. No explanations, markdown formatting, or code blocks.\n" +
+                "Each array item must contain 'fullClassName' and 'sourceCode'.\n" +
+                "Keep the current package structure; each array item may use its own package declaration.\n" +
+                "Do NOT put multiple package declarations in a single sourceCode value.\n" +
+                "All generated classes must stay under the package root com.example.llmdyn.dynamic\n" +
+                "(e.g. .model, .repository, .service, .controller, .exception).\n" +
+                "The requested main class must appear in the array exactly as: " + fullClassName + "\n" +
+                "The package declaration inside that sourceCode value must match the package portion of " + fullClassName + " exactly.\n" +
+                "If the class has fields, generate real public getter and setter methods for every non-static field.\n" +
+                "   Example: public String getName() { return name; }\n" +
+                "            public void setName(String name) { this.name = name; }\n" +
+                "Do not replace accessors with placeholder comments ('// Getters and Setters', 'TODO', '...').\n" +
+                "HARD CONSTRAINT: array[0].fullClassName MUST be exactly " + fullClassName + "\n" +
+                "HARD CONSTRAINT: array[0].sourceCode MUST declare package " + packagePart(fullClassName) + " and public class " + simpleNamePart(fullClassName) + ".\n" +
+                "HARD CONSTRAINT: Do NOT import or reference generated classes outside com.example.llmdyn.dynamic.*\n" +
+                "HARD CONSTRAINT: Every referenced generated type must be included as an item in the same JSON array.\n" +
                 (!methodContracts.isBlank()
-                        ? "\nMethod signature contract (must be callable with these exact arities/shapes):\n" + methodContracts
+                        ? "Method signature contract (must be callable with these exact arities/shapes):\n" + methodContracts + "\n"
                         : "") +
                 (!methodNames.isBlank()
-                        ? "\nEach required method above must be implemented on the requested main class with exactly the tested arity (do not add mandatory extra parameters)."
+                        ? "Each required method above must be implemented on the requested main class with exactly the tested arity.\n"
                         : "") +
-                importRules +
-                exceptionRules +
-                "\n\nExample output:\n" + buildJsonArrayExample(fullClassName);
+                "\nExample output:\n" + buildJsonArrayExample(fullClassName);
     }
+
+    // -------------------------------------------------------------------------
+    // CONTRACT / EXAMPLE BUILDERS (unchanged)
+    // -------------------------------------------------------------------------
 
     private String buildMethodContracts(List<TestCase.TestScenario> testCases) {
         if (testCases == null || testCases.isEmpty()) {
@@ -311,7 +416,6 @@ public class CodeGenerationService {
             return "";
         }
 
-        // Extract entity name: "com.example.llmdyn.dynamic.service.AccountService" -> "Account"
         String entityName = extractEntityName(fullClassName);
 
         StringBuilder sb = new StringBuilder("\n");
@@ -333,7 +437,6 @@ public class CodeGenerationService {
             return "Entity";
         }
         String simpleClassName = simpleNamePart(fullClassName);
-        // Remove "Service" suffix if present (AccountService -> Account)
         if (simpleClassName.endsWith("Service")) {
             return simpleClassName.substring(0, simpleClassName.length() - 7);
         }
@@ -345,19 +448,17 @@ public class CodeGenerationService {
             return "null";
         }
         if (arg instanceof Map) {
-            // Maps represent entity objects in CRUD operations
             Map<?, ?> map = (Map<?, ?>) arg;
             List<String> entries = map.entrySet().stream()
                     .limit(2)
                     .map(e -> e.getKey() + ": " + argToString(e.getValue()))
                     .collect(Collectors.toList());
             String mapContent = "{" + String.join(", ", entries) + (map.size() > 2 ? ", ..." : "") + "}";
-
-            // Show map as entity object, not generic Map
+            // Render as typed entity object, NOT a Map parameter
             return entityName + " " + mapContent;
         }
         if (arg instanceof Number) {
-            return "Long(" + arg + ")";  // Numeric args are IDs
+            return "Long(" + arg + ")";
         }
         if (arg instanceof String) {
             return "\"" + arg + "\"";
@@ -439,6 +540,10 @@ public class CodeGenerationService {
                 "  {\"fullClassName\":\"com.example.llmdyn.dynamic.model.SampleEntity\",\"sourceCode\":\"package com.example.llmdyn.dynamic.model;\\n\\npublic class SampleEntity {}\\n\"}\n" +
                 "]";
     }
+
+    // -------------------------------------------------------------------------
+    // HELPERS
+    // -------------------------------------------------------------------------
 
     private String packagePart(String fullClassName) {
         int lastDot = fullClassName.lastIndexOf('.');
@@ -714,7 +819,6 @@ public class CodeGenerationService {
         }
     }
 
-
     private List<String> findInvalidJpaNumericMappings(String sourceCode) {
         List<String> reasons = new ArrayList<>();
         Pattern floatingScalePattern = Pattern.compile(
@@ -750,4 +854,3 @@ public class CodeGenerationService {
         return sb.toString();
     }
 }
-

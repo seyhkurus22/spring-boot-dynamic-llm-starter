@@ -1,6 +1,7 @@
 package com.example.llmdyn.service;
 
 import com.example.llmdyn.runtime.BeanRegistrar;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -8,7 +9,10 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -23,7 +27,15 @@ public class DynamicTestExecutionService {
         this.objectMapper = new ObjectMapper();
         this.objectMapper.registerModule(new JavaTimeModule());
         this.objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        // Allow YAML-parsed numbers (Integer, Double) to be coerced into
+        // entity field types (Long, Float, Short, BigDecimal) automatically.
+        this.objectMapper.configure(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS, false);
+        this.objectMapper.configure(DeserializationFeature.USE_LONG_FOR_INTS, false);
     }
+
+    // -------------------------------------------------------------------------
+    // PUBLIC ENTRY POINT
+    // -------------------------------------------------------------------------
 
     public TestResult executeTest(String beanName, String methodName, Object[] args, Object expectedResult) throws Exception {
         System.out.println("Looking for bean: " + beanName);
@@ -33,7 +45,6 @@ public class DynamicTestExecutionService {
                 .collect(Collectors.joining(", ")) + ")");
 
         Object actualResult;
-
         String simpleBeanName = beanName;
 
         if (beanName.contains(".")) {
@@ -88,15 +99,16 @@ public class DynamicTestExecutionService {
         }
 
         if (actualResult instanceof Optional) {
-            Optional<?> opt = (Optional<?>) actualResult;
-            actualResult = opt.orElse(null);
+            actualResult = ((Optional<?>) actualResult).orElse(null);
         }
 
         boolean success = compareResults(actualResult, expectedResult);
         return new TestResult(actualResult, expectedResult, success);
     }
 
-
+    // -------------------------------------------------------------------------
+    // COMPARISON
+    // -------------------------------------------------------------------------
 
     private boolean compareResults(Object actual, Object expected) {
         if (expected == null) {
@@ -113,12 +125,10 @@ public class DynamicTestExecutionService {
             expected = ((Optional<?>) expected).orElse(null);
         }
 
-        // Primitives
         if (isPrimitive(actual) && isPrimitive(expected)) {
             return comparePrimitives(actual, expected);
         }
 
-        // Arrays vs Lists normalization
         boolean actualIsArray = isArray(actual);
         boolean expectedIsArray = isArray(expected);
 
@@ -132,17 +142,17 @@ public class DynamicTestExecutionService {
             return compareLists(arrayToList(expected), arrayToList(actual));
         }
 
-        // Lists
         if (expected instanceof List && actual instanceof List) {
             return compareLists((List<?>) expected, (List<?>) actual);
         }
 
-        // Fallback to object field comparison
+        // Fallback: convert both sides to maps and compare field by field.
+        // Jackson serializes the actual entity using its getter names, which
+        // produces camelCase keys matching the YAML expected map keys.
         Map<String, Object> actualMap = objectMapper.convertValue(actual, Map.class);
         Map<String, Object> expectedMap = objectMapper.convertValue(expected, Map.class);
         return compareMapFields(expectedMap, actualMap);
     }
-
 
     private boolean isPrimitive(Object obj) {
         return obj instanceof String ||
@@ -151,47 +161,46 @@ public class DynamicTestExecutionService {
                 obj instanceof Character;
     }
 
-
     private boolean isArray(Object obj) {
         return obj != null && obj.getClass().isArray();
     }
 
     private List<?> arrayToList(Object array) {
         if (array instanceof int[]) {
-            return Arrays.stream((int[]) array).boxed().collect(java.util.stream.Collectors.toList());
+            return Arrays.stream((int[]) array).boxed().collect(Collectors.toList());
         } else if (array instanceof long[]) {
             long[] a = (long[]) array;
-            java.util.List<Long> list = new java.util.ArrayList<>(a.length);
+            List<Long> list = new ArrayList<>(a.length);
             for (long v : a) list.add(v);
             return list;
         } else if (array instanceof double[]) {
             double[] a = (double[]) array;
-            java.util.List<Double> list = new java.util.ArrayList<>(a.length);
+            List<Double> list = new ArrayList<>(a.length);
             for (double v : a) list.add(v);
             return list;
         } else if (array instanceof float[]) {
             float[] a = (float[]) array;
-            java.util.List<Float> list = new java.util.ArrayList<>(a.length);
+            List<Float> list = new ArrayList<>(a.length);
             for (float v : a) list.add(v);
             return list;
         } else if (array instanceof short[]) {
             short[] a = (short[]) array;
-            java.util.List<Short> list = new java.util.ArrayList<>(a.length);
+            List<Short> list = new ArrayList<>(a.length);
             for (short v : a) list.add(v);
             return list;
         } else if (array instanceof byte[]) {
             byte[] a = (byte[]) array;
-            java.util.List<Byte> list = new java.util.ArrayList<>(a.length);
+            List<Byte> list = new ArrayList<>(a.length);
             for (byte v : a) list.add(v);
             return list;
         } else if (array instanceof char[]) {
             char[] a = (char[]) array;
-            java.util.List<Character> list = new java.util.ArrayList<>(a.length);
+            List<Character> list = new ArrayList<>(a.length);
             for (char v : a) list.add(v);
             return list;
         } else if (array instanceof boolean[]) {
             boolean[] a = (boolean[]) array;
-            java.util.List<Boolean> list = new java.util.ArrayList<>(a.length);
+            List<Boolean> list = new ArrayList<>(a.length);
             for (boolean v : a) list.add(v);
             return list;
         } else {
@@ -203,11 +212,9 @@ public class DynamicTestExecutionService {
         if (actual instanceof Number && expected instanceof Number) {
             return compareNumbers((Number) expected, (Number) actual);
         }
-
         if (actual instanceof String || expected instanceof String) {
             return String.valueOf(actual).equals(String.valueOf(expected));
         }
-
         return actual.equals(expected);
     }
 
@@ -224,7 +231,6 @@ public class DynamicTestExecutionService {
             if (expectedItem instanceof Map) {
                 Map<String, Object> expectedMap = (Map<String, Object>) expectedItem;
                 Map<String, Object> actualMap = objectMapper.convertValue(actualItem, Map.class);
-
                 if (!compareMapFields(expectedMap, actualMap)) {
                     return false;
                 }
@@ -239,7 +245,7 @@ public class DynamicTestExecutionService {
     private boolean compareMapFields(Map<String, Object> expected, Map<String, Object> actual) {
         System.out.println("Comparing map fields:");
         System.out.println("  Expected keys: " + expected.keySet());
-        System.out.println("  Actual keys: " + actual.keySet());
+        System.out.println("  Actual keys:   " + actual.keySet());
 
         for (Map.Entry<String, Object> entry : expected.entrySet()) {
             String key = entry.getKey();
@@ -253,29 +259,24 @@ public class DynamicTestExecutionService {
             Object expectedValue = entry.getValue();
 
             System.out.println("  Comparing key '" + key + "':");
-            System.out.println("    Expected: " + expectedValue + " (type: " +
-                    (expectedValue != null ? expectedValue.getClass().getSimpleName() : "null") + ")");
-            System.out.println("    Actual: " + actualValue + " (type: " +
-                    (actualValue != null ? actualValue.getClass().getSimpleName() : "null") + ")");
+            System.out.println("    Expected: " + expectedValue +
+                    " (type: " + (expectedValue != null ? expectedValue.getClass().getSimpleName() : "null") + ")");
+            System.out.println("    Actual:   " + actualValue +
+                    " (type: " + (actualValue != null ? actualValue.getClass().getSimpleName() : "null") + ")");
 
+            boolean match;
             if (isNumeric(actualValue) && isNumeric(expectedValue)) {
-                boolean match = compareNumbers((Number) expectedValue, (Number) actualValue);
+                match = compareNumbers((Number) expectedValue, (Number) actualValue);
                 System.out.println("    Number comparison: " + (match ? "✓ PASS" : "❌ FAIL"));
-                if (!match) {
-                    return false;
-                }
             } else if (expectedValue instanceof Map && actualValue instanceof Map) {
-                if (!compareMapFields((Map<String, Object>) expectedValue, (Map<String, Object>) actualValue)) {
-                    System.out.println("    ❌ Nested map comparison failed");
-                    return false;
-                }
+                match = compareMapFields((Map<String, Object>) expectedValue, (Map<String, Object>) actualValue);
+                if (!match) System.out.println("    ❌ Nested map comparison failed");
             } else {
-                boolean match = Objects.equals(actualValue, expectedValue);
+                match = Objects.equals(String.valueOf(actualValue), String.valueOf(expectedValue));
                 System.out.println("    Direct comparison: " + (match ? "✓ PASS" : "❌ FAIL"));
-                if (!match) {
-                    return false;
-                }
             }
+
+            if (!match) return false;
         }
 
         System.out.println("  ✓ All fields matched");
@@ -287,20 +288,21 @@ public class DynamicTestExecutionService {
     }
 
     private boolean compareNumbers(Number expected, Number actual) {
-        if (expected instanceof java.math.BigDecimal || actual instanceof java.math.BigDecimal) {
-            java.math.BigDecimal exp = expected instanceof java.math.BigDecimal
-                    ? (java.math.BigDecimal) expected
-                    : new java.math.BigDecimal(expected.toString());
-            java.math.BigDecimal act = actual instanceof java.math.BigDecimal
-                    ? (java.math.BigDecimal) actual
-                    : new java.math.BigDecimal(actual.toString());
+        if (expected instanceof BigDecimal || actual instanceof BigDecimal) {
+            BigDecimal exp = expected instanceof BigDecimal
+                    ? (BigDecimal) expected
+                    : new BigDecimal(expected.toString());
+            BigDecimal act = actual instanceof BigDecimal
+                    ? (BigDecimal) actual
+                    : new BigDecimal(actual.toString());
             return exp.compareTo(act) == 0;
         }
-
-        double exp = expected.doubleValue();
-        double act = actual.doubleValue();
-        return Math.abs(exp - act) < 0.0001;
+        return Math.abs(expected.doubleValue() - actual.doubleValue()) < 0.0001;
     }
+
+    // -------------------------------------------------------------------------
+    // METHOD RESOLUTION
+    // -------------------------------------------------------------------------
 
     private Method findMethod(Class<?> clazz, String methodName, Object[] args) throws NoSuchMethodException {
         int paramCount = args == null ? 0 : args.length;
@@ -323,15 +325,8 @@ public class DynamicTestExecutionService {
 
         for (Method method : candidates) {
             Class<?>[] paramTypes = method.getParameterTypes();
-
-            if (paramTypes.length != paramCount) {
-                continue;
-            }
-
-            if (paramCount == 0) {
-                return method;
-            }
-
+            if (paramTypes.length != paramCount) continue;
+            if (paramCount == 0) return method;
             if (areParametersCompatible(paramTypes, args)) {
                 System.out.println("Selected method: " + method);
                 return method;
@@ -343,188 +338,164 @@ public class DynamicTestExecutionService {
     }
 
     private boolean areParametersCompatible(Class<?>[] paramTypes, Object[] args) {
-        if (paramTypes.length != args.length) {
-            return false;
-        }
+        if (paramTypes.length != args.length) return false;
 
         for (int i = 0; i < paramTypes.length; i++) {
             if (args[i] == null) {
-                if (paramTypes[i].isPrimitive()) {
-                    return false;
-                }
+                if (paramTypes[i].isPrimitive()) return false;
                 continue;
             }
 
             Class<?> argType = args[i].getClass();
 
-            if (paramTypes[i].isArray() && args[i] instanceof List) {
+            // Map arg → entity param: always convertible via ObjectMapper
+            if ((argType == LinkedHashMap.class || argType == HashMap.class)
+                    && !paramTypes[i].isPrimitive()
+                    && !isWrapperType(paramTypes[i])) {
                 continue;
             }
 
-            if (argType == LinkedHashMap.class || argType == HashMap.class) {
-                if (!paramTypes[i].isPrimitive() && !isWrapperType(paramTypes[i])) {
-                    continue;
-                }
-            }
-
-            if (isNumericConversionPossible(paramTypes[i], argType)) {
-                continue;
-            }
-
-            if (!isCompatible(paramTypes[i], argType)) {
-                return false;
-            }
+            if (paramTypes[i].isArray() && args[i] instanceof List) continue;
+            if (isNumericConversionPossible(paramTypes[i], argType)) continue;
+            if (!isCompatible(paramTypes[i], argType)) return false;
         }
         return true;
     }
 
     private boolean isNumericConversionPossible(Class<?> targetType, Class<?> sourceType) {
-        if (!Number.class.isAssignableFrom(sourceType) && !isNumericPrimitive(sourceType)) {
-            return false;
-        }
-
-        if (!Number.class.isAssignableFrom(targetType) &&
-                !isNumericPrimitive(targetType) &&
-                targetType != java.math.BigDecimal.class) {
-            return false;
-        }
-
-        return true;
+        boolean sourceIsNumeric = Number.class.isAssignableFrom(sourceType) || isNumericPrimitive(sourceType);
+        boolean targetIsNumeric = Number.class.isAssignableFrom(targetType)
+                || isNumericPrimitive(targetType)
+                || targetType == BigDecimal.class;
+        return sourceIsNumeric && targetIsNumeric;
     }
 
     private boolean isNumericPrimitive(Class<?> type) {
-        return type == int.class || type == long.class ||
-                type == double.class || type == float.class ||
-                type == short.class || type == byte.class;
+        return type == int.class || type == long.class || type == double.class
+                || type == float.class || type == short.class || type == byte.class;
     }
 
     private boolean isWrapperType(Class<?> clazz) {
-        return clazz == Integer.class || clazz == Long.class ||
-                clazz == Double.class || clazz == Float.class ||
-                clazz == Boolean.class || clazz == Byte.class ||
-                clazz == Short.class || clazz == Character.class ||
-                clazz == String.class;
+        return clazz == Integer.class || clazz == Long.class || clazz == Double.class
+                || clazz == Float.class || clazz == Boolean.class || clazz == Byte.class
+                || clazz == Short.class || clazz == Character.class || clazz == String.class;
     }
 
     private boolean isCompatible(Class<?> paramType, Class<?> argType) {
-        if (paramType.equals(argType)) {
-            return true;
-        }
-
-        if (paramType.isPrimitive()) {
-            return getPrimitiveWrapper(paramType).equals(argType);
-        }
-        if (argType.isPrimitive()) {
-            return getPrimitiveWrapper(argType).equals(paramType);
-        }
-
+        if (paramType.equals(argType)) return true;
+        if (paramType.isPrimitive()) return getPrimitiveWrapper(paramType).equals(argType);
+        if (argType.isPrimitive()) return getPrimitiveWrapper(argType).equals(paramType);
         return paramType.isAssignableFrom(argType);
     }
 
     private Class<?> getPrimitiveWrapper(Class<?> primitiveType) {
-        if (primitiveType == int.class) return Integer.class;
-        if (primitiveType == long.class) return Long.class;
-        if (primitiveType == double.class) return Double.class;
-        if (primitiveType == float.class) return Float.class;
+        if (primitiveType == int.class)     return Integer.class;
+        if (primitiveType == long.class)    return Long.class;
+        if (primitiveType == double.class)  return Double.class;
+        if (primitiveType == float.class)   return Float.class;
         if (primitiveType == boolean.class) return Boolean.class;
-        if (primitiveType == byte.class) return Byte.class;
-        if (primitiveType == short.class) return Short.class;
-        if (primitiveType == char.class) return Character.class;
+        if (primitiveType == byte.class)    return Byte.class;
+        if (primitiveType == short.class)   return Short.class;
+        if (primitiveType == char.class)    return Character.class;
         return primitiveType;
     }
 
+    // -------------------------------------------------------------------------
+    // ARGUMENT CONVERSION
+    // -------------------------------------------------------------------------
+
     private Object[] convertArguments(Class<?>[] paramTypes, Object[] args) {
-        if (args == null || args.length == 0) {
-            return args;
-        }
+        if (args == null || args.length == 0) return args;
 
         Object[] converted = new Object[args.length];
         for (int i = 0; i < args.length; i++) {
             if (paramTypes[i].isArray() && args[i] instanceof List) {
                 converted[i] = convertListToArray((List<?>) args[i], paramTypes[i].getComponentType());
             } else if (args[i] instanceof Map && !paramTypes[i].isAssignableFrom(Map.class)) {
+                // Delegate entirely to Jackson — handles all field types, boolean naming,
+                // LocalDateTime, Float, Short, BigDecimal, @JsonProperty, etc.
                 converted[i] = convertMapToObject((Map<?, ?>) args[i], paramTypes[i]);
             } else {
-                converted[i] = convertValue(args[i], paramTypes[i]);
+                converted[i] = convertScalarValue(args[i], paramTypes[i]);
             }
         }
         return converted;
     }
 
     private Object convertListToArray(List<?> list, Class<?> componentType) {
-        if (componentType == int.class) {
-            return list.stream().mapToInt(o -> ((Number) o).intValue()).toArray();
-        } else if (componentType == Integer.class) {
-            return list.stream().map(o -> ((Number) o).intValue()).toArray(Integer[]::new);
-        } else if (componentType == String.class) {
-            return list.toArray(new String[0]);
-        } else {
-            return list.toArray();
-        }
+        if (componentType == int.class)    return list.stream().mapToInt(o -> ((Number) o).intValue()).toArray();
+        if (componentType == Integer.class) return list.stream().map(o -> ((Number) o).intValue()).toArray(Integer[]::new);
+        if (componentType == String.class) return list.toArray(new String[0]);
+        return list.toArray();
     }
 
+    /**
+     * Converts a Map (from YAML test args) to a typed entity/DTO object using Jackson.
+     *
+     * This replaces the old manual setter-loop approach. Jackson's convertValue handles:
+     *   - LocalDateTime / LocalDate / LocalTime from ISO strings (via JavaTimeModule)
+     *   - Boolean wrapper vs primitive boolean fields (getter naming irrelevant for deser)
+     *   - Float / Short / BigDecimal numeric coercion from Integer / Double
+     *   - All camelCase field name mappings matching YAML keys
+     *
+     * Requirements on the target class (enforced via prompt rules):
+     *   - Must have a public no-args constructor (Jackson BeanDeserializer requires it)
+     *   - Fields must have standard getter/setter pairs
+     */
     private Object convertMapToObject(Map<?, ?> map, Class<?> targetType) {
         try {
-            Object instance = targetType.getDeclaredConstructor().newInstance();
-
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                String fieldName = entry.getKey().toString();
-                Object value = entry.getValue();
-
-                try {
-                    String setterName = "set" + Character.toUpperCase(fieldName.charAt(0)) + fieldName.substring(1);
-                    Method setter = findSetterMethod(targetType, setterName, value);
-                    Class<?> paramType = setter.getParameterTypes()[0];
-                    Object convertedValue = convertValue(value, paramType);
-                    setter.invoke(instance, convertedValue);
-                } catch (NoSuchMethodException e) {
-                    System.out.println("No setter found for field: " + fieldName);
-                }
-            }
-            return instance;
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to convert map to object: " + targetType, e);
+            return objectMapper.convertValue(map, targetType);
+        } catch (IllegalArgumentException e) {
+            throw new RuntimeException(
+                    "Failed to convert map to " + targetType.getSimpleName() + ". " +
+                            "Map keys: " + map.keySet() + ". " +
+                            "Ensure the entity has a public no-args constructor and matching getters/setters. " +
+                            "Cause: " + e.getMessage(), e);
         }
     }
 
-    private Method findSetterMethod(Class<?> clazz, String setterName, Object value) throws NoSuchMethodException {
-        for (Method method : clazz.getMethods()) {
-            if (method.getName().equals(setterName) && method.getParameterCount() == 1) {
-                return method;
-            }
-        }
-        throw new NoSuchMethodException("No setter found: " + setterName);
-    }
+    /**
+     * Converts scalar argument values (IDs, primitive numerics, date strings)
+     * for direct method parameters — not for map-to-entity conversion.
+     * Map args go through convertMapToObject() instead.
+     */
+    private Object convertScalarValue(Object value, Class<?> targetType) {
+        if (value == null || targetType.isInstance(value)) return value;
 
-    private Object convertValue(Object value, Class<?> targetType) {
-        if (value == null || targetType.isInstance(value)) {
-            return value;
-        }
+        // Primitive boolean: isInstance() returns false for primitive type even with Boolean value
+        if (targetType == boolean.class && value instanceof Boolean) return value;
 
+        // Date/time from String
         if (targetType == LocalDate.class && value instanceof String) {
             return LocalDate.parse((String) value);
         }
-
-        if (targetType == java.math.BigDecimal.class) {
-            if (value instanceof Number) {
-                return new java.math.BigDecimal(value.toString());
-            } else if (value instanceof String) {
-                return new java.math.BigDecimal((String) value);
-            }
+        if (targetType == LocalDateTime.class && value instanceof String) {
+            return LocalDateTime.parse((String) value);
+        }
+        if (targetType == LocalTime.class && value instanceof String) {
+            return LocalTime.parse((String) value);
         }
 
-        if (targetType == int.class || targetType == Integer.class) {
-            return ((Number) value).intValue();
+        // Numeric coercions — YAML always deserializes numbers as Integer or Double
+        if (value instanceof Number) {
+            if (targetType == BigDecimal.class)                   return new BigDecimal(value.toString());
+            if (targetType == int.class || targetType == Integer.class) return ((Number) value).intValue();
+            if (targetType == long.class || targetType == Long.class)   return ((Number) value).longValue();
+            if (targetType == double.class || targetType == Double.class) return ((Number) value).doubleValue();
+            if (targetType == float.class || targetType == Float.class)  return ((Number) value).floatValue();
+            if (targetType == short.class || targetType == Short.class)  return ((Number) value).shortValue();
         }
-        if (targetType == long.class || targetType == Long.class) {
-            return ((Number) value).longValue();
-        }
-        if (targetType == double.class || targetType == Double.class) {
-            return ((Number) value).doubleValue();
+
+        if (targetType == BigDecimal.class && value instanceof String) {
+            return new BigDecimal((String) value);
         }
 
         return value;
     }
+
+    // -------------------------------------------------------------------------
+    // TEST RESULT
+    // -------------------------------------------------------------------------
 
     public static class TestResult {
         private final Object actualResult;
@@ -537,16 +508,8 @@ public class DynamicTestExecutionService {
             this.success = success;
         }
 
-        public Object getActualResult() {
-            return actualResult;
-        }
-
-        public Object getExpectedResult() {
-            return expectedResult;
-        }
-
-        public boolean isSuccess() {
-            return success;
-        }
+        public Object getActualResult()  { return actualResult; }
+        public Object getExpectedResult() { return expectedResult; }
+        public boolean isSuccess()        { return success; }
     }
 }
