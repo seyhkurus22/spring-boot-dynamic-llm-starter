@@ -3,6 +3,7 @@ package com.example.llmdyn.service;
 import com.example.llmdyn.model.FailureDetail;
 import com.example.llmdyn.model.PromptProfile;
 import com.example.llmdyn.model.TestCase;
+import com.example.llmdyn.runtime.BeanRegistrar;
 import jakarta.persistence.EntityManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,7 @@ public class TestCaseExecutorService {
     private final EntityManager entityManager;
     private final Path testCasesDir;
     private final DatabaseCleanupService databaseCleanupService;
+    private final BeanRegistrar beanRegistrar;
     private final boolean clearBeforeEachTestCase;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -38,6 +40,7 @@ public class TestCaseExecutorService {
                                    FailureAnalysisService failureAnalysisService,
                                    EntityManager entityManager,
                                    DatabaseCleanupService databaseCleanupService,
+                                   BeanRegistrar beanRegistrar,
                                    @Value("${testcases.dir:src/main/resources/test-cases}") String testCasesDir,
                                    @Value("${testcases.cleanup.clear-before-each-case:false}") boolean clearBeforeEachTestCase) {
         this.testExecutionService = testExecutionService;
@@ -45,6 +48,7 @@ public class TestCaseExecutorService {
         this.failureAnalysisService = failureAnalysisService;
         this.entityManager = entityManager;
         this.databaseCleanupService = databaseCleanupService;
+        this.beanRegistrar = beanRegistrar;
         this.testCasesDir = Path.of(testCasesDir);
         this.clearBeforeEachTestCase = clearBeforeEachTestCase;
     }
@@ -168,6 +172,10 @@ public class TestCaseExecutorService {
                 result.addError("compilation", "Compilation failed: " + compilationResult, null, failureDetail, llmNotes);
                 return result;
             }
+
+            // Rebuild EMF once more right before execution so newly generated entities are mapped
+            // and their tables are materialized after run-all startup cleanup.
+            beanRegistrar.recreateEntityManagerFactory();
 
             for (TestCase.TestScenario scenario : testCase.getTests()) {
                 try {

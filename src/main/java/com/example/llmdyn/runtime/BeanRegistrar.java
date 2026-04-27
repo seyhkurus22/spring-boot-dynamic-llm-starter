@@ -143,6 +143,15 @@ public class BeanRegistrar {
 
             org.hibernate.service.ServiceRegistry serviceRegistry = registryBuilder.build();
             org.hibernate.SessionFactory sessionFactory = configuration.buildSessionFactory(serviceRegistry);
+
+            // Ensure mapped tables are created/updated immediately before repositories execute.
+            try {
+                sessionFactory.getSchemaManager().exportMappedObjects(true);
+                System.out.println("✅ Hibernate schema export completed for dynamic entities");
+            } catch (Exception schemaEx) {
+                System.err.println("⚠️ Could not force schema export: " + schemaEx.getMessage());
+            }
+
             jakarta.persistence.EntityManagerFactory emf = sessionFactory.unwrap(jakarta.persistence.EntityManagerFactory.class);
 
             currentEmf = emf;
