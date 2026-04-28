@@ -41,6 +41,8 @@ public class BeanRegistrar {
             System.out.println("✅ Registering entity: " + clazz.getSimpleName());
             addEntityToManagerFactory(clazz);
             registeredClasses.add(clazz);
+            // Immediately recreate EMF so Hibernate creates/updates the schema for this entity
+            recreateEntityManagerFactory();
         } else if (JpaRepository.class.isAssignableFrom(clazz)) {
             System.out.println("✅ Registering repository: " + clazz.getSimpleName());
             registerJpaRepository(clazz, beanName);

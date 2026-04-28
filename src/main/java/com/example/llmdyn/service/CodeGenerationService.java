@@ -182,6 +182,7 @@ public class CodeGenerationService {
                   - Service must be annotated with @Service and use @Transactional on write methods.
                   - For SQL DECIMAL/NUMERIC columns use BigDecimal (never Double/Float).
                   - Never use @Column(scale=...) or @Column(precision=..., scale=...) on Double/Float fields.
+                  - For large text columns (e.g., TEXT in PostgreSQL), always use @Lob and do not use columnDefinition.
                   - For each @Entity X used by the main service, generate XRepository in
                     com.example.llmdyn.dynamic.repository extending JpaRepository<X, Long>.
                 """
