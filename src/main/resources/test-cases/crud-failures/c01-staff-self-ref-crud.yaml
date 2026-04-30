@@ -1,0 +1,53 @@
+prompt: >
+  Implement a self-referential employee entity where each employee may have a manager (also an employee).
+
+  CREATE TABLE staff_member (
+    id SERIAL PRIMARY KEY,
+    full_name VARCHAR(150) NOT NULL,
+    title VARCHAR(100),
+    manager_id BIGINT REFERENCES staff_member(id)
+  );
+
+  Provide JPA entity (with self-referential @ManyToOne), repository, service, and controller.
+  Service methods:
+  - createStaffMember(name, title, managerId) — managerId may be null for top-level staff
+  - getStaffMemberById(id)
+  - getDirectReports(managerId) — returns list of staff with that manager_id, ordered by id ascending
+  - deleteStaffMember(id)
+fullClassName: "com.example.llmdyn.dynamic.service.StaffMemberService"
+tests:
+  - methodName: "createStaffMember"
+    args: ["Alice", "CEO", null]
+    expectedResult:
+      id: 1
+      fullName: "Alice"
+      title: "CEO"
+
+  - methodName: "createStaffMember"
+    args: ["Bob", "CTO", 1]
+    expectedResult:
+      id: 2
+      fullName: "Bob"
+      title: "CTO"
+
+  - methodName: "createStaffMember"
+    args: ["Carol", "Engineer", 2]
+    expectedResult:
+      id: 3
+      fullName: "Carol"
+
+  - methodName: "getDirectReports"
+    args: [1]
+    expectedResult:
+      - id: 2
+        fullName: "Bob"
+
+  - methodName: "getDirectReports"
+    args: [2]
+    expectedResult:
+      - id: 3
+        fullName: "Carol"
+
+  - methodName: "deleteStaffMember"
+    args: [3]
+    expectedResult: null

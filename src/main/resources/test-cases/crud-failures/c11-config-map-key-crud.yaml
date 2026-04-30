@@ -1,0 +1,47 @@
+prompt: >
+  Implement FeatureConfig with a Map<String,String> of settings using @ElementCollection + @MapKeyColumn.
+
+  CREATE TABLE feature_config (
+    id SERIAL PRIMARY KEY,
+    app_name VARCHAR(50) NOT NULL UNIQUE
+  );
+  CREATE TABLE feature_setting (
+    config_id BIGINT NOT NULL REFERENCES feature_config(id),
+    setting_key VARCHAR(100) NOT NULL,
+    setting_value TEXT NOT NULL,
+    PRIMARY KEY (config_id, setting_key)
+  );
+
+  FeatureConfig has a Map<String,String> settings field annotated with @ElementCollection + @CollectionTable(name="feature_setting", joinColumns=@JoinColumn(name="config_id")) + @MapKeyColumn(name="setting_key") + @Column(name="setting_value").
+  Service methods:
+  - createConfig(appName)
+  - setSetting(configId, key, value) — upsert
+  - getSetting(configId, key) — returns String value
+  - getAllSettings(configId) — returns Map<String,String>
+fullClassName: "com.example.llmdyn.dynamic.service.FeatureConfigService"
+tests:
+  - methodName: "createConfig"
+    args: ["myapp"]
+    expectedResult:
+      id: 1
+      appName: "myapp"
+
+  - methodName: "setSetting"
+    args: [1, "theme", "dark"]
+    expectedResult: null
+
+  - methodName: "setSetting"
+    args: [1, "lang", "tr"]
+    expectedResult: null
+
+  - methodName: "getSetting"
+    args: [1, "theme"]
+    expectedResult: "dark"
+
+  - methodName: "setSetting"
+    args: [1, "theme", "light"]
+    expectedResult: null
+
+  - methodName: "getSetting"
+    args: [1, "theme"]
+    expectedResult: "light"

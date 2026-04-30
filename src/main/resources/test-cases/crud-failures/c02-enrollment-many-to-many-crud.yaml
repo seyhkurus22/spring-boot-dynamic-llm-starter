@@ -1,0 +1,79 @@
+prompt: >
+  Implement Student and Course entities with a many-to-many relationship via student_course join table.
+
+  CREATE TABLE student (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE
+  );
+  CREATE TABLE course (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(20) NOT NULL UNIQUE,
+    title VARCHAR(200) NOT NULL
+  );
+  CREATE TABLE student_course (
+    student_id BIGINT NOT NULL REFERENCES student(id),
+    course_id BIGINT NOT NULL REFERENCES course(id),
+    PRIMARY KEY (student_id, course_id)
+  );
+
+  Use @ManyToMany with @JoinTable. Both sides should be navigable.
+  Service methods:
+  - createStudent(name, email)
+  - createCourse(code, title)
+  - enrollStudent(studentId, courseId) — adds enrollment, returns null
+  - getCoursesForStudent(studentId) — list ordered by course id ascending
+  - getStudentsForCourse(courseId) — list ordered by student id ascending
+fullClassName: "com.example.llmdyn.dynamic.service.EnrollmentService"
+tests:
+  - methodName: "createStudent"
+    args: ["Alice", "alice@uni.edu"]
+    expectedResult:
+      id: 1
+      name: "Alice"
+
+  - methodName: "createStudent"
+    args: ["Bob", "bob@uni.edu"]
+    expectedResult:
+      id: 2
+      name: "Bob"
+
+  - methodName: "createCourse"
+    args: ["CS101", "Intro to CS"]
+    expectedResult:
+      id: 1
+      code: "CS101"
+
+  - methodName: "createCourse"
+    args: ["MA201", "Linear Algebra"]
+    expectedResult:
+      id: 2
+      code: "MA201"
+
+  - methodName: "enrollStudent"
+    args: [1, 1]
+    expectedResult: null
+
+  - methodName: "enrollStudent"
+    args: [1, 2]
+    expectedResult: null
+
+  - methodName: "enrollStudent"
+    args: [2, 1]
+    expectedResult: null
+
+  - methodName: "getCoursesForStudent"
+    args: [1]
+    expectedResult:
+      - id: 1
+        code: "CS101"
+      - id: 2
+        code: "MA201"
+
+  - methodName: "getStudentsForCourse"
+    args: [1]
+    expectedResult:
+      - id: 1
+        name: "Alice"
+      - id: 2
+        name: "Bob"

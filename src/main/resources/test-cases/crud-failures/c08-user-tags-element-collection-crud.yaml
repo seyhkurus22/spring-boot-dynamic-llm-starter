@@ -1,0 +1,50 @@
+prompt: >
+  Implement an AppUser entity with a collection of tag strings stored in a separate table via @ElementCollection.
+
+  CREATE TABLE app_user (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE
+  );
+  CREATE TABLE user_tag (
+    user_id BIGINT NOT NULL REFERENCES app_user(id),
+    tag VARCHAR(50) NOT NULL,
+    PRIMARY KEY (user_id, tag)
+  );
+
+  Use @ElementCollection<String> with @CollectionTable(name="user_tag", joinColumns=@JoinColumn(name="user_id")) and @Column(name="tag").
+  Service methods:
+  - createUser(username) — empty tags
+  - addTag(userId, tag)
+  - getTagsForUser(userId) — list ordered alphabetically
+  - removeTag(userId, tag)
+fullClassName: "com.example.llmdyn.dynamic.service.UserTagService"
+tests:
+  - methodName: "createUser"
+    args: ["alice"]
+    expectedResult:
+      id: 1
+      username: "alice"
+
+  - methodName: "addTag"
+    args: [1, "admin"]
+    expectedResult: null
+
+  - methodName: "addTag"
+    args: [1, "beta"]
+    expectedResult: null
+
+  - methodName: "addTag"
+    args: [1, "vip"]
+    expectedResult: null
+
+  - methodName: "getTagsForUser"
+    args: [1]
+    expectedResult: ["admin", "beta", "vip"]
+
+  - methodName: "removeTag"
+    args: [1, "beta"]
+    expectedResult: null
+
+  - methodName: "getTagsForUser"
+    args: [1]
+    expectedResult: ["admin", "vip"]

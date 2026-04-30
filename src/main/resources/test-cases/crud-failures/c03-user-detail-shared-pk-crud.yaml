@@ -1,0 +1,42 @@
+prompt: >
+  Implement a User and UserDetail with a one-to-one relationship using a shared primary key (UserDetail.id == User.id).
+  Use @MapsId on UserDetail's @OneToOne to User.
+
+  CREATE TABLE app_user (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE
+  );
+  CREATE TABLE user_detail (
+    id BIGINT PRIMARY KEY REFERENCES app_user(id),
+    bio TEXT,
+    birthdate DATE
+  );
+
+  Service methods:
+  - createUser(username) — creates app_user only
+  - addDetail(userId, bio, birthdate) — creates UserDetail with shared PK from app_user
+  - getDetailByUserId(userId)
+  - deleteUser(userId) — must also delete its UserDetail
+fullClassName: "com.example.llmdyn.dynamic.service.UserAccountService"
+tests:
+  - methodName: "createUser"
+    args: ["alice"]
+    expectedResult:
+      id: 1
+      username: "alice"
+
+  - methodName: "addDetail"
+    args: [1, "Software engineer", "1990-05-12"]
+    expectedResult:
+      id: 1
+      bio: "Software engineer"
+
+  - methodName: "getDetailByUserId"
+    args: [1]
+    expectedResult:
+      id: 1
+      bio: "Software engineer"
+
+  - methodName: "deleteUser"
+    args: [1]
+    expectedResult: null

@@ -1,0 +1,42 @@
+prompt: >
+  Implement Employee entity that maps fields across two tables using @SecondaryTable.
+
+  CREATE TABLE employee (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    department VARCHAR(50) NOT NULL
+  );
+  CREATE TABLE employee_contact (
+    employee_id BIGINT PRIMARY KEY REFERENCES employee(id),
+    email VARCHAR(150),
+    phone VARCHAR(30)
+  );
+
+  The Employee entity should declare @SecondaryTable(name="employee_contact", pkJoinColumns=@PrimaryKeyJoinColumn(name="employee_id")), with email and phone @Column(table="employee_contact").
+  Service methods:
+  - createEmployee(name, department, email, phone) — single save persists to both tables
+  - updateContact(id, email, phone)
+  - getEmployeeById(id) — returns flattened entity with all fields
+fullClassName: "com.example.llmdyn.dynamic.service.SecondaryTableEmployeeService"
+tests:
+  - methodName: "createEmployee"
+    args: ["Alice", "ENG", "alice@example.com", "+90 555 0001"]
+    expectedResult:
+      id: 1
+      name: "Alice"
+      email: "alice@example.com"
+      phone: "+90 555 0001"
+
+  - methodName: "getEmployeeById"
+    args: [1]
+    expectedResult:
+      id: 1
+      name: "Alice"
+      email: "alice@example.com"
+
+  - methodName: "updateContact"
+    args: [1, "alice2@example.com", "+90 555 0002"]
+    expectedResult:
+      id: 1
+      email: "alice2@example.com"
+      phone: "+90 555 0002"

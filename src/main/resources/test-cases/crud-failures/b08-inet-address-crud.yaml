@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity class for a table called \"audit_log\" CREATE TABLE audit_log ( id SERIAL PRIMARY KEY, action VARCHAR(50) NOT NULL, actor VARCHAR(100) NOT NULL, ip_address INET NOT NULL, occurred_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations. ip_address is a Postgres INET column."
+fullClassName: "com.example.llmdyn.dynamic.service.AuditLogService"
+tests:
+  - methodName: "createAuditLog"
+    args:
+      - action: "LOGIN"
+        actor: "alice"
+        ipAddress: "192.168.1.10"
+        occurredAt: "2026-04-30T22:00:00"
+    expectedResult:
+      id: 1
+      action: "LOGIN"
+      actor: "alice"
+
+  - methodName: "getAuditLogById"
+    args: [1]
+    expectedResult:
+      id: 1
+      action: "LOGIN"
+
+  - methodName: "deleteAuditLog"
+    args: [1]
+    expectedResult: null

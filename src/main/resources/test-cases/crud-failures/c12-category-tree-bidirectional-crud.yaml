@@ -1,0 +1,62 @@
+prompt: >
+  Implement a self-referential Category tree with bidirectional parent/children relationship.
+
+  CREATE TABLE category (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    parent_id BIGINT REFERENCES category(id)
+  );
+
+  Category entity has:
+  - @ManyToOne parent (lazy)
+  - @OneToMany(mappedBy="parent") children list
+
+  Service methods:
+  - createRootCategory(name)
+  - addChildCategory(parentId, name)
+  - getChildren(parentId) — list ordered by id ascending
+  - moveCategory(categoryId, newParentId) — re-parent
+  - getCategoryById(id)
+fullClassName: "com.example.llmdyn.dynamic.service.CategoryTreeService"
+tests:
+  - methodName: "createRootCategory"
+    args: ["Electronics"]
+    expectedResult:
+      id: 1
+      name: "Electronics"
+
+  - methodName: "addChildCategory"
+    args: [1, "Phones"]
+    expectedResult:
+      id: 2
+      name: "Phones"
+
+  - methodName: "addChildCategory"
+    args: [1, "Laptops"]
+    expectedResult:
+      id: 3
+      name: "Laptops"
+
+  - methodName: "addChildCategory"
+    args: [2, "Smartphones"]
+    expectedResult:
+      id: 4
+      name: "Smartphones"
+
+  - methodName: "getChildren"
+    args: [1]
+    expectedResult:
+      - id: 2
+        name: "Phones"
+      - id: 3
+        name: "Laptops"
+
+  - methodName: "moveCategory"
+    args: [4, 3]
+    expectedResult: null
+
+  - methodName: "getChildren"
+    args: [3]
+    expectedResult:
+      - id: 4
+        name: "Smartphones"

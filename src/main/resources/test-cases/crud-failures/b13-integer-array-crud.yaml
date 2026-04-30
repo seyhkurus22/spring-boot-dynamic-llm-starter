@@ -1,0 +1,21 @@
+prompt: "Write a JPA entity class for a table called \"poll\" CREATE TABLE poll ( id SERIAL PRIMARY KEY, question VARCHAR(500) NOT NULL, choices TEXT[] NOT NULL DEFAULT '{}', votes INTEGER[] NOT NULL DEFAULT '{}' ); and repository service and controller for crud operations. choices is TEXT[] mapping to List<String> and votes is INTEGER[] mapping to List<Integer> or int[]."
+fullClassName: "com.example.llmdyn.dynamic.service.PollService"
+tests:
+  - methodName: "createPoll"
+    args:
+      - question: "Favorite color?"
+        choices: ["red", "green", "blue"]
+        votes: [10, 5, 8]
+    expectedResult:
+      id: 1
+      question: "Favorite color?"
+
+  - methodName: "getPollById"
+    args: [1]
+    expectedResult:
+      id: 1
+      question: "Favorite color?"
+
+  - methodName: "deletePoll"
+    args: [1]
+    expectedResult: null

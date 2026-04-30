@@ -1,0 +1,47 @@
+prompt: "Write a JPA entity class for a table called \"sales_record\" CREATE TABLE sales_record ( id SERIAL PRIMARY KEY, region VARCHAR(50) NOT NULL, product VARCHAR(100) NOT NULL, amount NUMERIC(10,2) NOT NULL, sold_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations. Also implement a reporting method getMonthlyRevenue(year, month) that returns the total revenue summed by region for sales in the given year and month, ordered by region ascending."
+fullClassName: "com.example.llmdyn.dynamic.service.SalesRecordService"
+tests:
+  - methodName: "createSalesRecord"
+    args:
+      - region: "EU"
+        product: "Widget"
+        amount: 100.00
+        soldAt: "2026-04-15T10:00:00"
+    expectedResult:
+      id: 1
+      region: "EU"
+
+  - methodName: "createSalesRecord"
+    args:
+      - region: "EU"
+        product: "Gadget"
+        amount: 50.00
+        soldAt: "2026-04-20T11:00:00"
+    expectedResult:
+      id: 2
+
+  - methodName: "createSalesRecord"
+    args:
+      - region: "US"
+        product: "Widget"
+        amount: 200.00
+        soldAt: "2026-04-10T09:00:00"
+    expectedResult:
+      id: 3
+
+  - methodName: "createSalesRecord"
+    args:
+      - region: "EU"
+        product: "Widget"
+        amount: 999.00
+        soldAt: "2026-03-01T09:00:00"
+    expectedResult:
+      id: 4
+
+  - methodName: "getMonthlyRevenue"
+    args: [2026, 4]
+    expectedResult:
+      - region: "EU"
+        totalRevenue: 150.00
+      - region: "US"
+        totalRevenue: 200.00

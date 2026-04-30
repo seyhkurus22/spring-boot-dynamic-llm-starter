@@ -1,0 +1,45 @@
+prompt: >
+  Implement a Sale entity with an aggregation reporting method.
+
+  CREATE TABLE sale (
+    id SERIAL PRIMARY KEY,
+    product VARCHAR(150) NOT NULL,
+    region VARCHAR(50) NOT NULL,
+    amount NUMERIC(10,2) NOT NULL,
+    sale_date DATE NOT NULL
+  );
+
+  Service methods:
+  - createSale(product, region, amount, saleDate)
+  - getTotalsByRegion() — returns a list of maps (or DTOs) each having keys/fields { region, totalAmount } — sum of amount grouped by region, ordered by region ascending.
+fullClassName: "com.example.llmdyn.dynamic.service.SaleReportService"
+tests:
+  - methodName: "createSale"
+    args: ["Widget", "EU", 100.00, "2026-04-01"]
+    expectedResult:
+      id: 1
+
+  - methodName: "createSale"
+    args: ["Widget", "EU", 50.00, "2026-04-02"]
+    expectedResult:
+      id: 2
+
+  - methodName: "createSale"
+    args: ["Gadget", "US", 200.00, "2026-04-01"]
+    expectedResult:
+      id: 3
+
+  - methodName: "createSale"
+    args: ["Gizmo", "ASIA", 75.00, "2026-04-03"]
+    expectedResult:
+      id: 4
+
+  - methodName: "getTotalsByRegion"
+    args: []
+    expectedResult:
+      - region: "ASIA"
+        totalAmount: 75.00
+      - region: "EU"
+        totalAmount: 150.00
+      - region: "US"
+        totalAmount: 200.00

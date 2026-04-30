@@ -1,0 +1,28 @@
+prompt: "Write a JPA entity class for a table called \"customer_account\" CREATE TABLE customer_account ( id SERIAL PRIMARY KEY, email VARCHAR(150) NOT NULL UNIQUE, display_name VARCHAR(100) NOT NULL, created_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations. The signUp(email, displayName) method must create a new account if the email is free; if a row with that email already exists, it must NOT throw a database exception — instead it should return the existing account unchanged. Treat email comparison as case-insensitive."
+fullClassName: "com.example.llmdyn.dynamic.service.CustomerAccountService"
+tests:
+  - methodName: "signUp"
+    args: ["alice@example.com", "Alice"]
+    expectedResult:
+      id: 1
+      email: "alice@example.com"
+      displayName: "Alice"
+
+  - methodName: "signUp"
+    args: ["ALICE@example.com", "Alice Again"]
+    expectedResult:
+      id: 1
+      email: "alice@example.com"
+      displayName: "Alice"
+
+  - methodName: "signUp"
+    args: ["bob@example.com", "Bob"]
+    expectedResult:
+      id: 2
+      email: "bob@example.com"
+
+  - methodName: "getCustomerAccountById"
+    args: [1]
+    expectedResult:
+      id: 1
+      displayName: "Alice"

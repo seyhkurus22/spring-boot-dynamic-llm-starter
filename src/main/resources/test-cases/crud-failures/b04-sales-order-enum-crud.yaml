@@ -1,0 +1,47 @@
+prompt: >
+  Write JPA entity, repository, service, and controller for a sales order with a Postgres ENUM type for status.
+
+  SQL reference:
+  CREATE TYPE order_status AS ENUM ('PENDING','PAID','SHIPPED','DELIVERED','CANCELLED');
+  CREATE TABLE sales_order (
+    id SERIAL PRIMARY KEY,
+    customer_name VARCHAR(255) NOT NULL,
+    total NUMERIC(10,2) NOT NULL,
+    status order_status NOT NULL DEFAULT 'PENDING',
+    placed_at TIMESTAMP NOT NULL
+  );
+
+  Map status to a Java enum and persist it correctly against the Postgres ENUM type.
+fullClassName: "com.example.llmdyn.dynamic.service.SalesOrderService"
+tests:
+  - methodName: "createSalesOrder"
+    args:
+      - customerName: "Bob"
+        total: 99.99
+        status: "PENDING"
+        placedAt: "2026-04-30T11:00:00"
+    expectedResult:
+      id: 1
+      customerName: "Bob"
+      status: "PENDING"
+
+  - methodName: "updateSalesOrder"
+    args:
+      - 1
+      - customerName: "Bob"
+        total: 99.99
+        status: "SHIPPED"
+        placedAt: "2026-04-30T11:00:00"
+    expectedResult:
+      id: 1
+      status: "SHIPPED"
+
+  - methodName: "getSalesOrderById"
+    args: [1]
+    expectedResult:
+      id: 1
+      status: "SHIPPED"
+
+  - methodName: "deleteSalesOrder"
+    args: [1]
+    expectedResult: null

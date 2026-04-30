@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity class for a table called \"job_run\" CREATE TABLE job_run ( id SERIAL PRIMARY KEY, job_name VARCHAR(150) NOT NULL, started_at TIMESTAMP NOT NULL, duration INTERVAL NOT NULL, exit_code INTEGER NOT NULL ); and repository service and controller for crud operations. duration is a Postgres INTERVAL that should map to java.time.Duration."
+fullClassName: "com.example.llmdyn.dynamic.service.JobRunService"
+tests:
+  - methodName: "createJobRun"
+    args:
+      - jobName: "nightly-build"
+        startedAt: "2026-04-30T02:00:00"
+        duration: "PT1H30M"
+        exitCode: 0
+    expectedResult:
+      id: 1
+      jobName: "nightly-build"
+      exitCode: 0
+
+  - methodName: "getJobRunById"
+    args: [1]
+    expectedResult:
+      id: 1
+      jobName: "nightly-build"
+
+  - methodName: "deleteJobRun"
+    args: [1]
+    expectedResult: null

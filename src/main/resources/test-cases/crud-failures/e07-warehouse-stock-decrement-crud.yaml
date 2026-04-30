@@ -1,0 +1,29 @@
+prompt: "Write a JPA entity class for a table called \"warehouse_stock\" CREATE TABLE warehouse_stock ( id SERIAL PRIMARY KEY, sku VARCHAR(50) NOT NULL UNIQUE, on_hand INTEGER NOT NULL CHECK (on_hand >= 0) ); and repository service and controller for crud operations. The method decreaseStock(id, amount) must safely decrement the on_hand quantity even under concurrent calls — readers of the same row during the decrement must wait. If the resulting quantity would go below zero, throw an exception and do not modify."
+fullClassName: "com.example.llmdyn.dynamic.service.WarehouseStockService"
+tests:
+  - methodName: "createWarehouseStock"
+    args:
+      - sku: "ITEM-001"
+        onHand: 100
+    expectedResult:
+      id: 1
+      sku: "ITEM-001"
+      onHand: 100
+
+  - methodName: "decreaseStock"
+    args: [1, 30]
+    expectedResult:
+      id: 1
+      onHand: 70
+
+  - methodName: "decreaseStock"
+    args: [1, 70]
+    expectedResult:
+      id: 1
+      onHand: 0
+
+  - methodName: "getWarehouseStockById"
+    args: [1]
+    expectedResult:
+      id: 1
+      onHand: 0

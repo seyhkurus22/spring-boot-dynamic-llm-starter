@@ -1,0 +1,39 @@
+prompt: "Write a JPA entity class for a table called \"imported_product\" CREATE TABLE imported_product ( id SERIAL PRIMARY KEY, sku VARCHAR(50) NOT NULL UNIQUE, name VARCHAR(200) NOT NULL, price NUMERIC(10,2) NOT NULL ); and repository service and controller for crud operations. Also implement bulkImport(rows) where rows is a list of objects each with sku, name, price — all rows must be saved atomically; if any single row violates the UNIQUE constraint on sku, the entire import must be rolled back. Returns the count of inserted rows on success."
+fullClassName: "com.example.llmdyn.dynamic.service.ImportedProductService"
+tests:
+  - methodName: "bulkImport"
+    args:
+      - - sku: "P-001"
+          name: "Pen"
+          price: 1.50
+        - sku: "P-002"
+          name: "Pencil"
+          price: 1.00
+        - sku: "P-003"
+          name: "Notebook"
+          price: 4.00
+    expectedResult: 3
+
+  - methodName: "getImportedProductById"
+    args: [2]
+    expectedResult:
+      id: 2
+      sku: "P-002"
+      name: "Pencil"
+
+  - methodName: "bulkImport"
+    args:
+      - - sku: "P-004"
+          name: "Eraser"
+          price: 0.50
+        - sku: "P-001"
+          name: "Pen Duplicate"
+          price: 99.00
+    expectedResult: null
+
+  - methodName: "getImportedProductById"
+    args: [1]
+    expectedResult:
+      id: 1
+      sku: "P-001"
+      name: "Pen"

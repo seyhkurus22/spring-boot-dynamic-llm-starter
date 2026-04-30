@@ -1,0 +1,36 @@
+prompt: "Write a JPA entity class for a table called \"user_profile\" CREATE TABLE user_profile ( id SERIAL PRIMARY KEY, username VARCHAR(50) NOT NULL UNIQUE, display_name VARCHAR(100), preferences JSONB ); and repository service and controller for crud operations. preferences is a Postgres JSONB column that maps to a Map<String,Object> in Java."
+fullClassName: "com.example.llmdyn.dynamic.service.UserProfileService"
+tests:
+  - methodName: "createUserProfile"
+    args:
+      - username: "alice"
+        displayName: "Alice in Wonderland"
+        preferences:
+          theme: "dark"
+          notifications: true
+    expectedResult:
+      id: 1
+      username: "alice"
+      displayName: "Alice in Wonderland"
+
+  - methodName: "getUserProfileById"
+    args: [1]
+    expectedResult:
+      id: 1
+      username: "alice"
+
+  - methodName: "updateUserProfile"
+    args:
+      - 1
+      - username: "alice"
+        displayName: "Alice Updated"
+        preferences:
+          theme: "light"
+          notifications: false
+    expectedResult:
+      id: 1
+      displayName: "Alice Updated"
+
+  - methodName: "deleteUserProfile"
+    args: [1]
+    expectedResult: null

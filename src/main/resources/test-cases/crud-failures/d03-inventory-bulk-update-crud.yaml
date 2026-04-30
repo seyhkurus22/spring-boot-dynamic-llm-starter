@@ -1,0 +1,55 @@
+prompt: >
+  Implement Inventory entity with a bulk update method.
+
+  CREATE TABLE inventory (
+    id SERIAL PRIMARY KEY,
+    sku VARCHAR(50) NOT NULL UNIQUE,
+    category VARCHAR(50) NOT NULL,
+    price NUMERIC(10,2) NOT NULL
+  );
+
+  Service methods:
+  - createInventory(sku, category, price)
+  - bulkApplyDiscount(category, percent) — multiplies price by (1 - percent/100) for ALL rows in given category. Must be a single bulk SQL UPDATE via @Modifying @Query (not load-and-save in a loop). Returns number of updated rows as int.
+  - getInventoryById(id)
+fullClassName: "com.example.llmdyn.dynamic.service.InventoryBulkService"
+tests:
+  - methodName: "createInventory"
+    args: ["A-1", "shoes", 100.00]
+    expectedResult:
+      id: 1
+      price: 100.00
+
+  - methodName: "createInventory"
+    args: ["A-2", "shoes", 200.00]
+    expectedResult:
+      id: 2
+      price: 200.00
+
+  - methodName: "createInventory"
+    args: ["B-1", "shirts", 50.00]
+    expectedResult:
+      id: 3
+      price: 50.00
+
+  - methodName: "bulkApplyDiscount"
+    args: ["shoes", 10]
+    expectedResult: 2
+
+  - methodName: "getInventoryById"
+    args: [1]
+    expectedResult:
+      id: 1
+      price: 90.00
+
+  - methodName: "getInventoryById"
+    args: [2]
+    expectedResult:
+      id: 2
+      price: 180.00
+
+  - methodName: "getInventoryById"
+    args: [3]
+    expectedResult:
+      id: 3
+      price: 50.00

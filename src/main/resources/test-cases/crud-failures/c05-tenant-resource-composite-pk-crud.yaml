@@ -1,0 +1,62 @@
+prompt: >
+  Implement multi-tenant resource entity with a composite primary key (tenant_id, resource_key).
+
+  CREATE TABLE tenant (
+    id BIGINT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL
+  );
+  CREATE TABLE tenant_resource (
+    tenant_id BIGINT NOT NULL REFERENCES tenant(id),
+    resource_key VARCHAR(100) NOT NULL,
+    value TEXT NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    PRIMARY KEY (tenant_id, resource_key)
+  );
+
+  Use @IdClass or @EmbeddedId for the composite primary key on TenantResource.
+  Service methods:
+  - createTenant(id, name)
+  - createOrUpdateResource(tenantId, key, value) — upsert: insert if absent, update value+updatedAt if present
+  - getResource(tenantId, key)
+  - listResourcesForTenant(tenantId) — ordered by resource_key ascending
+fullClassName: "com.example.llmdyn.dynamic.service.TenantResourceService"
+tests:
+  - methodName: "createTenant"
+    args: [10, "AcmeCorp"]
+    expectedResult:
+      id: 10
+      name: "AcmeCorp"
+
+  - methodName: "createOrUpdateResource"
+    args: [10, "feature.darkmode", "true"]
+    expectedResult:
+      tenantId: 10
+      resourceKey: "feature.darkmode"
+      value: "true"
+
+  - methodName: "createOrUpdateResource"
+    args: [10, "feature.beta", "enabled"]
+    expectedResult:
+      tenantId: 10
+      resourceKey: "feature.beta"
+      value: "enabled"
+
+  - methodName: "getResource"
+    args: [10, "feature.darkmode"]
+    expectedResult:
+      tenantId: 10
+      value: "true"
+
+  - methodName: "createOrUpdateResource"
+    args: [10, "feature.darkmode", "false"]
+    expectedResult:
+      tenantId: 10
+      value: "false"
+
+  - methodName: "listResourcesForTenant"
+    args: [10]
+    expectedResult:
+      - tenantId: 10
+        resourceKey: "feature.beta"
+      - tenantId: 10
+        resourceKey: "feature.darkmode"

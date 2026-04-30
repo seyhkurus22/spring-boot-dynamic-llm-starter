@@ -1,0 +1,52 @@
+prompt: "Write a JPA entity class for a table called \"shop_order\" CREATE TABLE shop_order ( id SERIAL PRIMARY KEY, customer VARCHAR(150) NOT NULL, status VARCHAR(20) NOT NULL, total NUMERIC(10,2) NOT NULL, placed_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations. Also implement listOrdersSorted(primarySortField, primaryAsc, secondarySortField, secondaryAsc) that returns all orders sorted by two fields, each with its own direction."
+fullClassName: "com.example.llmdyn.dynamic.service.SortableOrderService"
+tests:
+  - methodName: "createShopOrder"
+    args:
+      - customer: "Alice"
+        status: "PAID"
+        total: 100.00
+        placedAt: "2026-04-30T10:00:00"
+    expectedResult:
+      id: 1
+
+  - methodName: "createShopOrder"
+    args:
+      - customer: "Bob"
+        status: "PENDING"
+        total: 200.00
+        placedAt: "2026-04-30T11:00:00"
+    expectedResult:
+      id: 2
+
+  - methodName: "createShopOrder"
+    args:
+      - customer: "Alice"
+        status: "PENDING"
+        total: 50.00
+        placedAt: "2026-04-30T12:00:00"
+    expectedResult:
+      id: 3
+
+  - methodName: "listOrdersSorted"
+    args: ["status", true, "total", false]
+    expectedResult:
+      - id: 2
+        status: "PENDING"
+        total: 200.00
+      - id: 3
+        status: "PENDING"
+        total: 50.00
+      - id: 1
+        status: "PAID"
+        total: 100.00
+
+  - methodName: "listOrdersSorted"
+    args: ["customer", true, "placedAt", true]
+    expectedResult:
+      - customer: "Alice"
+        id: 1
+      - customer: "Alice"
+        id: 3
+      - customer: "Bob"
+        id: 2

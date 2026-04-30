@@ -1,0 +1,45 @@
+prompt: >
+  Implement an AppUser entity where email must always be stored lowercase and is unique.
+
+  CREATE TABLE app_user (
+    id SERIAL PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    full_name VARCHAR(150) NOT NULL
+  );
+
+  Service methods:
+  - createUser(email, fullName) — email MUST be lowercased (trim + toLowerCase) before persisting. Returns the saved user.
+  - findByEmail(email) — input email MUST be lowercased before querying so case-insensitive lookup works.
+  - getUserById(id)
+fullClassName: "com.example.llmdyn.dynamic.service.AppUserService"
+tests:
+  - methodName: "createUser"
+    args: ["Alice@Example.COM", "Alice"]
+    expectedResult:
+      id: 1
+      email: "alice@example.com"
+      fullName: "Alice"
+
+  - methodName: "createUser"
+    args: ["BOB@example.com", "Bob"]
+    expectedResult:
+      id: 2
+      email: "bob@example.com"
+
+  - methodName: "findByEmail"
+    args: ["ALICE@example.com"]
+    expectedResult:
+      id: 1
+      email: "alice@example.com"
+
+  - methodName: "findByEmail"
+    args: ["bob@EXAMPLE.com"]
+    expectedResult:
+      id: 2
+      email: "bob@example.com"
+
+  - methodName: "getUserById"
+    args: [1]
+    expectedResult:
+      id: 1
+      email: "alice@example.com"

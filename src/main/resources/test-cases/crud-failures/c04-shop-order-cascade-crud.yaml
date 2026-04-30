@@ -1,0 +1,62 @@
+prompt: >
+  Implement Order and OrderLine with a bidirectional one-to-many relationship.
+  Saving an Order with lines must cascade-persist the lines.
+  Removing a line from order.getLines() must orphan-remove it from DB.
+
+  CREATE TABLE shop_order (
+    id SERIAL PRIMARY KEY,
+    customer_name VARCHAR(150) NOT NULL,
+    placed_at TIMESTAMP NOT NULL
+  );
+  CREATE TABLE order_line (
+    id SERIAL PRIMARY KEY,
+    order_id BIGINT NOT NULL REFERENCES shop_order(id) ON DELETE CASCADE,
+    product VARCHAR(150) NOT NULL,
+    quantity INTEGER NOT NULL,
+    unit_price NUMERIC(10,2) NOT NULL
+  );
+
+  Use cascade=ALL and orphanRemoval=true on the OneToMany side.
+  Service methods:
+  - createOrder(customerName, placedAt) — creates an empty order, returns it
+  - addLine(orderId, product, quantity, unitPrice) — adds line to order, returns line
+  - removeLine(orderId, lineId) — removes line via collection (orphan removal), returns null
+  - getOrderById(orderId) — returns order
+  - countLinesForOrder(orderId) — returns long
+  - deleteOrder(orderId) — cascade deletes lines, returns null
+fullClassName: "com.example.llmdyn.dynamic.service.ShopOrderService"
+tests:
+  - methodName: "createOrder"
+    args: ["Alice", "2026-04-30T10:00:00"]
+    expectedResult:
+      id: 1
+      customerName: "Alice"
+
+  - methodName: "addLine"
+    args: [1, "Pen", 5, 1.50]
+    expectedResult:
+      id: 1
+      product: "Pen"
+      quantity: 5
+
+  - methodName: "addLine"
+    args: [1, "Notebook", 2, 4.00]
+    expectedResult:
+      id: 2
+      product: "Notebook"
+
+  - methodName: "countLinesForOrder"
+    args: [1]
+    expectedResult: 2
+
+  - methodName: "removeLine"
+    args: [1, 1]
+    expectedResult: null
+
+  - methodName: "countLinesForOrder"
+    args: [1]
+    expectedResult: 1
+
+  - methodName: "deleteOrder"
+    args: [1]
+    expectedResult: null

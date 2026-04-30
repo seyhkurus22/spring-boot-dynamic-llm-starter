@@ -1,0 +1,53 @@
+prompt: >
+  Implement a Product entity with a flexible search method that accepts multiple optional filters.
+
+  CREATE TABLE product (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    category VARCHAR(100) NOT NULL,
+    price NUMERIC(10,2) NOT NULL,
+    in_stock BOOLEAN NOT NULL
+  );
+
+  Service methods:
+  - createProduct(name, category, price, inStock)
+  - searchProducts(nameContains, category, minPrice, maxPrice, inStockOnly) — every parameter is optional (null means do not filter on it). Combine filters with AND. Use Specification or dynamic JPQL/Criteria, NOT a static @Query. Return list ordered by id ascending.
+fullClassName: "com.example.llmdyn.dynamic.service.ProductSearchService"
+tests:
+  - methodName: "createProduct"
+    args: ["Laptop", "electronics", 1200.00, true]
+    expectedResult:
+      id: 1
+      name: "Laptop"
+
+  - methodName: "createProduct"
+    args: ["Phone", "electronics", 800.00, true]
+    expectedResult:
+      id: 2
+      name: "Phone"
+
+  - methodName: "createProduct"
+    args: ["Book", "media", 20.00, false]
+    expectedResult:
+      id: 3
+      name: "Book"
+
+  - methodName: "searchProducts"
+    args: [null, "electronics", null, null, true]
+    expectedResult:
+      - id: 1
+        name: "Laptop"
+      - id: 2
+        name: "Phone"
+
+  - methodName: "searchProducts"
+    args: [null, null, 100.00, 1000.00, null]
+    expectedResult:
+      - id: 2
+        name: "Phone"
+
+  - methodName: "searchProducts"
+    args: ["oo", null, null, null, null]
+    expectedResult:
+      - id: 3
+        name: "Book"
