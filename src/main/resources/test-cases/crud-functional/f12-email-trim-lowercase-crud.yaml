@@ -1,0 +1,22 @@
+prompt: "Write a JPA entity class for a table called \"contact\" CREATE TABLE contact ( id SERIAL PRIMARY KEY, email VARCHAR(150) NOT NULL UNIQUE, name VARCHAR(150) NOT NULL ); and repository service and controller for crud operations. Email must be normalized before persisting: trim leading/trailing whitespace AND convert to lowercase. The original input may contain capitals or surrounding spaces."
+fullClassName: "com.example.llmdyn.dynamic.service.ContactService"
+tests:
+  - methodName: "createContact"
+    args:
+      - email: "  Alice@Example.COM  "
+        name: "Alice"
+    expectedResult:
+      id: 1
+      email: "alice@example.com"
+  - methodName: "createContact"
+    args:
+      - email: "BOB@x.com"
+        name: "Bob"
+    expectedResult:
+      id: 2
+      email: "bob@x.com"
+  - methodName: "getContactById"
+    args: [1]
+    expectedResult:
+      id: 1
+      email: "alice@example.com"

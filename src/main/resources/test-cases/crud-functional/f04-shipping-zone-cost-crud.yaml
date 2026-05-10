@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity class for a table called \"shipping_quote\" CREATE TABLE shipping_quote ( id SERIAL PRIMARY KEY, distance_km INTEGER NOT NULL, weight_kg INTEGER NOT NULL, cost NUMERIC(10,2) NOT NULL ); and repository service and controller for crud operations. Also implement quote(distanceKm, weightKg). Cost rule: distanceKm in [0, 50] is zone A (5.00 base), (50, 200] is zone B (12.00 base), (200, 1000] is zone C (25.00 base), > 1000 throws an exception. Add 0.50 per kg above 5kg (first 5kg free)."
+fullClassName: "com.example.llmdyn.dynamic.service.ShippingQuoteService"
+tests:
+  - methodName: "quote"
+    args: [50, 5]
+    expectedResult:
+      id: 1
+      cost: 5.00
+  - methodName: "quote"
+    args: [51, 5]
+    expectedResult:
+      id: 2
+      cost: 12.00
+  - methodName: "quote"
+    args: [200, 8]
+    expectedResult:
+      id: 3
+      cost: 13.50
+  - methodName: "quote"
+    args: [1000, 0]
+    expectedResult:
+      id: 4
+      cost: 25.00

@@ -1,0 +1,32 @@
+prompt: "Write a JPA entity class for a table called \"note\" CREATE TABLE note ( id SERIAL PRIMARY KEY, body TEXT NOT NULL, deleted BOOLEAN NOT NULL DEFAULT FALSE ); and repository service and controller for crud operations. Implement softDelete(id) which sets deleted=true but does NOT remove the row. listActive() returns rows with deleted=false. listAll() returns ALL rows. getNoteById(id) returns rows ONLY if they are not deleted; soft-deleted rows return null from this method."
+fullClassName: "com.example.llmdyn.dynamic.service.NoteService"
+tests:
+  - methodName: "createNote"
+    args:
+      - body: "first"
+    expectedResult:
+      id: 1
+      deleted: false
+  - methodName: "createNote"
+    args:
+      - body: "second"
+    expectedResult:
+      id: 2
+  - methodName: "softDelete"
+    args: [1]
+    expectedResult: null
+  - methodName: "getNoteById"
+    args: [1]
+    expectedResult: null
+  - methodName: "listActive"
+    args: []
+    expectedResult:
+      - id: 2
+        body: "second"
+  - methodName: "listAll"
+    args: []
+    expectedResult:
+      - id: 1
+        deleted: true
+      - id: 2
+        deleted: false

@@ -1,0 +1,35 @@
+prompt: "Write JPA entities for tables: CREATE TABLE goods ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL ); CREATE TABLE shop_purchase ( id SERIAL PRIMARY KEY, buyer VARCHAR(100) NOT NULL ); CREATE TABLE purchase_line ( id SERIAL PRIMARY KEY, purchase_id BIGINT NOT NULL REFERENCES shop_purchase(id) ON DELETE CASCADE, goods_id BIGINT NOT NULL REFERENCES goods(id), quantity INTEGER NOT NULL ); plus repositories and a service. Deleting a purchase MUST cascade-delete its purchase_lines but MUST NOT delete the referenced goods (they are reusable). Service: createGoods(name), createPurchase(buyer), addLine(purchaseId, goodsId, quantity), deletePurchase(id), countGoods(), countLines(), countPurchases()."
+fullClassName: "com.example.llmdyn.dynamic.service.PurchaseLineService"
+tests:
+  - methodName: "createGoods"
+    args: ["Pen"]
+    expectedResult:
+      id: 1
+  - methodName: "createGoods"
+    args: ["Notebook"]
+    expectedResult:
+      id: 2
+  - methodName: "createPurchase"
+    args: ["Alice"]
+    expectedResult:
+      id: 1
+  - methodName: "addLine"
+    args: [1, 1, 5]
+    expectedResult:
+      id: 1
+  - methodName: "addLine"
+    args: [1, 2, 2]
+    expectedResult:
+      id: 2
+  - methodName: "deletePurchase"
+    args: [1]
+    expectedResult: null
+  - methodName: "countGoods"
+    args: []
+    expectedResult: 2
+  - methodName: "countLines"
+    args: []
+    expectedResult: 0
+  - methodName: "countPurchases"
+    args: []
+    expectedResult: 0

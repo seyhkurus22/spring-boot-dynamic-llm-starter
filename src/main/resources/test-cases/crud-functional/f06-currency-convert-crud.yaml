@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity class for a table called \"fx_conversion\" CREATE TABLE fx_conversion ( id SERIAL PRIMARY KEY, amount NUMERIC(14,4) NOT NULL, from_ccy CHAR(3) NOT NULL, to_ccy CHAR(3) NOT NULL, rate NUMERIC(18,8) NOT NULL, converted NUMERIC(14,2) NOT NULL ); and repository service and controller for crud operations. Also implement convert(amount, fromCcy, toCcy, rate). The converted amount must be rounded HALF_UP to 2 decimal places. The intermediate multiplication amount * rate must not lose precision (use BigDecimal multiplication, not double)."
+fullClassName: "com.example.llmdyn.dynamic.service.FxConversionService"
+tests:
+  - methodName: "convert"
+    args: [100.0000, "USD", "TRY", 38.51234567]
+    expectedResult:
+      id: 1
+      converted: 3851.23
+  - methodName: "convert"
+    args: [0.1000, "BTC", "USD", 67890.12345678]
+    expectedResult:
+      id: 2
+      converted: 6789.01
+  - methodName: "convert"
+    args: [1.0000, "EUR", "USD", 1.085]
+    expectedResult:
+      id: 3
+      converted: 1.09

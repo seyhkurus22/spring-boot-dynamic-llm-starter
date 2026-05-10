@@ -1,0 +1,16 @@
+prompt: "Write a JPA entity class for a table called \"all_day_event\" CREATE TABLE all_day_event ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, on_date DATE NOT NULL, starts_at TIMESTAMP NOT NULL, ends_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations. Implement createAllDay(name, onDate). starts_at must be the given date at 00:00:00, ends_at must be MIDNIGHT OF THE NEXT DAY (00:00:00 of onDate+1), so the duration is exactly 24 hours and ends_at is exclusive."
+fullClassName: "com.example.llmdyn.dynamic.service.AllDayEventService"
+tests:
+  - methodName: "createAllDay"
+    args: ["Holiday", "2026-05-01"]
+    expectedResult:
+      id: 1
+      onDate: "2026-05-01"
+      startsAt: "2026-05-01T00:00:00"
+      endsAt: "2026-05-02T00:00:00"
+  - methodName: "createAllDay"
+    args: ["NewYear", "2025-12-31"]
+    expectedResult:
+      id: 2
+      startsAt: "2025-12-31T00:00:00"
+      endsAt: "2026-01-01T00:00:00"

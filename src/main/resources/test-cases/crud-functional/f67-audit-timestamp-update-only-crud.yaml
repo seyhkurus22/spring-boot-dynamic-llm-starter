@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity class for a table called \"audited_record\" CREATE TABLE audited_record ( id SERIAL PRIMARY KEY, label VARCHAR(150) NOT NULL, created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP ); and repository service and controller for crud operations. created_at is set on insert and NEVER changed. updated_at is null on insert and is set/refreshed only on subsequent updates. Implement createAuditedRecord(label, atTimestamp) and renameLabel(id, newLabel, atTimestamp)."
+fullClassName: "com.example.llmdyn.dynamic.service.AuditedRecordService"
+tests:
+  - methodName: "createAuditedRecord"
+    args: ["A", "2026-05-01T10:00:00"]
+    expectedResult:
+      id: 1
+      label: "A"
+      createdAt: "2026-05-01T10:00:00"
+      updatedAt: null
+  - methodName: "renameLabel"
+    args: [1, "A2", "2026-05-02T11:00:00"]
+    expectedResult:
+      id: 1
+      label: "A2"
+      createdAt: "2026-05-01T10:00:00"
+      updatedAt: "2026-05-02T11:00:00"
+  - methodName: "renameLabel"
+    args: [1, "A3", "2026-05-03T12:00:00"]
+    expectedResult:
+      id: 1
+      createdAt: "2026-05-01T10:00:00"
+      updatedAt: "2026-05-03T12:00:00"

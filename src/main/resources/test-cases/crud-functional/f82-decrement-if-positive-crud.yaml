@@ -1,0 +1,22 @@
+prompt: "Write a JPA entity for: CREATE TABLE quota ( id SERIAL PRIMARY KEY, owner VARCHAR(50) NOT NULL UNIQUE, remaining INTEGER NOT NULL ); plus repository and service. Implement consume(owner). Atomically decrement remaining by 1 ONLY if it is currently > 0. Returns the new value if decremented, or -1 if it was already 0 (no change). Must use a single conditional UPDATE."
+fullClassName: "com.example.llmdyn.dynamic.service.QuotaService"
+tests:
+  - methodName: "createQuota"
+    args:
+      - owner: "alice"
+        remaining: 2
+    expectedResult:
+      id: 1
+  - methodName: "consume"
+    args: ["alice"]
+    expectedResult: 1
+  - methodName: "consume"
+    args: ["alice"]
+    expectedResult: 0
+  - methodName: "consume"
+    args: ["alice"]
+    expectedResult: -1
+  - methodName: "getQuotaById"
+    args: [1]
+    expectedResult:
+      remaining: 0

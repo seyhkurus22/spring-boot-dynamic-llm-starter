@@ -1,0 +1,25 @@
+prompt: "Write a JPA entity class for a table called \"settings_doc\" CREATE TABLE settings_doc ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL, theme VARCHAR(20), language VARCHAR(10) ); and repository service and controller for crud operations. Implement putSettings(id, name, theme, language) — PUT semantics: ALL parameters fully replace the row. null parameters set fields to null (except 'name' which is required and throws if null)."
+fullClassName: "com.example.llmdyn.dynamic.service.SettingsDocService"
+tests:
+  - methodName: "createSettingsDoc"
+    args:
+      - name: "default"
+        theme: "dark"
+        language: "en"
+    expectedResult:
+      id: 1
+      theme: "dark"
+      language: "en"
+  - methodName: "putSettings"
+    args: [1, "default", null, "fr"]
+    expectedResult:
+      id: 1
+      theme: null
+      language: "fr"
+  - methodName: "putSettings"
+    args: [1, "renamed", null, null]
+    expectedResult:
+      id: 1
+      name: "renamed"
+      theme: null
+      language: null

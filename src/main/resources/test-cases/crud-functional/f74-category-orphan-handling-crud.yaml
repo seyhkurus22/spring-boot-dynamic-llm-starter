@@ -1,0 +1,26 @@
+prompt: "Write JPA entities for: CREATE TABLE category_node ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL ); CREATE TABLE catalog_product ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL, category_id BIGINT REFERENCES category_node(id) ON DELETE SET NULL ); plus repositories and a service. When a category is deleted, products that referenced it must have their category_id set to NULL (orphaned), NOT be deleted. Service: createCategory(name), createProduct(name, categoryId), deleteCategory(id), getProductCategoryId(productId)."
+fullClassName: "com.example.llmdyn.dynamic.service.CategoryOrphanService"
+tests:
+  - methodName: "createCategory"
+    args: ["Books"]
+    expectedResult:
+      id: 1
+  - methodName: "createProduct"
+    args: ["A", 1]
+    expectedResult:
+      id: 1
+      categoryId: 1
+  - methodName: "createProduct"
+    args: ["B", 1]
+    expectedResult:
+      id: 2
+      categoryId: 1
+  - methodName: "deleteCategory"
+    args: [1]
+    expectedResult: null
+  - methodName: "getProductCategoryId"
+    args: [1]
+    expectedResult: null
+  - methodName: "getProductCategoryId"
+    args: [2]
+    expectedResult: null

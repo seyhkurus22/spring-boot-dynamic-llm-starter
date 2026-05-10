@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity class for a table called \"upload\" CREATE TABLE upload ( id SERIAL PRIMARY KEY, filename VARCHAR(255) NOT NULL, size_bytes BIGINT NOT NULL ); and repository service and controller for crud operations. Implement saveUpload(filename, sizeBytes). Allowed extensions (case-insensitive, by last dot): jpg, jpeg, png, pdf. Reject otherwise. Files without an extension are rejected. Stored filename preserves original casing."
+fullClassName: "com.example.llmdyn.dynamic.service.UploadService"
+tests:
+  - methodName: "saveUpload"
+    args: ["photo.JPG", 1024]
+    expectedResult:
+      id: 1
+      filename: "photo.JPG"
+  - methodName: "saveUpload"
+    args: ["report.pdf", 2048]
+    expectedResult:
+      id: 2
+      filename: "report.pdf"
+  - methodName: "saveUpload"
+    args: ["my.cool.image.png", 512]
+    expectedResult:
+      id: 3
+      filename: "my.cool.image.png"

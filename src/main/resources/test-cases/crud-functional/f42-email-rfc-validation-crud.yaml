@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity class for a table called \"newsletter\" CREATE TABLE newsletter ( id SERIAL PRIMARY KEY, email VARCHAR(150) NOT NULL UNIQUE ); and repository service and controller for crud operations. Implement subscribe(email). The email must contain exactly one '@' separating a non-empty local part from a domain part containing at least one '.', no whitespace, and the domain top-level part must be at least 2 characters. Stored lowercased and trimmed. Invalid emails throw."
+fullClassName: "com.example.llmdyn.dynamic.service.NewsletterService"
+tests:
+  - methodName: "subscribe"
+    args: ["alice@example.com"]
+    expectedResult:
+      id: 1
+      email: "alice@example.com"
+  - methodName: "subscribe"
+    args: [" Bob@Example.CO "]
+    expectedResult:
+      id: 2
+      email: "bob@example.co"
+  - methodName: "subscribe"
+    args: ["foo@bar.museum"]
+    expectedResult:
+      id: 3
+      email: "foo@bar.museum"

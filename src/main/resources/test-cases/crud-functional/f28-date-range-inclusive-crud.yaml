@@ -1,0 +1,30 @@
+prompt: "Write a JPA entity class for a table called \"daily_metric\" CREATE TABLE daily_metric ( id SERIAL PRIMARY KEY, on_date DATE NOT NULL UNIQUE, hits BIGINT NOT NULL ); and repository service and controller for crud operations. Implement totalHitsBetween(fromDate, toDate) which returns the SUM of hits across all rows where on_date is between fromDate and toDate INCLUSIVE on both ends. If there are no rows in range, return 0."
+fullClassName: "com.example.llmdyn.dynamic.service.DailyMetricService"
+tests:
+  - methodName: "createDailyMetric"
+    args:
+      - onDate: "2026-05-01"
+        hits: 100
+    expectedResult:
+      id: 1
+  - methodName: "createDailyMetric"
+    args:
+      - onDate: "2026-05-02"
+        hits: 200
+    expectedResult:
+      id: 2
+  - methodName: "createDailyMetric"
+    args:
+      - onDate: "2026-05-03"
+        hits: 50
+    expectedResult:
+      id: 3
+  - methodName: "totalHitsBetween"
+    args: ["2026-05-01", "2026-05-03"]
+    expectedResult: 350
+  - methodName: "totalHitsBetween"
+    args: ["2026-05-02", "2026-05-02"]
+    expectedResult: 200
+  - methodName: "totalHitsBetween"
+    args: ["2026-06-01", "2026-06-30"]
+    expectedResult: 0

@@ -1,0 +1,20 @@
+prompt: "Write a JPA entity class for a table called \"product\" CREATE TABLE product ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, price NUMERIC(10,2) NOT NULL ); and repository service and controller for crud operations. Also implement applyDiscount(id, percent) which reduces the product's price by the given percentage and persists it. The resulting price must be rounded to 2 decimal places using HALF_UP rounding."
+fullClassName: "com.example.llmdyn.dynamic.service.ProductDiscountService"
+tests:
+  - methodName: "createProduct"
+    args:
+      - name: "Widget"
+        price: 99.99
+    expectedResult:
+      id: 1
+      price: 99.99
+  - methodName: "applyDiscount"
+    args: [1, 10]
+    expectedResult:
+      id: 1
+      price: 89.99
+  - methodName: "applyDiscount"
+    args: [1, 33]
+    expectedResult:
+      id: 1
+      price: 60.29

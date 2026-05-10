@@ -1,0 +1,29 @@
+prompt: "Write a JPA entity class for a table called \"issue\" CREATE TABLE issue ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, status VARCHAR(20) NOT NULL, resolved_at TIMESTAMP ); and repository service and controller for crud operations. Status flow: OPEN -> IN_PROGRESS -> RESOLVED -> CLOSED. resolved_at must be set when status becomes RESOLVED, and must NOT be cleared if it later transitions to CLOSED. From RESOLVED you can only go to CLOSED. From CLOSED nothing. Implement transition(id, newStatus, atTimestamp)."
+fullClassName: "com.example.llmdyn.dynamic.service.IssueService"
+tests:
+  - methodName: "createIssue"
+    args:
+      - title: "Bug 1"
+        status: "OPEN"
+    expectedResult:
+      id: 1
+      status: "OPEN"
+      resolvedAt: null
+  - methodName: "transition"
+    args: [1, "IN_PROGRESS", "2026-05-01T10:00:00"]
+    expectedResult:
+      id: 1
+      status: "IN_PROGRESS"
+      resolvedAt: null
+  - methodName: "transition"
+    args: [1, "RESOLVED", "2026-05-02T11:00:00"]
+    expectedResult:
+      id: 1
+      status: "RESOLVED"
+      resolvedAt: "2026-05-02T11:00:00"
+  - methodName: "transition"
+    args: [1, "CLOSED", "2026-05-03T12:00:00"]
+    expectedResult:
+      id: 1
+      status: "CLOSED"
+      resolvedAt: "2026-05-02T11:00:00"

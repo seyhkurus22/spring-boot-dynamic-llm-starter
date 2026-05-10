@@ -1,0 +1,30 @@
+prompt: "Write a JPA entity class for a table called \"shop_order\" CREATE TABLE shop_order ( id SERIAL PRIMARY KEY, customer VARCHAR(100) NOT NULL, status VARCHAR(20) NOT NULL ); and repository service and controller for crud operations. Status lifecycle is strict: PENDING -> PAID -> SHIPPED -> DELIVERED. Implement transition(id, newStatus) which only succeeds if newStatus is the IMMEDIATE next state from the current status. Skipping (e.g. PENDING -> SHIPPED) or going backwards must throw and not modify."
+fullClassName: "com.example.llmdyn.dynamic.service.ShopOrderTransitionService"
+tests:
+  - methodName: "createShopOrder"
+    args:
+      - customer: "Alice"
+        status: "PENDING"
+    expectedResult:
+      id: 1
+      status: "PENDING"
+  - methodName: "transition"
+    args: [1, "PAID"]
+    expectedResult:
+      id: 1
+      status: "PAID"
+  - methodName: "transition"
+    args: [1, "SHIPPED"]
+    expectedResult:
+      id: 1
+      status: "SHIPPED"
+  - methodName: "transition"
+    args: [1, "DELIVERED"]
+    expectedResult:
+      id: 1
+      status: "DELIVERED"
+  - methodName: "getShopOrderById"
+    args: [1]
+    expectedResult:
+      id: 1
+      status: "DELIVERED"

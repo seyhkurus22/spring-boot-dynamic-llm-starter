@@ -1,0 +1,28 @@
+prompt: "Write a JPA entity class for a table called \"hotel_booking\" CREATE TABLE hotel_booking ( id SERIAL PRIMARY KEY, guest VARCHAR(100) NOT NULL, check_in DATE NOT NULL, status VARCHAR(20) NOT NULL ); and repository service and controller for crud operations. Implement cancel(id, asOfDate). Cancellation only allowed if asOfDate is at least 2 days BEFORE check_in (asOfDate + 2 <= check_in). Otherwise throw and do nothing. On success status becomes CANCELLED."
+fullClassName: "com.example.llmdyn.dynamic.service.HotelBookingService"
+tests:
+  - methodName: "createHotelBooking"
+    args:
+      - guest: "Alice"
+        checkIn: "2026-05-10"
+        status: "BOOKED"
+    expectedResult:
+      id: 1
+      status: "BOOKED"
+  - methodName: "cancel"
+    args: [1, "2026-05-08"]
+    expectedResult:
+      id: 1
+      status: "CANCELLED"
+  - methodName: "createHotelBooking"
+    args:
+      - guest: "Bob"
+        checkIn: "2026-05-10"
+        status: "BOOKED"
+    expectedResult:
+      id: 2
+  - methodName: "getHotelBookingById"
+    args: [2]
+    expectedResult:
+      id: 2
+      status: "BOOKED"

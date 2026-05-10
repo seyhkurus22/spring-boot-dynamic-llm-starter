@@ -1,0 +1,31 @@
+prompt: "Write a JPA entity class for a table called \"transaction_record\" CREATE TABLE transaction_record ( id SERIAL PRIMARY KEY, category VARCHAR(50) NOT NULL, amount NUMERIC(10,2) NOT NULL ); and repository service and controller for crud operations. Implement totalsByCategories(categoriesList). For each requested category in categoriesList, return its sum of amounts; if a category has no rows, include it with amount 0.00. Result preserves the input list order."
+fullClassName: "com.example.llmdyn.dynamic.service.TransactionRecordService"
+tests:
+  - methodName: "createTransactionRecord"
+    args:
+      - category: "FOOD"
+        amount: 50.00
+    expectedResult:
+      id: 1
+  - methodName: "createTransactionRecord"
+    args:
+      - category: "FOOD"
+        amount: 30.00
+    expectedResult:
+      id: 2
+  - methodName: "createTransactionRecord"
+    args:
+      - category: "TRAVEL"
+        amount: 200.00
+    expectedResult:
+      id: 3
+  - methodName: "totalsByCategories"
+    args:
+      - ["FOOD", "TRAVEL", "BOOKS"]
+    expectedResult:
+      - category: "FOOD"
+        total: 80.00
+      - category: "TRAVEL"
+        total: 200.00
+      - category: "BOOKS"
+        total: 0.00

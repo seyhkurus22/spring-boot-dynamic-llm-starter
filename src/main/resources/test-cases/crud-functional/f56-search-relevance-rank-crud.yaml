@@ -1,0 +1,37 @@
+prompt: "Write a JPA entity class for a table called \"product_listing\" CREATE TABLE product_listing ( id SERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL ); and repository service and controller for crud operations. Implement search(query) which returns matches ordered by relevance: EXACT name match first (case-insensitive), then names that START WITH the query (case-insensitive), then names that CONTAIN the query (case-insensitive). Within each tier, order alphabetically by name. Excludes non-matches."
+fullClassName: "com.example.llmdyn.dynamic.service.ProductListingService"
+tests:
+  - methodName: "createProductListing"
+    args:
+      - name: "iPhone 15"
+    expectedResult:
+      id: 1
+  - methodName: "createProductListing"
+    args:
+      - name: "iphone case"
+    expectedResult:
+      id: 2
+  - methodName: "createProductListing"
+    args:
+      - name: "phone holder"
+    expectedResult:
+      id: 3
+  - methodName: "createProductListing"
+    args:
+      - name: "iphone"
+    expectedResult:
+      id: 4
+  - methodName: "createProductListing"
+    args:
+      - name: "android"
+    expectedResult:
+      id: 5
+  - methodName: "search"
+    args: ["iphone"]
+    expectedResult:
+      - id: 4
+        name: "iphone"
+      - id: 1
+        name: "iPhone 15"
+      - id: 2
+        name: "iphone case"

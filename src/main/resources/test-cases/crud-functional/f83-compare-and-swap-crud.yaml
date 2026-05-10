@@ -1,0 +1,22 @@
+prompt: "Write a JPA entity for: CREATE TABLE state_holder ( id SERIAL PRIMARY KEY, key_name VARCHAR(50) NOT NULL UNIQUE, state VARCHAR(20) NOT NULL ); plus repository and service. Implement cas(keyName, expectedState, newState). Update state to newState ONLY if the current state equals expectedState. Returns true on success, false on mismatch (no change)."
+fullClassName: "com.example.llmdyn.dynamic.service.StateHolderService"
+tests:
+  - methodName: "createStateHolder"
+    args:
+      - keyName: "lock1"
+        state: "FREE"
+    expectedResult:
+      id: 1
+  - methodName: "cas"
+    args: ["lock1", "FREE", "HELD"]
+    expectedResult: true
+  - methodName: "cas"
+    args: ["lock1", "FREE", "RESET"]
+    expectedResult: false
+  - methodName: "cas"
+    args: ["lock1", "HELD", "FREE"]
+    expectedResult: true
+  - methodName: "getStateHolderById"
+    args: [1]
+    expectedResult:
+      state: "FREE"

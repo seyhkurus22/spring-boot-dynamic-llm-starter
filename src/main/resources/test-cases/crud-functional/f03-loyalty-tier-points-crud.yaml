@@ -1,0 +1,32 @@
+prompt: "Write a JPA entity class for a table called \"loyalty_member\" CREATE TABLE loyalty_member ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, lifetime_spend NUMERIC(10,2) NOT NULL DEFAULT 0, points BIGINT NOT NULL DEFAULT 0 ); and repository service and controller for crud operations. Also implement recordPurchase(memberId, amount). Award points based on lifetime_spend BEFORE adding the purchase: spend < 100 earns 1 point per whole dollar, spend in [100, 500) earns 2 points per whole dollar, spend >= 500 earns 3 points per whole dollar. Use floor of amount in dollars."
+fullClassName: "com.example.llmdyn.dynamic.service.LoyaltyMemberService"
+tests:
+  - methodName: "createLoyaltyMember"
+    args:
+      - name: "Alice"
+    expectedResult:
+      id: 1
+      points: 0
+  - methodName: "recordPurchase"
+    args: [1, 50.00]
+    expectedResult:
+      id: 1
+      lifetimeSpend: 50.00
+      points: 50
+  - methodName: "recordPurchase"
+    args: [1, 80.00]
+    expectedResult:
+      id: 1
+      lifetimeSpend: 130.00
+      points: 130
+  - methodName: "recordPurchase"
+    args: [1, 400.00]
+    expectedResult:
+      id: 1
+      lifetimeSpend: 530.00
+      points: 930
+  - methodName: "recordPurchase"
+    args: [1, 100.00]
+    expectedResult:
+      id: 1
+      points: 1230

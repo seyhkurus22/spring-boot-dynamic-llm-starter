@@ -1,0 +1,20 @@
+prompt: "Write a JPA entity class for a table called \"donation\" CREATE TABLE donation ( id SERIAL PRIMARY KEY, donor VARCHAR(150) NOT NULL, amount NUMERIC(10,2) NOT NULL CHECK (amount > 0) ); and repository service and controller for crud operations. Implement donate(donor, amount). amount must be strictly positive (> 0). Zero or negative throws and persists nothing. Donor name must be trimmed and not empty after trim."
+fullClassName: "com.example.llmdyn.dynamic.service.DonationService"
+tests:
+  - methodName: "donate"
+    args: ["Alice", 50.00]
+    expectedResult:
+      id: 1
+      donor: "Alice"
+      amount: 50.00
+  - methodName: "donate"
+    args: ["  Bob  ", 0.01]
+    expectedResult:
+      id: 2
+      donor: "Bob"
+      amount: 0.01
+  - methodName: "getDonationById"
+    args: [1]
+    expectedResult:
+      id: 1
+      amount: 50.00

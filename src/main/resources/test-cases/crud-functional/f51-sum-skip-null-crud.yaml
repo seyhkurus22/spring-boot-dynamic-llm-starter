@@ -1,0 +1,27 @@
+prompt: "Write a JPA entity class for a table called \"survey_score\" CREATE TABLE survey_score ( id SERIAL PRIMARY KEY, respondent VARCHAR(100) NOT NULL, score INTEGER ); and repository service and controller for crud operations. score is nullable. Implement totalScore() which returns the sum of all NON-NULL score values across all rows. Null values are skipped (not treated as zero in averaging contexts but for sum it is the same — they are simply ignored). Returns 0 when no rows."
+fullClassName: "com.example.llmdyn.dynamic.service.SurveyScoreService"
+tests:
+  - methodName: "totalScore"
+    args: []
+    expectedResult: 0
+  - methodName: "createSurveyScore"
+    args:
+      - respondent: "A"
+        score: 10
+    expectedResult:
+      id: 1
+  - methodName: "createSurveyScore"
+    args:
+      - respondent: "B"
+        score: null
+    expectedResult:
+      id: 2
+  - methodName: "createSurveyScore"
+    args:
+      - respondent: "C"
+        score: 20
+    expectedResult:
+      id: 3
+  - methodName: "totalScore"
+    args: []
+    expectedResult: 30

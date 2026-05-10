@@ -1,0 +1,24 @@
+prompt: "Write a JPA entity class for a table called \"bulk_offer\" CREATE TABLE bulk_offer ( id SERIAL PRIMARY KEY, sku VARCHAR(50) NOT NULL, unit_price NUMERIC(10,2) NOT NULL ); and repository service and controller for crud operations. Also implement quoteTotal(sku, quantity) which returns the total price for the given quantity using volume tier discounts: quantity 1-9 = no discount, 10-49 = 5% off unit price, 50-99 = 10% off, 100+ = 15% off. Round HALF_UP to 2 decimals."
+fullClassName: "com.example.llmdyn.dynamic.service.BulkOfferService"
+tests:
+  - methodName: "createBulkOffer"
+    args:
+      - sku: "PEN"
+        unitPrice: 1.00
+    expectedResult:
+      id: 1
+  - methodName: "quoteTotal"
+    args: ["PEN", 9]
+    expectedResult: 9.00
+  - methodName: "quoteTotal"
+    args: ["PEN", 10]
+    expectedResult: 9.50
+  - methodName: "quoteTotal"
+    args: ["PEN", 50]
+    expectedResult: 45.00
+  - methodName: "quoteTotal"
+    args: ["PEN", 100]
+    expectedResult: 85.00
+  - methodName: "quoteTotal"
+    args: ["PEN", 49]
+    expectedResult: 46.55

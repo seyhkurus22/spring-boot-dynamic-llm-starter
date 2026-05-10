@@ -1,0 +1,30 @@
+prompt: "Write a JPA entity class for a table called \"sale_record\" CREATE TABLE sale_record ( id SERIAL PRIMARY KEY, sold_at DATE NOT NULL, amount NUMERIC(10,2) NOT NULL ); and repository service and controller for crud operations. Implement totalForQuarter(year, quarter). quarter is 1..4 where Q1=Jan-Mar, Q2=Apr-Jun, Q3=Jul-Sep, Q4=Oct-Dec. Returns sum of amount across all sale_records whose sold_at falls in that quarter of the given year. Throw IllegalArgumentException for quarter outside 1..4."
+fullClassName: "com.example.llmdyn.dynamic.service.SaleRecordService"
+tests:
+  - methodName: "createSaleRecord"
+    args:
+      - soldAt: "2026-01-15"
+        amount: 100.00
+    expectedResult:
+      id: 1
+  - methodName: "createSaleRecord"
+    args:
+      - soldAt: "2026-03-31"
+        amount: 50.00
+    expectedResult:
+      id: 2
+  - methodName: "createSaleRecord"
+    args:
+      - soldAt: "2026-04-01"
+        amount: 200.00
+    expectedResult:
+      id: 3
+  - methodName: "totalForQuarter"
+    args: [2026, 1]
+    expectedResult: 150.00
+  - methodName: "totalForQuarter"
+    args: [2026, 2]
+    expectedResult: 200.00
+  - methodName: "totalForQuarter"
+    args: [2026, 3]
+    expectedResult: 0.00

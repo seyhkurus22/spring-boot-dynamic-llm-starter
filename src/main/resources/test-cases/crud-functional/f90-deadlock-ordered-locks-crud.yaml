@@ -1,0 +1,29 @@
+prompt: "Write a JPA entity for: CREATE TABLE bank_acct ( id SERIAL PRIMARY KEY, owner VARCHAR(100) NOT NULL, balance NUMERIC(12,2) NOT NULL ); plus repository and service. Implement transfer(fromId, toId, amount). To avoid deadlocks under concurrent transfers in opposite directions, acquire the row locks in ASCENDING ID ORDER (lock min(fromId,toId) first, then the other) using PESSIMISTIC_WRITE. Then perform the transfer (debit source, credit target). All in a single transaction."
+fullClassName: "com.example.llmdyn.dynamic.service.BankAcctService"
+tests:
+  - methodName: "createBankAcct"
+    args:
+      - owner: "Alice"
+        balance: 100.00
+    expectedResult:
+      id: 1
+  - methodName: "createBankAcct"
+    args:
+      - owner: "Bob"
+        balance: 100.00
+    expectedResult:
+      id: 2
+  - methodName: "transfer"
+    args: [1, 2, 30.00]
+    expectedResult: null
+  - methodName: "transfer"
+    args: [2, 1, 50.00]
+    expectedResult: null
+  - methodName: "getBankAcctById"
+    args: [1]
+    expectedResult:
+      balance: 120.00
+  - methodName: "getBankAcctById"
+    args: [2]
+    expectedResult:
+      balance: 80.00

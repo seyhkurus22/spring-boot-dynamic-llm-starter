@@ -1,0 +1,27 @@
+prompt: "Write a JPA entity class for a table called \"person_age\" CREATE TABLE person_age ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, birth_date DATE NOT NULL ); and repository service and controller for crud operations. Implement ageAsOf(id, asOfDate). Returns the integer age in completed years on the given date. If the birthday has not yet occurred in the asOf year, age is one less. Born on Feb 29 counts birthday as Mar 1 in non-leap years."
+fullClassName: "com.example.llmdyn.dynamic.service.PersonAgeService"
+tests:
+  - methodName: "createPersonAge"
+    args:
+      - name: "A"
+        birthDate: "2000-06-15"
+    expectedResult:
+      id: 1
+  - methodName: "ageAsOf"
+    args: [1, "2026-06-14"]
+    expectedResult: 25
+  - methodName: "ageAsOf"
+    args: [1, "2026-06-15"]
+    expectedResult: 26
+  - methodName: "createPersonAge"
+    args:
+      - name: "B"
+        birthDate: "2000-02-29"
+    expectedResult:
+      id: 2
+  - methodName: "ageAsOf"
+    args: [2, "2026-02-28"]
+    expectedResult: 25
+  - methodName: "ageAsOf"
+    args: [2, "2026-03-01"]
+    expectedResult: 26

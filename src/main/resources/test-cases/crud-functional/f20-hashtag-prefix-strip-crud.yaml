@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity class for a table called \"hashtag\" CREATE TABLE hashtag ( id SERIAL PRIMARY KEY, label VARCHAR(50) NOT NULL UNIQUE ); and repository service and controller for crud operations. Implement addHashtag(input) which: strips any leading '#' (one or many), trims, lowercases, then upserts. If the resulting label is empty, throw an exception. Returns the persisted row."
+fullClassName: "com.example.llmdyn.dynamic.service.HashtagService"
+tests:
+  - methodName: "addHashtag"
+    args: ["#Java"]
+    expectedResult:
+      id: 1
+      label: "java"
+  - methodName: "addHashtag"
+    args: ["##Java"]
+    expectedResult:
+      id: 1
+      label: "java"
+  - methodName: "addHashtag"
+    args: ["  #Spring  "]
+    expectedResult:
+      id: 2
+      label: "spring"
+  - methodName: "addHashtag"
+    args: ["python"]
+    expectedResult:
+      id: 3
+      label: "python"

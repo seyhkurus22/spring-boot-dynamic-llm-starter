@@ -1,0 +1,21 @@
+prompt: "Write JPA entities for: CREATE TABLE shopper ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL ); CREATE TABLE shopper_order ( id SERIAL PRIMARY KEY, shopper_id BIGINT NOT NULL REFERENCES shopper(id), total NUMERIC(10,2) NOT NULL ); plus repositories and a service. Deleting a shopper is BLOCKED if they have any orders — throw an exception and persist nothing. If they have no orders, delete proceeds. Service: createShopper(name), createOrder(shopperId, total), deleteShopper(id), countShoppers()."
+fullClassName: "com.example.llmdyn.dynamic.service.ShopperService"
+tests:
+  - methodName: "createShopper"
+    args: ["Alice"]
+    expectedResult:
+      id: 1
+  - methodName: "createShopper"
+    args: ["Bob"]
+    expectedResult:
+      id: 2
+  - methodName: "createOrder"
+    args: [1, 100.00]
+    expectedResult:
+      id: 1
+  - methodName: "deleteShopper"
+    args: [2]
+    expectedResult: null
+  - methodName: "countShoppers"
+    args: []
+    expectedResult: 1

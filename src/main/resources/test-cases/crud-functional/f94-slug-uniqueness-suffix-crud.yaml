@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity for: CREATE TABLE article_slug ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(255) NOT NULL UNIQUE ); plus repository and service. Implement create(title). slug is generated as: lowercase, non-alnum runs replaced by '-', trimmed of leading/trailing hyphens. If the resulting slug already exists, append '-2', '-3', ... until unique. Title is stored verbatim."
+fullClassName: "com.example.llmdyn.dynamic.service.ArticleSlugService"
+tests:
+  - methodName: "create"
+    args: ["My First Post"]
+    expectedResult:
+      id: 1
+      slug: "my-first-post"
+  - methodName: "create"
+    args: ["My First Post"]
+    expectedResult:
+      id: 2
+      slug: "my-first-post-2"
+  - methodName: "create"
+    args: ["My First Post"]
+    expectedResult:
+      id: 3
+      slug: "my-first-post-3"
+  - methodName: "create"
+    args: ["Another!Post"]
+    expectedResult:
+      id: 4
+      slug: "another-post"

@@ -1,0 +1,30 @@
+prompt: "Write a JPA entity for: CREATE TABLE forum_comment ( id SERIAL PRIMARY KEY, body TEXT NOT NULL, parent_id BIGINT REFERENCES forum_comment(id) ); plus repository and service. Implement post(parentId, body). Implement thread(rootId) which returns the root comment plus all its descendants in PRE-ORDER (parent before children, children visited in id-ascending order). Each result item is {id, body, depth} with root depth=0."
+fullClassName: "com.example.llmdyn.dynamic.service.ForumCommentService"
+tests:
+  - methodName: "post"
+    args: [null, "root"]
+    expectedResult:
+      id: 1
+  - methodName: "post"
+    args: [1, "child A"]
+    expectedResult:
+      id: 2
+  - methodName: "post"
+    args: [1, "child B"]
+    expectedResult:
+      id: 3
+  - methodName: "post"
+    args: [2, "grandchild A1"]
+    expectedResult:
+      id: 4
+  - methodName: "thread"
+    args: [1]
+    expectedResult:
+      - id: 1
+        depth: 0
+      - id: 2
+        depth: 1
+      - id: 4
+        depth: 2
+      - id: 3
+        depth: 1

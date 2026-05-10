@@ -1,0 +1,19 @@
+prompt: "Write a JPA entity class for a table called \"shipment\" CREATE TABLE shipment ( id SERIAL PRIMARY KEY, tracking VARCHAR(40) NOT NULL UNIQUE, weight_grams INTEGER NOT NULL ); and repository service and controller for crud operations. Storage is always in grams. Implement createShipmentKg(tracking, weightKg) which accepts weight in kilograms (BigDecimal) and stores it as INTEGER grams (1 kg = 1000 g, round HALF_UP). Implement getWeightKg(id) which returns the stored grams converted back to kg as BigDecimal with 3 decimal places."
+fullClassName: "com.example.llmdyn.dynamic.service.ShipmentService"
+tests:
+  - methodName: "createShipmentKg"
+    args: ["TRK-001", 2.5]
+    expectedResult:
+      id: 1
+      weightGrams: 2500
+  - methodName: "createShipmentKg"
+    args: ["TRK-002", 0.4567]
+    expectedResult:
+      id: 2
+      weightGrams: 457
+  - methodName: "getWeightKg"
+    args: [1]
+    expectedResult: 2.500
+  - methodName: "getWeightKg"
+    args: [2]
+    expectedResult: 0.457

@@ -1,0 +1,21 @@
+prompt: "Write a JPA entity class for a table called \"book_entry\" CREATE TABLE book_entry ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL ); and repository service and controller for crud operations. The title must be stored in Title Case: first letter of each whitespace-separated word capitalized, all other letters lowercased. Single words follow the same rule."
+fullClassName: "com.example.llmdyn.dynamic.service.BookEntryService"
+tests:
+  - methodName: "createBookEntry"
+    args:
+      - title: "the great gatsby"
+    expectedResult:
+      id: 1
+      title: "The Great Gatsby"
+  - methodName: "createBookEntry"
+    args:
+      - title: "WAR AND PEACE"
+    expectedResult:
+      id: 2
+      title: "War And Peace"
+  - methodName: "createBookEntry"
+    args:
+      - title: "mObY DiCk"
+    expectedResult:
+      id: 3
+      title: "Moby Dick"

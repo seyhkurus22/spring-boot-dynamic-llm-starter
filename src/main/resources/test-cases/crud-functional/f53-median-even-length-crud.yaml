@@ -1,0 +1,30 @@
+prompt: "Write a JPA entity class for a table called \"reaction_time\" CREATE TABLE reaction_time ( id SERIAL PRIMARY KEY, subject VARCHAR(50) NOT NULL, ms_value INTEGER NOT NULL ); and repository service and controller for crud operations. Implement medianForSubject(subject) which returns the MEDIAN of all ms_value rows for that subject as a BigDecimal with 2 decimal places. For an even-count list the median is the AVERAGE of the two middle elements (after sorting). Returns null if no rows."
+fullClassName: "com.example.llmdyn.dynamic.service.ReactionTimeService"
+tests:
+  - methodName: "medianForSubject"
+    args: ["X"]
+    expectedResult: null
+  - methodName: "createReactionTime"
+    args:
+      - subject: "A"
+        msValue: 200
+    expectedResult:
+      id: 1
+  - methodName: "createReactionTime"
+    args:
+      - subject: "A"
+        msValue: 300
+    expectedResult:
+      id: 2
+  - methodName: "medianForSubject"
+    args: ["A"]
+    expectedResult: 250.00
+  - methodName: "createReactionTime"
+    args:
+      - subject: "A"
+        msValue: 100
+    expectedResult:
+      id: 3
+  - methodName: "medianForSubject"
+    args: ["A"]
+    expectedResult: 200.00

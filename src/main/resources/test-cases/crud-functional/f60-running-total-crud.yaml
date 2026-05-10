@@ -1,0 +1,33 @@
+prompt: "Write a JPA entity class for a table called \"daily_income\" CREATE TABLE daily_income ( id SERIAL PRIMARY KEY, on_date DATE NOT NULL UNIQUE, amount NUMERIC(10,2) NOT NULL ); and repository service and controller for crud operations. Implement runningTotal() which returns rows ordered by on_date ascending, each enriched with a running cumulative sum of amount up to and INCLUDING that row. Result fields: {onDate, amount, runningTotal}."
+fullClassName: "com.example.llmdyn.dynamic.service.DailyIncomeService"
+tests:
+  - methodName: "createDailyIncome"
+    args:
+      - onDate: "2026-05-01"
+        amount: 100.00
+    expectedResult:
+      id: 1
+  - methodName: "createDailyIncome"
+    args:
+      - onDate: "2026-05-02"
+        amount: 50.00
+    expectedResult:
+      id: 2
+  - methodName: "createDailyIncome"
+    args:
+      - onDate: "2026-05-03"
+        amount: 25.00
+    expectedResult:
+      id: 3
+  - methodName: "runningTotal"
+    args: []
+    expectedResult:
+      - onDate: "2026-05-01"
+        amount: 100.00
+        runningTotal: 100.00
+      - onDate: "2026-05-02"
+        amount: 50.00
+        runningTotal: 150.00
+      - onDate: "2026-05-03"
+        amount: 25.00
+        runningTotal: 175.00

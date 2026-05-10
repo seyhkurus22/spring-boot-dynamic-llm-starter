@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity class for a table called \"webhook\" CREATE TABLE webhook ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL, url VARCHAR(500) NOT NULL ); and repository service and controller for crud operations. Implement registerWebhook(name, url). Reject if URL does not start with 'https://' (case-insensitive scheme). Strip a single trailing slash if present. Otherwise persist as-given for the path."
+fullClassName: "com.example.llmdyn.dynamic.service.WebhookService"
+tests:
+  - methodName: "registerWebhook"
+    args: ["A", "https://api.example.com/hook"]
+    expectedResult:
+      id: 1
+      url: "https://api.example.com/hook"
+  - methodName: "registerWebhook"
+    args: ["B", "HTTPS://X.com/foo/"]
+    expectedResult:
+      id: 2
+      url: "HTTPS://X.com/foo"
+  - methodName: "registerWebhook"
+    args: ["C", "https://localhost:8080/"]
+    expectedResult:
+      id: 3
+      url: "https://localhost:8080"

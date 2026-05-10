@@ -1,0 +1,24 @@
+prompt: "Write a JPA entity for: CREATE TABLE verify_token ( id SERIAL PRIMARY KEY, token VARCHAR(64) NOT NULL UNIQUE, expires_at TIMESTAMP NOT NULL, used_at TIMESTAMP ); plus repository and service. Implement issue(token, expiresAt) and consume(token, atTimestamp). consume returns the token if not expired (atTimestamp <= expires_at) AND not yet used; sets used_at and returns the token. Returns null if expired or already used. Idempotent calls with the same atTimestamp should still return null on the second attempt."
+fullClassName: "com.example.llmdyn.dynamic.service.VerifyTokenService"
+tests:
+  - methodName: "issue"
+    args: ["t-1", "2026-05-01T11:00:00"]
+    expectedResult:
+      id: 1
+      token: "t-1"
+      usedAt: null
+  - methodName: "consume"
+    args: ["t-1", "2026-05-01T10:30:00"]
+    expectedResult:
+      id: 1
+      usedAt: "2026-05-01T10:30:00"
+  - methodName: "consume"
+    args: ["t-1", "2026-05-01T10:31:00"]
+    expectedResult: null
+  - methodName: "issue"
+    args: ["t-2", "2026-05-01T09:00:00"]
+    expectedResult:
+      id: 2
+  - methodName: "consume"
+    args: ["t-2", "2026-05-01T10:00:00"]
+    expectedResult: null

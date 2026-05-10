@@ -1,0 +1,24 @@
+prompt: "Write a JPA entity class for a table called \"month_close\" CREATE TABLE month_close ( id SERIAL PRIMARY KEY, period VARCHAR(7) NOT NULL UNIQUE, close_date DATE NOT NULL ); and repository service and controller for crud operations. Implement scheduleClose(period) where period is in 'YYYY-MM' format. close_date must be set to the LAST CALENDAR DAY of that period (28/29/30/31 depending on month)."
+fullClassName: "com.example.llmdyn.dynamic.service.MonthCloseService"
+tests:
+  - methodName: "scheduleClose"
+    args: ["2026-02"]
+    expectedResult:
+      id: 1
+      period: "2026-02"
+      closeDate: "2026-02-28"
+  - methodName: "scheduleClose"
+    args: ["2024-02"]
+    expectedResult:
+      id: 2
+      closeDate: "2024-02-29"
+  - methodName: "scheduleClose"
+    args: ["2026-04"]
+    expectedResult:
+      id: 3
+      closeDate: "2026-04-30"
+  - methodName: "scheduleClose"
+    args: ["2026-12"]
+    expectedResult:
+      id: 4
+      closeDate: "2026-12-31"

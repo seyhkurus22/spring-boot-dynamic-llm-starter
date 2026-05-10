@@ -1,0 +1,21 @@
+prompt: "Write a JPA entity class for a table called \"config_kv\" CREATE TABLE config_kv ( id SERIAL PRIMARY KEY, k VARCHAR(50) NOT NULL UNIQUE, v VARCHAR(255) NOT NULL, set_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations. Implement put(k, v, atTimestamp). If row with k exists, update v and set_at to the new values BUT only if atTimestamp is strictly greater than the existing set_at (last-write-wins by timestamp). If atTimestamp is older or equal, return the existing row UNCHANGED."
+fullClassName: "com.example.llmdyn.dynamic.service.ConfigKvService"
+tests:
+  - methodName: "put"
+    args: ["theme", "dark", "2026-05-01T10:00:00"]
+    expectedResult:
+      id: 1
+      v: "dark"
+      setAt: "2026-05-01T10:00:00"
+  - methodName: "put"
+    args: ["theme", "light", "2026-05-01T11:00:00"]
+    expectedResult:
+      id: 1
+      v: "light"
+      setAt: "2026-05-01T11:00:00"
+  - methodName: "put"
+    args: ["theme", "blue", "2026-05-01T09:00:00"]
+    expectedResult:
+      id: 1
+      v: "light"
+      setAt: "2026-05-01T11:00:00"

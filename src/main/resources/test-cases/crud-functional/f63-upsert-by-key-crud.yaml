@@ -1,0 +1,21 @@
+prompt: "Write a JPA entity class for a table called \"feature_flag\" CREATE TABLE feature_flag ( id SERIAL PRIMARY KEY, key_name VARCHAR(100) NOT NULL UNIQUE, enabled BOOLEAN NOT NULL ); and repository service and controller for crud operations. Implement upsert(keyName, enabled). If a row exists with that keyName, update its enabled and return it. Otherwise insert a new row. The returned entity always reflects the latest state."
+fullClassName: "com.example.llmdyn.dynamic.service.FeatureFlagService"
+tests:
+  - methodName: "upsert"
+    args: ["dark_mode", true]
+    expectedResult:
+      id: 1
+      keyName: "dark_mode"
+      enabled: true
+  - methodName: "upsert"
+    args: ["dark_mode", false]
+    expectedResult:
+      id: 1
+      keyName: "dark_mode"
+      enabled: false
+  - methodName: "upsert"
+    args: ["beta", true]
+    expectedResult:
+      id: 2
+      keyName: "beta"
+      enabled: true

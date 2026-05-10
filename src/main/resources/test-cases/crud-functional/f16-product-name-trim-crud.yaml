@@ -1,0 +1,20 @@
+prompt: "Write a JPA entity class for a table called \"display_product\" CREATE TABLE display_product ( id SERIAL PRIMARY KEY, name VARCHAR(200) NOT NULL ); and repository service and controller for crud operations. The name must be stored exactly as provided EXCEPT leading/trailing whitespace must be trimmed. The original casing must be preserved. If the input is only whitespace or empty after trim, throw an exception."
+fullClassName: "com.example.llmdyn.dynamic.service.DisplayProductService"
+tests:
+  - methodName: "createDisplayProduct"
+    args:
+      - name: "  Wireless Mouse  "
+    expectedResult:
+      id: 1
+      name: "Wireless Mouse"
+  - methodName: "createDisplayProduct"
+    args:
+      - name: "USB-C Hub"
+    expectedResult:
+      id: 2
+      name: "USB-C Hub"
+  - methodName: "getDisplayProductById"
+    args: [1]
+    expectedResult:
+      id: 1
+      name: "Wireless Mouse"

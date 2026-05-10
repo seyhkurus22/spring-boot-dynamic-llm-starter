@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity class for a table called \"counter\" CREATE TABLE counter ( id SERIAL PRIMARY KEY, name VARCHAR(50) NOT NULL UNIQUE, value INTEGER NOT NULL DEFAULT 0, last_updated TIMESTAMP NOT NULL ); and repository service and controller for crud operations. Implement increment(id, atTimestamp) which adds 1 to value, sets last_updated to atTimestamp, persists, and returns the FRESH state (value already incremented). Do NOT return the entity captured before the increment."
+fullClassName: "com.example.llmdyn.dynamic.service.CounterService"
+tests:
+  - methodName: "createCounter"
+    args:
+      - name: "hits"
+        value: 0
+        lastUpdated: "2026-05-01T00:00:00"
+    expectedResult:
+      id: 1
+      value: 0
+  - methodName: "increment"
+    args: [1, "2026-05-01T10:00:00"]
+    expectedResult:
+      id: 1
+      value: 1
+      lastUpdated: "2026-05-01T10:00:00"
+  - methodName: "increment"
+    args: [1, "2026-05-01T10:01:00"]
+    expectedResult:
+      id: 1
+      value: 2
+      lastUpdated: "2026-05-01T10:01:00"

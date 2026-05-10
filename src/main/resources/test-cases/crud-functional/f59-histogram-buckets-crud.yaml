@@ -1,0 +1,34 @@
+prompt: "Write a JPA entity class for a table called \"response_time\" CREATE TABLE response_time ( id SERIAL PRIMARY KEY, ms_value INTEGER NOT NULL ); and repository service and controller for crud operations. Implement histogram() which returns counts in fixed buckets: \"<100\", \"100-499\", \"500-999\", \">=1000\". Each row is counted in exactly ONE bucket. Returns a list of {bucket, count} preserving the bucket order above."
+fullClassName: "com.example.llmdyn.dynamic.service.ResponseTimeService"
+tests:
+  - methodName: "createResponseTime"
+    args:
+      - msValue: 50
+    expectedResult:
+      id: 1
+  - methodName: "createResponseTime"
+    args:
+      - msValue: 100
+    expectedResult:
+      id: 2
+  - methodName: "createResponseTime"
+    args:
+      - msValue: 500
+    expectedResult:
+      id: 3
+  - methodName: "createResponseTime"
+    args:
+      - msValue: 1500
+    expectedResult:
+      id: 4
+  - methodName: "histogram"
+    args: []
+    expectedResult:
+      - bucket: "<100"
+        count: 1
+      - bucket: "100-499"
+        count: 1
+      - bucket: "500-999"
+        count: 1
+      - bucket: ">=1000"
+        count: 1

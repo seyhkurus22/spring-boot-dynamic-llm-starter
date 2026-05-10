@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity for: CREATE TABLE counter_namespace ( id SERIAL PRIMARY KEY, namespace VARCHAR(50) NOT NULL UNIQUE, next_value BIGINT NOT NULL DEFAULT 1 ); plus repository and service. Implement nextId(namespace). Returns the current next_value for the namespace and atomically increments it for future calls. Creates the namespace with next_value=2 (after returning 1) on first call. Each namespace has its own independent sequence."
+fullClassName: "com.example.llmdyn.dynamic.service.CounterNamespaceService"
+tests:
+  - methodName: "nextId"
+    args: ["orders"]
+    expectedResult: 1
+  - methodName: "nextId"
+    args: ["orders"]
+    expectedResult: 2
+  - methodName: "nextId"
+    args: ["invoices"]
+    expectedResult: 1
+  - methodName: "nextId"
+    args: ["orders"]
+    expectedResult: 3
+  - methodName: "nextId"
+    args: ["invoices"]
+    expectedResult: 2

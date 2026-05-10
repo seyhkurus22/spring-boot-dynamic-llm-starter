@@ -1,0 +1,25 @@
+prompt: "Write JPA entities for: CREATE TABLE student_m ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL ); CREATE TABLE class_m ( id SERIAL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE ); CREATE TABLE student_class_m ( student_id BIGINT NOT NULL REFERENCES student_m(id), class_id BIGINT NOT NULL REFERENCES class_m(id), PRIMARY KEY (student_id, class_id) ); plus repositories and a service. enroll(studentId, classId) — if already enrolled, do NOT throw and do NOT create a duplicate row; just return silently. countEnrollmentsForStudent(studentId) returns the number of distinct classes."
+fullClassName: "com.example.llmdyn.dynamic.service.EnrollNoDupeService"
+tests:
+  - methodName: "createStudentM"
+    args:
+      - name: "A"
+    expectedResult:
+      id: 1
+  - methodName: "createClassM"
+    args:
+      - code: "CS101"
+    expectedResult:
+      id: 1
+  - methodName: "enroll"
+    args: [1, 1]
+    expectedResult: null
+  - methodName: "enroll"
+    args: [1, 1]
+    expectedResult: null
+  - methodName: "enroll"
+    args: [1, 1]
+    expectedResult: null
+  - methodName: "countEnrollmentsForStudent"
+    args: [1]
+    expectedResult: 1

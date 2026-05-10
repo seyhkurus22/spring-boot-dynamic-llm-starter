@@ -1,0 +1,32 @@
+prompt: "Write a JPA entity class for a table called \"daily_deal\" CREATE TABLE daily_deal ( id SERIAL PRIMARY KEY, sku VARCHAR(50) NOT NULL, deal_date DATE NOT NULL, discount_pct INTEGER NOT NULL ); and repository service and controller for crud operations. Implement getDealsForDate(localDate) which returns all deals where deal_date EXACTLY equals the given date (LocalDate). Sort ascending by sku. Do NOT use server timezone — operate purely on the LocalDate value supplied."
+fullClassName: "com.example.llmdyn.dynamic.service.DailyDealService"
+tests:
+  - methodName: "createDailyDeal"
+    args:
+      - sku: "B"
+        dealDate: "2026-05-01"
+        discountPct: 20
+    expectedResult:
+      id: 1
+  - methodName: "createDailyDeal"
+    args:
+      - sku: "A"
+        dealDate: "2026-05-01"
+        discountPct: 15
+    expectedResult:
+      id: 2
+  - methodName: "createDailyDeal"
+    args:
+      - sku: "C"
+        dealDate: "2026-05-02"
+        discountPct: 10
+    expectedResult:
+      id: 3
+  - methodName: "getDealsForDate"
+    args: ["2026-05-01"]
+    expectedResult:
+      - sku: "A"
+      - sku: "B"
+  - methodName: "getDealsForDate"
+    args: ["2026-05-03"]
+    expectedResult: []

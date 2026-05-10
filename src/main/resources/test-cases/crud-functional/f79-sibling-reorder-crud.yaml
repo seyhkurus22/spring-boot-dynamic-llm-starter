@@ -1,0 +1,36 @@
+prompt: "Write a JPA entity for: CREATE TABLE list_item ( id SERIAL PRIMARY KEY, parent_list VARCHAR(50) NOT NULL, position INTEGER NOT NULL, content VARCHAR(255) NOT NULL ); plus repository and service. Implement append(parentList, content) which adds the item with position = (current max position for that list) + 1, starting from 1. Implement reorder(itemId, newPosition) which moves the item to newPosition and shifts other items in the same parent_list accordingly so positions remain a contiguous 1..N sequence."
+fullClassName: "com.example.llmdyn.dynamic.service.ListItemService"
+tests:
+  - methodName: "append"
+    args: ["L1", "A"]
+    expectedResult:
+      id: 1
+      position: 1
+  - methodName: "append"
+    args: ["L1", "B"]
+    expectedResult:
+      id: 2
+      position: 2
+  - methodName: "append"
+    args: ["L1", "C"]
+    expectedResult:
+      id: 3
+      position: 3
+  - methodName: "reorder"
+    args: [3, 1]
+    expectedResult: null
+  - methodName: "getListItemById"
+    args: [1]
+    expectedResult:
+      id: 1
+      position: 2
+  - methodName: "getListItemById"
+    args: [2]
+    expectedResult:
+      id: 2
+      position: 3
+  - methodName: "getListItemById"
+    args: [3]
+    expectedResult:
+      id: 3
+      position: 1

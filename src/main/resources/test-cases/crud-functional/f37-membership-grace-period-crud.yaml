@@ -1,0 +1,21 @@
+prompt: "Write a JPA entity class for a table called \"membership\" CREATE TABLE membership ( id SERIAL PRIMARY KEY, user_email VARCHAR(150) NOT NULL UNIQUE, expires_on DATE NOT NULL ); and repository service and controller for crud operations. Implement membershipState(id, asOfDate). Returns: \"ACTIVE\" if asOfDate <= expires_on, \"GRACE\" if asOfDate is between expires_on+1 and expires_on+7 (7-day grace period inclusive), \"EXPIRED\" otherwise."
+fullClassName: "com.example.llmdyn.dynamic.service.MembershipService"
+tests:
+  - methodName: "createMembership"
+    args:
+      - userEmail: "a@x.com"
+        expiresOn: "2026-05-01"
+    expectedResult:
+      id: 1
+  - methodName: "membershipState"
+    args: [1, "2026-05-01"]
+    expectedResult: "ACTIVE"
+  - methodName: "membershipState"
+    args: [1, "2026-05-02"]
+    expectedResult: "GRACE"
+  - methodName: "membershipState"
+    args: [1, "2026-05-08"]
+    expectedResult: "GRACE"
+  - methodName: "membershipState"
+    args: [1, "2026-05-09"]
+    expectedResult: "EXPIRED"

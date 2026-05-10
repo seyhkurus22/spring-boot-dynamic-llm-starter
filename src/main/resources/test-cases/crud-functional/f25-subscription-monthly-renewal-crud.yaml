@@ -1,0 +1,32 @@
+prompt: "Write a JPA entity class for a table called \"subscription\" CREATE TABLE subscription ( id SERIAL PRIMARY KEY, plan VARCHAR(50) NOT NULL, started_on DATE NOT NULL, current_period_end DATE NOT NULL ); and repository service and controller for crud operations. Implement renew(id) which advances current_period_end by exactly ONE CALENDAR MONTH (not 30 days), preserving the same day-of-month when possible; if the resulting day does not exist (e.g. Jan 31 + 1 month), use the LAST day of the target month."
+fullClassName: "com.example.llmdyn.dynamic.service.SubscriptionService"
+tests:
+  - methodName: "createSubscription"
+    args:
+      - plan: "PRO"
+        startedOn: "2026-01-31"
+        currentPeriodEnd: "2026-01-31"
+    expectedResult:
+      id: 1
+  - methodName: "renew"
+    args: [1]
+    expectedResult:
+      id: 1
+      currentPeriodEnd: "2026-02-28"
+  - methodName: "renew"
+    args: [1]
+    expectedResult:
+      id: 1
+      currentPeriodEnd: "2026-03-28"
+  - methodName: "createSubscription"
+    args:
+      - plan: "PRO"
+        startedOn: "2024-01-31"
+        currentPeriodEnd: "2024-01-31"
+    expectedResult:
+      id: 2
+  - methodName: "renew"
+    args: [2]
+    expectedResult:
+      id: 2
+      currentPeriodEnd: "2024-02-29"

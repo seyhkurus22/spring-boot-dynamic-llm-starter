@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity class for a table called \"member_birthday\" CREATE TABLE member_birthday ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, birth_date DATE NOT NULL ); and repository service and controller for crud operations. Implement nextBirthday(id, todayDate). Returns the next birthday occurrence on or after todayDate. If the member was born on Feb 29 and the target year is not a leap year, the birthday falls on Feb 28 of that year."
+fullClassName: "com.example.llmdyn.dynamic.service.MemberBirthdayService"
+tests:
+  - methodName: "createMemberBirthday"
+    args:
+      - name: "Leap Larry"
+        birthDate: "2000-02-29"
+    expectedResult:
+      id: 1
+  - methodName: "nextBirthday"
+    args: [1, "2026-01-01"]
+    expectedResult: "2026-02-28"
+  - methodName: "nextBirthday"
+    args: [1, "2026-03-01"]
+    expectedResult: "2027-02-28"
+  - methodName: "nextBirthday"
+    args: [1, "2028-01-01"]
+    expectedResult: "2028-02-29"
