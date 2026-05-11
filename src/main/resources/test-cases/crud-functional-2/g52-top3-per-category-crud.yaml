@@ -1,0 +1,50 @@
+prompt: "Write a JPA entity for: CREATE TABLE leaderboard_entry ( id SERIAL PRIMARY KEY, category VARCHAR(50) NOT NULL, name VARCHAR(100) NOT NULL, score INTEGER NOT NULL ); plus repository, service, controller. Implement createLeaderboardEntry and top3PerCategory(category). Returns the top 3 entries for that category by score DESC, breaking ties by id ascending. Returns the rows themselves (id, name, score) ordered by rank."
+fullClassName: "com.example.llmdyn.dynamic.service.LeaderboardEntryService"
+tests:
+  - methodName: "createLeaderboardEntry"
+    args:
+      - category: "GAME"
+        name: "A"
+        score: 100
+    expectedResult:
+      id: 1
+  - methodName: "createLeaderboardEntry"
+    args:
+      - category: "GAME"
+        name: "B"
+        score: 200
+    expectedResult:
+      id: 2
+  - methodName: "createLeaderboardEntry"
+    args:
+      - category: "GAME"
+        name: "C"
+        score: 150
+    expectedResult:
+      id: 3
+  - methodName: "createLeaderboardEntry"
+    args:
+      - category: "GAME"
+        name: "D"
+        score: 50
+    expectedResult:
+      id: 4
+  - methodName: "createLeaderboardEntry"
+    args:
+      - category: "OTHER"
+        name: "E"
+        score: 999
+    expectedResult:
+      id: 5
+  - methodName: "top3PerCategory"
+    args: ["GAME"]
+    expectedResult:
+      - id: 2
+        name: "B"
+        score: 200
+      - id: 3
+        name: "C"
+        score: 150
+      - id: 1
+        name: "A"
+        score: 100

@@ -1,0 +1,15 @@
+prompt: "Write a JPA entity for: CREATE TABLE jwt_record ( id SERIAL PRIMARY KEY, token VARCHAR(2000) NOT NULL ); plus repository, service, controller. Implement save(token). Validate basic JWT format: exactly 3 parts separated by dots, each part is non-empty base64url-safe (alphanumeric, '_', '-'). Reject otherwise."
+fullClassName: "com.example.llmdyn.dynamic.service.JwtRecordService"
+tests:
+  - methodName: "save"
+    args: ["eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature_abc-123"]
+    expectedResult:
+      id: 1
+  - methodName: "save"
+    args: ["aaa.bbb.ccc"]
+    expectedResult:
+      id: 2
+  - methodName: "save"
+    args: ["x.y.z"]
+    expectedResult:
+      id: 3

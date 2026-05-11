@@ -1,0 +1,21 @@
+prompt: "Write a JPA entity for: CREATE TABLE throttle_log ( id SERIAL PRIMARY KEY, owner VARCHAR(50) NOT NULL, called_at TIMESTAMP NOT NULL ); plus repository, service, controller. Implement allow(owner, atTimestamp). Rate limit: at most 5 calls per any 10-second sliding window. Records the call ONLY if allowed (creates a new throttle_log row); if blocked, throw and DO NOT record. Returns null on allow."
+fullClassName: "com.example.llmdyn.dynamic.service.ThrottleLogService"
+tests:
+  - methodName: "allow"
+    args: ["alice", "2026-05-01T10:00:00"]
+    expectedResult: null
+  - methodName: "allow"
+    args: ["alice", "2026-05-01T10:00:01"]
+    expectedResult: null
+  - methodName: "allow"
+    args: ["alice", "2026-05-01T10:00:02"]
+    expectedResult: null
+  - methodName: "allow"
+    args: ["alice", "2026-05-01T10:00:03"]
+    expectedResult: null
+  - methodName: "allow"
+    args: ["alice", "2026-05-01T10:00:04"]
+    expectedResult: null
+  - methodName: "allow"
+    args: ["alice", "2026-05-01T10:00:15"]
+    expectedResult: null

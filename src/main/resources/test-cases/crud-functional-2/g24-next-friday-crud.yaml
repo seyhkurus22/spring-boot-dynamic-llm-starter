@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity for: CREATE TABLE friday_lookup ( id SERIAL PRIMARY KEY, from_date DATE NOT NULL, next_friday DATE NOT NULL ); plus repository, service, controller. Implement compute(fromDate). next_friday is the NEXT Friday on or AFTER fromDate. If fromDate itself is Friday, next_friday equals fromDate (same day counts). Otherwise it is the next Friday."
+fullClassName: "com.example.llmdyn.dynamic.service.FridayLookupService"
+tests:
+  - methodName: "compute"
+    args: ["2026-05-04"]
+    expectedResult:
+      id: 1
+      nextFriday: "2026-05-08"
+  - methodName: "compute"
+    args: ["2026-05-08"]
+    expectedResult:
+      id: 2
+      nextFriday: "2026-05-08"
+  - methodName: "compute"
+    args: ["2026-05-09"]
+    expectedResult:
+      id: 3
+      nextFriday: "2026-05-15"

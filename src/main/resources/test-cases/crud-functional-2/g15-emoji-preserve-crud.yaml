@@ -1,0 +1,21 @@
+prompt: "Write a JPA entity for: CREATE TABLE emoji_message ( id SERIAL PRIMARY KEY, body VARCHAR(500) NOT NULL, char_count INTEGER NOT NULL, code_point_count INTEGER NOT NULL ); plus repository, service, controller. Implement save(body). char_count is body.length() (UTF-16 code units). code_point_count is body.codePointCount(0, body.length()) — the number of Unicode code points (emojis count as 1 even if they are surrogate pairs)."
+fullClassName: "com.example.llmdyn.dynamic.service.EmojiMessageService"
+tests:
+  - methodName: "save"
+    args: ["hello"]
+    expectedResult:
+      id: 1
+      charCount: 5
+      codePointCount: 5
+  - methodName: "save"
+    args: ["hi 😀"]
+    expectedResult:
+      id: 2
+      charCount: 5
+      codePointCount: 4
+  - methodName: "save"
+    args: ["🎉🎊"]
+    expectedResult:
+      id: 3
+      charCount: 4
+      codePointCount: 2

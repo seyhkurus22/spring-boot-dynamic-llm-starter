@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity for: CREATE TABLE mortgage ( id SERIAL PRIMARY KEY, principal NUMERIC(12,2) NOT NULL, annual_rate_pct NUMERIC(5,3) NOT NULL, years INTEGER NOT NULL, monthly_payment NUMERIC(12,2) NOT NULL ); plus repository, service, controller. Implement create(principal, annualRatePct, years). monthly_payment uses standard amortization formula: M = P*r*(1+r)^n / ((1+r)^n - 1) where r = annualRatePct/100/12, n = years*12. Round HALF_UP to 2 decimals. If annualRatePct == 0, monthly = principal / n."
+fullClassName: "com.example.llmdyn.dynamic.service.MortgageService"
+tests:
+  - methodName: "create"
+    args: [100000.00, 5.000, 30]
+    expectedResult:
+      id: 1
+      monthlyPayment: 536.82
+  - methodName: "create"
+    args: [200000.00, 6.500, 15]
+    expectedResult:
+      id: 2
+      monthlyPayment: 1742.21
+  - methodName: "create"
+    args: [50000.00, 0.000, 10]
+    expectedResult:
+      id: 3
+      monthlyPayment: 416.67

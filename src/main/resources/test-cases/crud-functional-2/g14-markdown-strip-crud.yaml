@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity for: CREATE TABLE md_doc ( id SERIAL PRIMARY KEY, markdown TEXT NOT NULL, plain_text TEXT NOT NULL ); plus repository, service, controller. Implement save(markdown). plain_text is markdown with formatting stripped: leading '#' headers, '**bold**' to bold, '*italic*' to italic, '[label](url)' to label, backtick `code` to code. Output is the visible reading text (no syntax characters)."
+fullClassName: "com.example.llmdyn.dynamic.service.MdDocService"
+tests:
+  - methodName: "save"
+    args: ["# Title"]
+    expectedResult:
+      id: 1
+      plainText: "Title"
+  - methodName: "save"
+    args: ["This is **bold** and *italic*"]
+    expectedResult:
+      id: 2
+      plainText: "This is bold and italic"
+  - methodName: "save"
+    args: ["Visit [Google](https://google.com)"]
+    expectedResult:
+      id: 3
+      plainText: "Visit Google"
+  - methodName: "save"
+    args: ["Run `mvn test` now"]
+    expectedResult:
+      id: 4
+      plainText: "Run mvn test now"

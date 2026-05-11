@@ -1,0 +1,20 @@
+prompt: "Write a JPA entity for: CREATE TABLE loyalty_grant ( id SERIAL PRIMARY KEY, user_id BIGINT NOT NULL, points INTEGER NOT NULL, granted_on DATE NOT NULL ); plus repository, service, controller. Implement grant(userId, points, grantedOn). Implement balance(userId, asOfDate). Points expire 1 year (365 days) after granted_on; balance is the SUM of points whose granted_on + 365 >= asOfDate. Expired grants do NOT contribute."
+fullClassName: "com.example.llmdyn.dynamic.service.LoyaltyGrantService"
+tests:
+  - methodName: "grant"
+    args: [1, 100, "2025-05-01"]
+    expectedResult:
+      id: 1
+  - methodName: "grant"
+    args: [1, 200, "2025-12-01"]
+    expectedResult:
+      id: 2
+  - methodName: "balance"
+    args: [1, "2026-05-01"]
+    expectedResult: 300
+  - methodName: "balance"
+    args: [1, "2026-05-02"]
+    expectedResult: 200
+  - methodName: "balance"
+    args: [1, "2027-01-01"]
+    expectedResult: 0

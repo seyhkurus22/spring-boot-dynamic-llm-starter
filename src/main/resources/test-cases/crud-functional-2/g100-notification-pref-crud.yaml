@@ -1,0 +1,25 @@
+prompt: "Write JPA entities for: CREATE TABLE notification_pref ( id SERIAL PRIMARY KEY, user_id BIGINT NOT NULL UNIQUE, email_optin BOOLEAN NOT NULL DEFAULT TRUE, sms_optin BOOLEAN NOT NULL DEFAULT FALSE ); CREATE TABLE notif_sent ( id SERIAL PRIMARY KEY, user_id BIGINT NOT NULL, channel VARCHAR(10) NOT NULL, body TEXT NOT NULL ); plus repositories, service, controller. setPref(userId, emailOptin, smsOptin), notify(userId, body) sends to channels the user has opted-into (creates a notif_sent row per opted channel). countSent(userId) returns total sent rows for that user."
+fullClassName: "com.example.llmdyn.dynamic.service.NotificationPrefService"
+tests:
+  - methodName: "setPref"
+    args: [1, true, true]
+    expectedResult:
+      id: 1
+      emailOptin: true
+      smsOptin: true
+  - methodName: "notify"
+    args: [1, "hi"]
+    expectedResult: null
+  - methodName: "countSent"
+    args: [1]
+    expectedResult: 2
+  - methodName: "setPref"
+    args: [2, true, false]
+    expectedResult:
+      id: 2
+  - methodName: "notify"
+    args: [2, "hello"]
+    expectedResult: null
+  - methodName: "countSent"
+    args: [2]
+    expectedResult: 1

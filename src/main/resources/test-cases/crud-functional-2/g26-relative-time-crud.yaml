@@ -1,0 +1,19 @@
+prompt: "Write a JPA entity for: CREATE TABLE moment ( id SERIAL PRIMARY KEY, label VARCHAR(50) NOT NULL, ts TIMESTAMP NOT NULL ); plus repository, service, controller. Implement create(label, ts) and ago(id, asOfTimestamp). ago returns a string describing how long ago ts is relative to asOfTimestamp: under 60 seconds -> 'just now'; under 60 minutes -> 'N minutes ago' (floor division); under 24 hours -> 'N hours ago'; otherwise 'N days ago'."
+fullClassName: "com.example.llmdyn.dynamic.service.MomentService"
+tests:
+  - methodName: "create"
+    args: ["A", "2026-05-01T10:00:00"]
+    expectedResult:
+      id: 1
+  - methodName: "ago"
+    args: [1, "2026-05-01T10:00:30"]
+    expectedResult: "just now"
+  - methodName: "ago"
+    args: [1, "2026-05-01T10:05:00"]
+    expectedResult: "5 minutes ago"
+  - methodName: "ago"
+    args: [1, "2026-05-01T13:00:00"]
+    expectedResult: "3 hours ago"
+  - methodName: "ago"
+    args: [1, "2026-05-04T10:00:00"]
+    expectedResult: "3 days ago"

@@ -1,0 +1,35 @@
+prompt: "Write a JPA entity for: CREATE TABLE visit_log ( id SERIAL PRIMARY KEY, on_date DATE NOT NULL ); plus repository, service, controller. Implement createVisitLog and countByDayOfWeek(). Returns a list of {dayOfWeek, count} for all 7 days from MONDAY..SUNDAY in that order, where count is how many visit_log rows fall on that day-of-week. Days with 0 visits MUST be present in the result."
+fullClassName: "com.example.llmdyn.dynamic.service.VisitLogService"
+tests:
+  - methodName: "createVisitLog"
+    args:
+      - onDate: "2026-05-04"
+    expectedResult:
+      id: 1
+  - methodName: "createVisitLog"
+    args:
+      - onDate: "2026-05-04"
+    expectedResult:
+      id: 2
+  - methodName: "createVisitLog"
+    args:
+      - onDate: "2026-05-09"
+    expectedResult:
+      id: 3
+  - methodName: "countByDayOfWeek"
+    args: []
+    expectedResult:
+      - dayOfWeek: "MONDAY"
+        count: 2
+      - dayOfWeek: "TUESDAY"
+        count: 0
+      - dayOfWeek: "WEDNESDAY"
+        count: 0
+      - dayOfWeek: "THURSDAY"
+        count: 0
+      - dayOfWeek: "FRIDAY"
+        count: 0
+      - dayOfWeek: "SATURDAY"
+        count: 1
+      - dayOfWeek: "SUNDAY"
+        count: 0

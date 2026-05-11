@@ -1,0 +1,31 @@
+prompt: "Write a JPA entity for: CREATE TABLE ranked_item ( id SERIAL PRIMARY KEY, label VARCHAR(50) NOT NULL, position INTEGER NOT NULL UNIQUE ); plus repository, service, controller. Implement createRankedItem(label, position) and swap(id1, id2). swap atomically exchanges the position values of two rows in a single transaction. The UNIQUE constraint must hold throughout (use a temporary placeholder or two-step assignment to avoid violating UNIQUE)."
+fullClassName: "com.example.llmdyn.dynamic.service.RankedItemService"
+tests:
+  - methodName: "createRankedItem"
+    args: ["A", 1]
+    expectedResult:
+      id: 1
+      position: 1
+  - methodName: "createRankedItem"
+    args: ["B", 2]
+    expectedResult:
+      id: 2
+      position: 2
+  - methodName: "createRankedItem"
+    args: ["C", 3]
+    expectedResult:
+      id: 3
+      position: 3
+  - methodName: "swap"
+    args: [1, 3]
+    expectedResult: null
+  - methodName: "getRankedItemById"
+    args: [1]
+    expectedResult:
+      id: 1
+      position: 3
+  - methodName: "getRankedItemById"
+    args: [3]
+    expectedResult:
+      id: 3
+      position: 1

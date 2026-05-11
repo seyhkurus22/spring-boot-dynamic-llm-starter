@@ -1,0 +1,25 @@
+prompt: "Write a JPA entity for: CREATE TABLE rlock ( id SERIAL PRIMARY KEY, key_name VARCHAR(50) NOT NULL UNIQUE, holder VARCHAR(100), hold_count INTEGER NOT NULL DEFAULT 0 ); plus repository, service, controller. Implement acquire(keyName, holder). Same holder calling acquire again increments hold_count. Different holder while held throws. release(keyName, holder) decrements hold_count; when count reaches 0, holder becomes null."
+fullClassName: "com.example.llmdyn.dynamic.service.RlockService"
+tests:
+  - methodName: "acquire"
+    args: ["k", "alice"]
+    expectedResult:
+      id: 1
+      holder: "alice"
+      holdCount: 1
+  - methodName: "acquire"
+    args: ["k", "alice"]
+    expectedResult:
+      id: 1
+      holdCount: 2
+  - methodName: "release"
+    args: ["k", "alice"]
+    expectedResult:
+      id: 1
+      holdCount: 1
+  - methodName: "release"
+    args: ["k", "alice"]
+    expectedResult:
+      id: 1
+      holder: null
+      holdCount: 0

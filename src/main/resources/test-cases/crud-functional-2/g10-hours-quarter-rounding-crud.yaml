@@ -1,0 +1,33 @@
+prompt: "Write a JPA entity for: CREATE TABLE billable_hour ( id SERIAL PRIMARY KEY, project VARCHAR(100) NOT NULL, raw_minutes INTEGER NOT NULL, billable_hours NUMERIC(6,2) NOT NULL ); plus repository, service, controller. Implement record(project, rawMinutes). billable_hours rounds UP to the nearest QUARTER hour (0.25): for example 1 minute -> 0.25 hours, 16 minutes -> 0.50, 60 minutes -> 1.00 (exact), 61 minutes -> 1.25. rawMinutes >= 0."
+fullClassName: "com.example.llmdyn.dynamic.service.BillableHourService"
+tests:
+  - methodName: "record"
+    args: ["X", 1]
+    expectedResult:
+      id: 1
+      billableHours: 0.25
+  - methodName: "record"
+    args: ["X", 15]
+    expectedResult:
+      id: 2
+      billableHours: 0.25
+  - methodName: "record"
+    args: ["X", 16]
+    expectedResult:
+      id: 3
+      billableHours: 0.50
+  - methodName: "record"
+    args: ["X", 60]
+    expectedResult:
+      id: 4
+      billableHours: 1.00
+  - methodName: "record"
+    args: ["X", 61]
+    expectedResult:
+      id: 5
+      billableHours: 1.25
+  - methodName: "record"
+    args: ["X", 0]
+    expectedResult:
+      id: 6
+      billableHours: 0.00

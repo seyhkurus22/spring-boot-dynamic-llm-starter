@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity for: CREATE TABLE day_class ( id SERIAL PRIMARY KEY, on_date DATE NOT NULL, kind VARCHAR(10) NOT NULL ); plus repository, service, controller. Implement classify(onDate). kind is 'WEEKEND' if onDate is Saturday or Sunday, otherwise 'WEEKDAY'."
+fullClassName: "com.example.llmdyn.dynamic.service.DayClassService"
+tests:
+  - methodName: "classify"
+    args: ["2026-05-04"]
+    expectedResult:
+      id: 1
+      kind: "WEEKDAY"
+  - methodName: "classify"
+    args: ["2026-05-09"]
+    expectedResult:
+      id: 2
+      kind: "WEEKEND"
+  - methodName: "classify"
+    args: ["2026-05-10"]
+    expectedResult:
+      id: 3
+      kind: "WEEKEND"
+  - methodName: "classify"
+    args: ["2026-05-11"]
+    expectedResult:
+      id: 4
+      kind: "WEEKDAY"

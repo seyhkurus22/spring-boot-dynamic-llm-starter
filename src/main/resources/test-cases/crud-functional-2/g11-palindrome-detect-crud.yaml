@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity for: CREATE TABLE phrase ( id SERIAL PRIMARY KEY, original VARCHAR(500) NOT NULL, is_palindrome BOOLEAN NOT NULL ); plus repository, service, controller. Implement check(original). is_palindrome is true if the input reads the same forwards and backwards AFTER ignoring case differences and removing all non-alphanumeric characters. The original is stored verbatim."
+fullClassName: "com.example.llmdyn.dynamic.service.PhraseService"
+tests:
+  - methodName: "check"
+    args: ["A man, a plan, a canal: Panama"]
+    expectedResult:
+      id: 1
+      isPalindrome: true
+  - methodName: "check"
+    args: ["No lemon, no melon"]
+    expectedResult:
+      id: 2
+      isPalindrome: true
+  - methodName: "check"
+    args: ["Hello world"]
+    expectedResult:
+      id: 3
+      isPalindrome: false
+  - methodName: "check"
+    args: ["Was it a car or a cat I saw?"]
+    expectedResult:
+      id: 4
+      isPalindrome: true

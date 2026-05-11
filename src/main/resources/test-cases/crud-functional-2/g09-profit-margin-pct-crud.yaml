@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity for: CREATE TABLE sale_margin ( id SERIAL PRIMARY KEY, sku VARCHAR(50) NOT NULL, revenue NUMERIC(10,2) NOT NULL, cost NUMERIC(10,2) NOT NULL, margin_pct NUMERIC(6,2) NOT NULL ); plus repository, service, controller. Implement record(sku, revenue, cost). margin_pct = (revenue - cost) / revenue * 100, rounded HALF_UP to 2 decimals. If revenue is 0, throw IllegalArgumentException. Negative margin (cost > revenue) is allowed and produces a negative pct."
+fullClassName: "com.example.llmdyn.dynamic.service.SaleMarginService"
+tests:
+  - methodName: "record"
+    args: ["A", 100.00, 60.00]
+    expectedResult:
+      id: 1
+      marginPct: 40.00
+  - methodName: "record"
+    args: ["B", 100.00, 100.00]
+    expectedResult:
+      id: 2
+      marginPct: 0.00
+  - methodName: "record"
+    args: ["C", 100.00, 130.00]
+    expectedResult:
+      id: 3
+      marginPct: -30.00
+  - methodName: "record"
+    args: ["D", 33.33, 22.22]
+    expectedResult:
+      id: 4
+      marginPct: 33.33

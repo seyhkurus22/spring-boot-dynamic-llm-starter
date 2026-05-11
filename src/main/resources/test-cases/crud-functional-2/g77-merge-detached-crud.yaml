@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity for: CREATE TABLE pers_doc ( id SERIAL PRIMARY KEY, body TEXT NOT NULL ); plus repository, service, controller. Implement createPersDoc(body) and saveDetached(id, body). saveDetached simulates a detached entity sync: it must locate the row by id and update its body to the given value (essentially a merge). If id doesn't exist, throw EntityNotFoundException. Returns the updated, attached entity."
+fullClassName: "com.example.llmdyn.dynamic.service.PersDocService"
+tests:
+  - methodName: "createPersDoc"
+    args: ["initial"]
+    expectedResult:
+      id: 1
+      body: "initial"
+  - methodName: "saveDetached"
+    args: [1, "modified"]
+    expectedResult:
+      id: 1
+      body: "modified"
+  - methodName: "getPersDocById"
+    args: [1]
+    expectedResult:
+      id: 1
+      body: "modified"

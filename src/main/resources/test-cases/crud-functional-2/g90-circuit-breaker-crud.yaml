@@ -1,0 +1,36 @@
+prompt: "Write a JPA entity for: CREATE TABLE breaker ( id SERIAL PRIMARY KEY, key_name VARCHAR(50) NOT NULL UNIQUE, state VARCHAR(20) NOT NULL, consecutive_failures INTEGER NOT NULL DEFAULT 0, opened_at TIMESTAMP ); plus repository, service, controller. Implement createBreaker(keyName) initially CLOSED. recordFailure(keyName, atTimestamp) increments consecutive_failures; if it reaches 5, state becomes OPEN with opened_at=atTimestamp. recordSuccess(keyName) resets consecutive_failures=0 and state=CLOSED. tryHalfOpen(keyName, asOfTimestamp) — if state OPEN and asOfTimestamp >= opened_at + 30s, transition to HALF_OPEN; else throws."
+fullClassName: "com.example.llmdyn.dynamic.service.BreakerService"
+tests:
+  - methodName: "createBreaker"
+    args: ["svc"]
+    expectedResult:
+      id: 1
+      state: "CLOSED"
+      consecutiveFailures: 0
+  - methodName: "recordFailure"
+    args: ["svc", "2026-05-01T10:00:00"]
+    expectedResult:
+      consecutiveFailures: 1
+      state: "CLOSED"
+  - methodName: "recordFailure"
+    args: ["svc", "2026-05-01T10:00:01"]
+    expectedResult:
+      consecutiveFailures: 2
+  - methodName: "recordFailure"
+    args: ["svc", "2026-05-01T10:00:02"]
+    expectedResult:
+      consecutiveFailures: 3
+  - methodName: "recordFailure"
+    args: ["svc", "2026-05-01T10:00:03"]
+    expectedResult:
+      consecutiveFailures: 4
+  - methodName: "recordFailure"
+    args: ["svc", "2026-05-01T10:00:04"]
+    expectedResult:
+      state: "OPEN"
+      consecutiveFailures: 5
+      openedAt: "2026-05-01T10:00:04"
+  - methodName: "tryHalfOpen"
+    args: ["svc", "2026-05-01T10:00:34"]
+    expectedResult:
+      state: "HALF_OPEN"

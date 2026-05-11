@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity for: CREATE TABLE file_upload_job ( id SERIAL PRIMARY KEY, filename VARCHAR(255) NOT NULL, stage VARCHAR(20) NOT NULL ); plus repository, service, controller. Stages: PENDING -> UPLOADING -> VALIDATING -> READY. Implement create(filename) starting at PENDING. Implement advance(id) which moves to the next stage in order; calling advance from READY throws."
+fullClassName: "com.example.llmdyn.dynamic.service.FileUploadJobService"
+tests:
+  - methodName: "create"
+    args: ["a.bin"]
+    expectedResult:
+      id: 1
+      stage: "PENDING"
+  - methodName: "advance"
+    args: [1]
+    expectedResult:
+      id: 1
+      stage: "UPLOADING"
+  - methodName: "advance"
+    args: [1]
+    expectedResult:
+      id: 1
+      stage: "VALIDATING"
+  - methodName: "advance"
+    args: [1]
+    expectedResult:
+      id: 1
+      stage: "READY"

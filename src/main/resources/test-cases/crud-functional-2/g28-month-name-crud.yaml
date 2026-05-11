@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity for: CREATE TABLE month_label ( id SERIAL PRIMARY KEY, month INTEGER NOT NULL, label VARCHAR(20) NOT NULL ); plus repository, service, controller. Implement create(month). label is the English month name with first letter capitalized: 1='January', 2='February', ..., 12='December'. Out of range throws."
+fullClassName: "com.example.llmdyn.dynamic.service.MonthLabelService"
+tests:
+  - methodName: "create"
+    args: [1]
+    expectedResult:
+      id: 1
+      label: "January"
+  - methodName: "create"
+    args: [5]
+    expectedResult:
+      id: 2
+      label: "May"
+  - methodName: "create"
+    args: [12]
+    expectedResult:
+      id: 3
+      label: "December"

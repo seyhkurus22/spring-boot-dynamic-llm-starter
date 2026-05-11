@@ -1,0 +1,30 @@
+prompt: "Write a JPA entity for: CREATE TABLE daily_value ( id SERIAL PRIMARY KEY, on_date DATE NOT NULL UNIQUE, value NUMERIC(10,2) NOT NULL ); plus repository, service, controller. Implement createDailyValue and rolling7Avg(asOfDate). Returns the average of value across rows where on_date is in [asOfDate-6days, asOfDate] inclusive (7 day window ending at asOfDate). Returns BigDecimal with 2 decimals HALF_UP. If no rows in window, return 0.00."
+fullClassName: "com.example.llmdyn.dynamic.service.DailyValueService"
+tests:
+  - methodName: "rolling7Avg"
+    args: ["2026-05-07"]
+    expectedResult: 0.00
+  - methodName: "createDailyValue"
+    args:
+      - onDate: "2026-05-01"
+        value: 10.00
+    expectedResult:
+      id: 1
+  - methodName: "createDailyValue"
+    args:
+      - onDate: "2026-05-05"
+        value: 30.00
+    expectedResult:
+      id: 2
+  - methodName: "createDailyValue"
+    args:
+      - onDate: "2026-05-07"
+        value: 50.00
+    expectedResult:
+      id: 3
+  - methodName: "rolling7Avg"
+    args: ["2026-05-07"]
+    expectedResult: 30.00
+  - methodName: "rolling7Avg"
+    args: ["2026-05-08"]
+    expectedResult: 40.00

@@ -1,0 +1,23 @@
+prompt: "Write a JPA entity for: CREATE TABLE listener ( id SERIAL PRIMARY KEY, host VARCHAR(150) NOT NULL, port INTEGER NOT NULL CHECK (port BETWEEN 1 AND 65535) ); plus repository, service, controller. Implement create(host, port). Validate port is in [1, 65535]. Reject 0, negative, > 65535. Privileged ports < 1024 require an admin flag — implement createAdmin(host, port) which is allowed for any [1, 65535]."
+fullClassName: "com.example.llmdyn.dynamic.service.ListenerService"
+tests:
+  - methodName: "create"
+    args: ["localhost", 8080]
+    expectedResult:
+      id: 1
+      port: 8080
+  - methodName: "create"
+    args: ["x", 65535]
+    expectedResult:
+      id: 2
+      port: 65535
+  - methodName: "createAdmin"
+    args: ["x", 80]
+    expectedResult:
+      id: 3
+      port: 80
+  - methodName: "createAdmin"
+    args: ["x", 22]
+    expectedResult:
+      id: 4
+      port: 22

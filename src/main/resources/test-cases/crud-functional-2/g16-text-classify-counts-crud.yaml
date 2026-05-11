@@ -1,0 +1,24 @@
+prompt: "Write a JPA entity for: CREATE TABLE text_stat ( id SERIAL PRIMARY KEY, body TEXT NOT NULL, letters INTEGER NOT NULL, digits INTEGER NOT NULL, whitespace INTEGER NOT NULL ); plus repository, service, controller. Implement analyze(body). Count letters (Character.isLetter), digits (Character.isDigit), whitespace (Character.isWhitespace) in body. Other characters are uncounted."
+fullClassName: "com.example.llmdyn.dynamic.service.TextStatService"
+tests:
+  - methodName: "analyze"
+    args: ["abc 123!"]
+    expectedResult:
+      id: 1
+      letters: 3
+      digits: 3
+      whitespace: 1
+  - methodName: "analyze"
+    args: ["Hello, World 2026"]
+    expectedResult:
+      id: 2
+      letters: 10
+      digits: 4
+      whitespace: 2
+  - methodName: "analyze"
+    args: [""]
+    expectedResult:
+      id: 3
+      letters: 0
+      digits: 0
+      whitespace: 0

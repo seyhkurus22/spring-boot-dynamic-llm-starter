@@ -1,0 +1,27 @@
+prompt: "Write a JPA entity for: CREATE TABLE week_lookup ( id SERIAL PRIMARY KEY, on_date DATE NOT NULL, iso_year INTEGER NOT NULL, iso_week INTEGER NOT NULL ); plus repository, service, controller. Implement lookup(onDate). iso_year and iso_week follow ISO 8601 (week starts Monday; first week of year contains the first Thursday). Note: late December dates can belong to ISO year+1 and early January dates can belong to ISO year-1."
+fullClassName: "com.example.llmdyn.dynamic.service.WeekLookupService"
+tests:
+  - methodName: "lookup"
+    args: ["2026-01-01"]
+    expectedResult:
+      id: 1
+      isoYear: 2026
+      isoWeek: 1
+  - methodName: "lookup"
+    args: ["2024-12-30"]
+    expectedResult:
+      id: 2
+      isoYear: 2025
+      isoWeek: 1
+  - methodName: "lookup"
+    args: ["2027-01-01"]
+    expectedResult:
+      id: 3
+      isoYear: 2026
+      isoWeek: 53
+  - methodName: "lookup"
+    args: ["2026-05-04"]
+    expectedResult:
+      id: 4
+      isoYear: 2026
+      isoWeek: 19

@@ -1,0 +1,41 @@
+prompt: "Write a JPA entity for: CREATE TABLE flagged ( id SERIAL PRIMARY KEY, label VARCHAR(50) NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE ); plus repository, service, controller. Implement createFlagged and setActiveForLabels(labelsList, active). Performs a single bulk UPDATE setting active for all rows whose label is in labelsList. Returns the count of affected rows. Reads after this call must reflect the new state (no stale reads)."
+fullClassName: "com.example.llmdyn.dynamic.service.FlaggedService"
+tests:
+  - methodName: "createFlagged"
+    args:
+      - label: "A"
+    expectedResult:
+      id: 1
+      active: true
+  - methodName: "createFlagged"
+    args:
+      - label: "B"
+    expectedResult:
+      id: 2
+      active: true
+  - methodName: "createFlagged"
+    args:
+      - label: "C"
+    expectedResult:
+      id: 3
+      active: true
+  - methodName: "setActiveForLabels"
+    args:
+      - ["A", "C"]
+      - false
+    expectedResult: 2
+  - methodName: "getFlaggedById"
+    args: [1]
+    expectedResult:
+      id: 1
+      active: false
+  - methodName: "getFlaggedById"
+    args: [2]
+    expectedResult:
+      id: 2
+      active: true
+  - methodName: "getFlaggedById"
+    args: [3]
+    expectedResult:
+      id: 3
+      active: false

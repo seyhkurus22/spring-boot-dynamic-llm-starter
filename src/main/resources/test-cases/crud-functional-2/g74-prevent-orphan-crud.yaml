@@ -1,0 +1,21 @@
+prompt: "Write JPA entities for: CREATE TABLE department ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL ); CREATE TABLE worker ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL, department_id BIGINT NOT NULL REFERENCES department(id) ); plus repositories, service, controller. createDepartment(name), createWorker(deptId, name), deleteDepartment(id). deleteDepartment must REFUSE if any worker still references it (throw, do nothing). countDepartments() returns total."
+fullClassName: "com.example.llmdyn.dynamic.service.DepartmentService"
+tests:
+  - methodName: "createDepartment"
+    args: ["Eng"]
+    expectedResult:
+      id: 1
+  - methodName: "createDepartment"
+    args: ["Sales"]
+    expectedResult:
+      id: 2
+  - methodName: "createWorker"
+    args: [1, "Alice"]
+    expectedResult:
+      id: 1
+  - methodName: "deleteDepartment"
+    args: [2]
+    expectedResult: null
+  - methodName: "countDepartments"
+    args: []
+    expectedResult: 1

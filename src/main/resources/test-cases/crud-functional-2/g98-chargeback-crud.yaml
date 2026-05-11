@@ -1,0 +1,24 @@
+prompt: "Write a JPA entity for: CREATE TABLE chargeback ( id SERIAL PRIMARY KEY, charge_ref VARCHAR(50) NOT NULL UNIQUE, status VARCHAR(20) NOT NULL, evidence TEXT ); plus repository, service, controller. Status flow: NEW -> EVIDENCE_REQUIRED -> SUBMITTED -> {WON, LOST}. Implement open(chargeRef) creates with status=NEW. requestEvidence(id), submitEvidence(id, evidence), resolve(id, won) — won boolean: true=WON, false=LOST. Each transition only valid from the prior state."
+fullClassName: "com.example.llmdyn.dynamic.service.ChargebackService"
+tests:
+  - methodName: "open"
+    args: ["ch_1"]
+    expectedResult:
+      id: 1
+      status: "NEW"
+  - methodName: "requestEvidence"
+    args: [1]
+    expectedResult:
+      id: 1
+      status: "EVIDENCE_REQUIRED"
+  - methodName: "submitEvidence"
+    args: [1, "receipt.pdf"]
+    expectedResult:
+      id: 1
+      status: "SUBMITTED"
+      evidence: "receipt.pdf"
+  - methodName: "resolve"
+    args: [1, true]
+    expectedResult:
+      id: 1
+      status: "WON"

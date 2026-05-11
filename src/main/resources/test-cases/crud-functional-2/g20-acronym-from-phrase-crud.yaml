@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity for: CREATE TABLE acronym ( id SERIAL PRIMARY KEY, phrase VARCHAR(200) NOT NULL, code VARCHAR(40) NOT NULL ); plus repository, service, controller. Implement create(phrase). code is built from the FIRST LETTER of each whitespace-separated word, uppercased and concatenated. Strip leading/trailing whitespace before tokenizing. Empty input throws."
+fullClassName: "com.example.llmdyn.dynamic.service.AcronymService"
+tests:
+  - methodName: "create"
+    args: ["First In First Out"]
+    expectedResult:
+      id: 1
+      code: "FIFO"
+  - methodName: "create"
+    args: ["self contained underwater breathing apparatus"]
+    expectedResult:
+      id: 2
+      code: "SCUBA"
+  - methodName: "create"
+    args: ["api"]
+    expectedResult:
+      id: 3
+      code: "A"

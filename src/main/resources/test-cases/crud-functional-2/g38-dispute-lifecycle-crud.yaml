@@ -1,0 +1,32 @@
+prompt: "Write a JPA entity for: CREATE TABLE dispute ( id SERIAL PRIMARY KEY, charge_id VARCHAR(50) NOT NULL, reason VARCHAR(100) NOT NULL, status VARCHAR(20) NOT NULL ); plus repository, service, controller. Status flow: OPENED -> UNDER_REVIEW -> {RESOLVED, REJECTED}. Implement open(chargeId, reason), startReview(id), resolve(id), reject(id). resolve and reject both require status UNDER_REVIEW. RESOLVED and REJECTED are terminal."
+fullClassName: "com.example.llmdyn.dynamic.service.DisputeService"
+tests:
+  - methodName: "open"
+    args: ["ch_1", "fraud"]
+    expectedResult:
+      id: 1
+      status: "OPENED"
+  - methodName: "startReview"
+    args: [1]
+    expectedResult:
+      id: 1
+      status: "UNDER_REVIEW"
+  - methodName: "resolve"
+    args: [1]
+    expectedResult:
+      id: 1
+      status: "RESOLVED"
+  - methodName: "open"
+    args: ["ch_2", "duplicate"]
+    expectedResult:
+      id: 2
+  - methodName: "startReview"
+    args: [2]
+    expectedResult:
+      id: 2
+      status: "UNDER_REVIEW"
+  - methodName: "reject"
+    args: [2]
+    expectedResult:
+      id: 2
+      status: "REJECTED"

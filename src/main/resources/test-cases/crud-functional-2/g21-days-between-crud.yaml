@@ -1,0 +1,21 @@
+prompt: "Write a JPA entity for: CREATE TABLE date_pair ( id SERIAL PRIMARY KEY, from_date DATE NOT NULL, to_date DATE NOT NULL, days_inclusive INTEGER NOT NULL, days_exclusive INTEGER NOT NULL ); plus repository, service, controller. Implement record(fromDate, toDate). days_inclusive counts both endpoints (e.g. May 1 to May 1 -> 1). days_exclusive counts only the gap (e.g. May 1 to May 1 -> 0). fromDate must be <= toDate."
+fullClassName: "com.example.llmdyn.dynamic.service.DatePairService"
+tests:
+  - methodName: "record"
+    args: ["2026-05-01", "2026-05-01"]
+    expectedResult:
+      id: 1
+      daysInclusive: 1
+      daysExclusive: 0
+  - methodName: "record"
+    args: ["2026-05-01", "2026-05-10"]
+    expectedResult:
+      id: 2
+      daysInclusive: 10
+      daysExclusive: 9
+  - methodName: "record"
+    args: ["2025-12-31", "2026-01-02"]
+    expectedResult:
+      id: 3
+      daysInclusive: 3
+      daysExclusive: 2

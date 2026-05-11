@@ -1,0 +1,25 @@
+prompt: "Write a JPA entity for: CREATE TABLE meter ( id SERIAL PRIMARY KEY, label VARCHAR(50) NOT NULL UNIQUE, points INTEGER NOT NULL DEFAULT 0, credits INTEGER NOT NULL DEFAULT 0 ); plus repository, service, controller. Implement createMeter and addTo(id, fieldName, delta). fieldName is one of 'points' or 'credits' — reject any other. Atomically increments that field by delta (which may be negative). Returns the updated entity."
+fullClassName: "com.example.llmdyn.dynamic.service.MeterService"
+tests:
+  - methodName: "createMeter"
+    args:
+      - label: "M"
+    expectedResult:
+      id: 1
+      points: 0
+      credits: 0
+  - methodName: "addTo"
+    args: [1, "points", 5]
+    expectedResult:
+      id: 1
+      points: 5
+  - methodName: "addTo"
+    args: [1, "credits", 100]
+    expectedResult:
+      id: 1
+      credits: 100
+  - methodName: "addTo"
+    args: [1, "points", -2]
+    expectedResult:
+      id: 1
+      points: 3

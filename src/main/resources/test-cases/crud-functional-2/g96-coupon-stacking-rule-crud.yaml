@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity for: CREATE TABLE order_coupon ( id SERIAL PRIMARY KEY, order_id BIGINT NOT NULL, code VARCHAR(40) NOT NULL UNIQUE, discount_pct INTEGER NOT NULL ); plus repository, service, controller. Implement attachCoupon(orderId, code, discountPct). Rule: at most TWO coupons may be attached to one order. The third attempt throws and persists nothing. couponsForOrder(orderId) returns codes in attach order."
+fullClassName: "com.example.llmdyn.dynamic.service.OrderCouponService"
+tests:
+  - methodName: "attachCoupon"
+    args: [1, "C1", 10]
+    expectedResult:
+      id: 1
+  - methodName: "attachCoupon"
+    args: [1, "C2", 5]
+    expectedResult:
+      id: 2
+  - methodName: "couponsForOrder"
+    args: [1]
+    expectedResult: ["C1", "C2"]
+  - methodName: "attachCoupon"
+    args: [2, "C3", 15]
+    expectedResult:
+      id: 3

@@ -1,0 +1,33 @@
+prompt: "Write a JPA entity for: CREATE TABLE month_info ( id SERIAL PRIMARY KEY, year INTEGER NOT NULL, month INTEGER NOT NULL, days INTEGER NOT NULL ); plus repository, service, controller. Implement record(year, month). days is the count of days in that calendar month (28/29 for Feb depending on leap year). month is 1..12 (else throw)."
+fullClassName: "com.example.llmdyn.dynamic.service.MonthInfoService"
+tests:
+  - methodName: "record"
+    args: [2026, 2]
+    expectedResult:
+      id: 1
+      days: 28
+  - methodName: "record"
+    args: [2024, 2]
+    expectedResult:
+      id: 2
+      days: 29
+  - methodName: "record"
+    args: [2026, 4]
+    expectedResult:
+      id: 3
+      days: 30
+  - methodName: "record"
+    args: [2026, 7]
+    expectedResult:
+      id: 4
+      days: 31
+  - methodName: "record"
+    args: [1900, 2]
+    expectedResult:
+      id: 5
+      days: 28
+  - methodName: "record"
+    args: [2000, 2]
+    expectedResult:
+      id: 6
+      days: 29

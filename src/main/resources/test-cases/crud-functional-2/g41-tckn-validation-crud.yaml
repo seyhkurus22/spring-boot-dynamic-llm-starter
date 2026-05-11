@@ -1,0 +1,13 @@
+prompt: "Write a JPA entity for: CREATE TABLE tckn_record ( id SERIAL PRIMARY KEY, tckn CHAR(11) NOT NULL UNIQUE ); plus repository, service, controller. Implement save(tckn). The Turkish national ID (TCKN) is 11 digits with these rules: digits all numeric; first digit != 0; (sum of digits 1,3,5,7,9 * 7 - sum of digits 2,4,6,8) mod 10 == digit 10; sum of first 10 digits mod 10 == digit 11. Reject if invalid."
+fullClassName: "com.example.llmdyn.dynamic.service.TcknRecordService"
+tests:
+  - methodName: "save"
+    args: ["10000000146"]
+    expectedResult:
+      id: 1
+      tckn: "10000000146"
+  - methodName: "save"
+    args: ["12345678950"]
+    expectedResult:
+      id: 2
+      tckn: "12345678950"

@@ -1,0 +1,33 @@
+prompt: "Write a JPA entity for: CREATE TABLE budget_item ( id SERIAL PRIMARY KEY, label VARCHAR(100) NOT NULL, amount NUMERIC(10,2) NOT NULL ); plus repository, service, controller. Implement createBudgetItem and breakdown() which returns rows ordered by id ASC, each enriched with {id, label, amount, pct} where pct = amount / total_amount * 100, rounded HALF_UP to 2 decimals. The pct values must sum to ~100 (rounding can cause +/- 0.01 drift)."
+fullClassName: "com.example.llmdyn.dynamic.service.BudgetItemService"
+tests:
+  - methodName: "createBudgetItem"
+    args:
+      - label: "Rent"
+        amount: 500.00
+    expectedResult:
+      id: 1
+  - methodName: "createBudgetItem"
+    args:
+      - label: "Food"
+        amount: 300.00
+    expectedResult:
+      id: 2
+  - methodName: "createBudgetItem"
+    args:
+      - label: "Transport"
+        amount: 200.00
+    expectedResult:
+      id: 3
+  - methodName: "breakdown"
+    args: []
+    expectedResult:
+      - id: 1
+        label: "Rent"
+        pct: 50.00
+      - id: 2
+        label: "Food"
+        pct: 30.00
+      - id: 3
+        label: "Transport"
+        pct: 20.00
