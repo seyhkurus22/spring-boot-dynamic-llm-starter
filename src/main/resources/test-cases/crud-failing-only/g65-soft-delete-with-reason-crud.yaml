@@ -1,0 +1,22 @@
+prompt: "Write a JPA entity for: CREATE TABLE removable ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL, deleted BOOLEAN NOT NULL DEFAULT FALSE, deleted_reason VARCHAR(255) ); plus repository, service, controller. Implement createRemovable and softDelete(id, reason). reason cannot be null or empty (else throw, do nothing). Sets deleted=true, deleted_reason=reason. Re-deleting an already-deleted row throws."
+fullClassName: "com.example.llmdyn.dynamic.service.RemovableService"
+tests:
+  - methodName: "createRemovable"
+    args:
+      - name: "A"
+    expectedResult:
+      id: 1
+      deleted: false
+      deletedReason: null
+  - methodName: "softDelete"
+    args: [1, "abuse"]
+    expectedResult:
+      id: 1
+      deleted: true
+      deletedReason: "abuse"
+  - methodName: "createRemovable"
+    args:
+      - name: "B"
+    expectedResult:
+      id: 2
+      deleted: false

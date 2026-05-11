@@ -1,0 +1,28 @@
+prompt: "Write a JPA entity for: CREATE TABLE incident ( id SERIAL PRIMARY KEY, summary VARCHAR(255) NOT NULL, tier INTEGER NOT NULL, opened_at TIMESTAMP NOT NULL ); plus repository, service, controller. Implement open(summary, atTimestamp) creates with tier=1. Implement escalateIfStale(id, asOfTimestamp). Tier escalates to next when current age >= threshold: T1->T2 after 1 hour, T2->T3 after 4 hours total, never beyond T3. opened_at never changes. Returns the (possibly escalated) entity."
+fullClassName: "com.example.llmdyn.dynamic.service.IncidentService"
+tests:
+  - methodName: "open"
+    args: ["A", "2026-05-01T10:00:00"]
+    expectedResult:
+      id: 1
+      tier: 1
+  - methodName: "escalateIfStale"
+    args: [1, "2026-05-01T10:30:00"]
+    expectedResult:
+      id: 1
+      tier: 1
+  - methodName: "escalateIfStale"
+    args: [1, "2026-05-01T11:00:00"]
+    expectedResult:
+      id: 1
+      tier: 2
+  - methodName: "escalateIfStale"
+    args: [1, "2026-05-01T14:00:00"]
+    expectedResult:
+      id: 1
+      tier: 3
+  - methodName: "escalateIfStale"
+    args: [1, "2026-05-01T20:00:00"]
+    expectedResult:
+      id: 1
+      tier: 3

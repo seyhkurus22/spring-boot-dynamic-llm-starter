@@ -1,0 +1,18 @@
+prompt: "Write a JPA entity for: CREATE TABLE geo_pair ( id SERIAL PRIMARY KEY, lat1 NUMERIC(8,5) NOT NULL, lon1 NUMERIC(8,5) NOT NULL, lat2 NUMERIC(8,5) NOT NULL, lon2 NUMERIC(8,5) NOT NULL, distance_km NUMERIC(10,2) NOT NULL ); plus repository, service, controller. Implement compute(lat1, lon1, lat2, lon2). Use the Haversine formula with Earth radius R = 6371.0 km. Round HALF_UP to 2 decimals. Same coordinates yield exactly 0.00."
+fullClassName: "com.example.llmdyn.dynamic.service.GeoPairService"
+tests:
+  - methodName: "compute"
+    args: [41.00824, 28.97835, 41.00824, 28.97835]
+    expectedResult:
+      id: 1
+      distanceKm: 0.00
+  - methodName: "compute"
+    args: [41.00824, 28.97835, 39.92077, 32.85411]
+    expectedResult:
+      id: 2
+      distanceKm: 351.46
+  - methodName: "compute"
+    args: [40.71278, -74.00594, 51.50735, -0.12776]
+    expectedResult:
+      id: 3
+      distanceKm: 5570.22

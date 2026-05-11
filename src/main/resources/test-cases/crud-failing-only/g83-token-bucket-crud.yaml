@@ -1,0 +1,17 @@
+prompt: "Write a JPA entity for: CREATE TABLE token_bucket ( id SERIAL PRIMARY KEY, owner VARCHAR(100) NOT NULL UNIQUE, tokens NUMERIC(10,4) NOT NULL, capacity INTEGER NOT NULL, refill_per_sec NUMERIC(8,4) NOT NULL, last_refill_ts TIMESTAMP NOT NULL ); plus repository, service, controller. Implement createBucket(owner, capacity, refillPerSec, atTimestamp) starting tokens=capacity. Implement consume(owner, atTimestamp, n). On call, refill tokens by elapsed seconds * refill_per_sec (cap at capacity), then if tokens >= n consume them and return true; else no change and return false."
+fullClassName: "com.example.llmdyn.dynamic.service.TokenBucketService"
+tests:
+  - methodName: "createBucket"
+    args: ["alice", 10, 1.0000, "2026-05-01T10:00:00"]
+    expectedResult:
+      id: 1
+      tokens: 10.0000
+  - methodName: "consume"
+    args: ["alice", "2026-05-01T10:00:00", 5]
+    expectedResult: true
+  - methodName: "consume"
+    args: ["alice", "2026-05-01T10:00:00", 6]
+    expectedResult: false
+  - methodName: "consume"
+    args: ["alice", "2026-05-01T10:00:03", 7]
+    expectedResult: true

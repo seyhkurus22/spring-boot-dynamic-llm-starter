@@ -1,0 +1,24 @@
+prompt: "Write JPA entities for: CREATE TABLE photo ( id SERIAL PRIMARY KEY, url VARCHAR(255) NOT NULL ); CREATE TABLE label_l ( id SERIAL PRIMARY KEY, value VARCHAR(50) NOT NULL UNIQUE ); CREATE TABLE photo_label ( photo_id BIGINT NOT NULL REFERENCES photo(id), label_id BIGINT NOT NULL REFERENCES label_l(id), PRIMARY KEY (photo_id, label_id) ); plus repositories, service, controller. createPhoto(url), createLabel(value), bulkAttach(photoId, labelIds) — attaches ALL labelIds to the photo in one transaction. If ANY labelId is already attached, the WHOLE operation rolls back. Returns count of new attachments on success."
+fullClassName: "com.example.llmdyn.dynamic.service.PhotoLabelService"
+tests:
+  - methodName: "createPhoto"
+    args: ["http://x/a.jpg"]
+    expectedResult:
+      id: 1
+  - methodName: "createLabel"
+    args: ["sunny"]
+    expectedResult:
+      id: 1
+  - methodName: "createLabel"
+    args: ["beach"]
+    expectedResult:
+      id: 2
+  - methodName: "createLabel"
+    args: ["holiday"]
+    expectedResult:
+      id: 3
+  - methodName: "bulkAttach"
+    args:
+      - 1
+      - [1, 2, 3]
+    expectedResult: 3
