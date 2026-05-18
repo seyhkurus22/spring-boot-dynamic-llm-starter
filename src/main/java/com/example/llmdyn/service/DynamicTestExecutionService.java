@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 
@@ -59,8 +60,12 @@ public class DynamicTestExecutionService {
             Object bean = applicationContext.getBean(simpleBeanName);
             System.out.println("✅ Found bean: " + bean.getClass().getName());
 
-            Class<?> clazz = bean.getClass();
-            Method method = findMethod(clazz, methodName, args);
+            // Use the real target class for method resolution (not the CGLIB proxy class)
+            // but invoke on the proxy so @Transactional and other AOP interceptors fire correctly
+            Class<?> targetClass = AopUtils.getTargetClass(bean);
+            System.out.println("🎯 Target class (real): " + targetClass.getName());
+
+            Method method = findMethod(targetClass, methodName, args);
             Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
             actualResult = method.invoke(bean, convertedArgs);
         } else {
@@ -94,11 +99,21 @@ public class DynamicTestExecutionService {
                 }
             }
 
-            System.out.println("✅ Not a bean, calling static method on: " + clazz.getName());
+            System.out.println("✅ Not a bean, invoking method on: " + clazz.getName());
 
             Method method = findMethod(clazz, methodName, args);
             Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
-            actualResult = method.invoke(null, convertedArgs);
+
+            if (java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
+                // Static utility method — no instance needed
+                System.out.println("📌 Static method — invoking directly");
+                actualResult = method.invoke(null, convertedArgs);
+            } else {
+                // Instance method — create a new instance via no-args constructor
+                System.out.println("📌 Instance method — creating new instance of " + clazz.getSimpleName());
+                Object instance = clazz.getDeclaredConstructor().newInstance();
+                actualResult = method.invoke(instance, convertedArgs);
+            }
         }
 
         if (actualResult instanceof Optional) {
@@ -426,9 +441,9 @@ public class DynamicTestExecutionService {
     }
 
     private Object convertListToArray(List<?> list, Class<?> componentType) {
-        if (componentType == int.class)    return list.stream().mapToInt(o -> ((Number) o).intValue()).toArray();
+        if (componentType == int.class)     return list.stream().mapToInt(o -> ((Number) o).intValue()).toArray();
         if (componentType == Integer.class) return list.stream().map(o -> ((Number) o).intValue()).toArray(Integer[]::new);
-        if (componentType == String.class) return list.toArray(new String[0]);
+        if (componentType == String.class)  return list.toArray(new String[0]);
         return list.toArray();
     }
 
@@ -508,7 +523,7 @@ public class DynamicTestExecutionService {
 
         // Numeric coercions — YAML always deserializes numbers as Integer or Double
         if (value instanceof Number) {
-            if (targetType == BigDecimal.class)                   return new BigDecimal(value.toString());
+            if (targetType == BigDecimal.class)                        return new BigDecimal(value.toString());
             if (targetType == int.class || targetType == Integer.class) return ((Number) value).intValue();
             if (targetType == long.class || targetType == Long.class)   return ((Number) value).longValue();
             if (targetType == double.class || targetType == Double.class) return ((Number) value).doubleValue();
@@ -538,7 +553,7 @@ public class DynamicTestExecutionService {
             this.success = success;
         }
 
-        public Object getActualResult()  { return actualResult; }
+        public Object getActualResult()   { return actualResult; }
         public Object getExpectedResult() { return expectedResult; }
         public boolean isSuccess()        { return success; }
     }

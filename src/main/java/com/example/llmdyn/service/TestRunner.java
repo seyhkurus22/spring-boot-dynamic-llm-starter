@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.yaml.snakeyaml.Yaml;
 
-import java.io.File;
 import java.io.FileInputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -79,14 +78,9 @@ public class TestRunner {
             truncateTablesFromTestCases(resolvedTestDir);
         }
 
-        File testDir = resolvedTestDir.toFile();
-        File[] testFiles = testDir.listFiles((dir, name) -> name.endsWith(".yaml"));
-        if (testFiles != null) {
-            Arrays.sort(testFiles, Comparator.comparing(File::getName));
-        }
-
-        if (testFiles == null || testFiles.length == 0) {
-            System.out.println("❌ No test files found in " + testDir.getAbsolutePath());
+        List<Path> testFiles = findYamlTestFiles(resolvedTestDir);
+        if (testFiles.isEmpty()) {
+            System.out.println("❌ No test files found in " + resolvedTestDir.toAbsolutePath());
             return Map.of(
                     "error", "No test files found",
                     "totalTests", 0,
@@ -102,8 +96,8 @@ public class TestRunner {
         Map<ErrorCode, Integer> firstFailureErrorCodeCounts = initializeErrorCodeCounts();
         int firstFailureDenominator = 0;
 
-        for (File testFile : testFiles) {
-            String fileName = testFile.getName();
+        for (Path testFile : testFiles) {
+            String fileName = toRelativePath(resolvedTestDir, testFile);
             System.out.println("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
             System.out.println("📄 Executing: " + fileName);
             System.out.println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -112,7 +106,7 @@ public class TestRunner {
                 // 1. Execute test case (which should generate, compile, and register dynamic entities)
                 TestCaseExecutorService.TestCaseResult result =
                         testCaseExecutorService.executeTestCase(
-                                testFile.toPath(),
+                                testFile,
                                 effectiveProfile,
                                 includeProjectContext,
                                 includeJpaGuidelines
@@ -385,16 +379,17 @@ public class TestRunner {
     }
 
     private void truncateTablesFromTestCases(Path testCasesDir) {
-        File testDir = testCasesDir.toFile();
-        File[] testFiles = testDir.listFiles((dir, name) -> name.endsWith(".yaml"));
+        List<Path> testFiles = findYamlTestFiles(testCasesDir);
         Set<String> tableNames = new HashSet<>();
         Yaml yaml = new Yaml();
         Pattern pattern = Pattern.compile("table called \\\"(\\w+)\\\"");
 
-        if (testFiles == null) return;
+        if (testFiles.isEmpty()) {
+            return;
+        }
 
-        for (File testFile : testFiles) {
-            try (FileInputStream fis = new FileInputStream(testFile)) {
+        for (Path testFile : testFiles) {
+            try (FileInputStream fis = new FileInputStream(testFile.toFile())) {
                 Map<String, Object> data = yaml.load(fis);
                 String prompt = (String) data.get("prompt");
                 if (prompt != null) {
@@ -404,7 +399,7 @@ public class TestRunner {
                     }
                 }
             } catch (Exception e) {
-                System.out.println("Failed to parse " + testFile.getName() + ": " + e.getMessage());
+                System.out.println("Failed to parse " + toRelativePath(testCasesDir, testFile) + ": " + e.getMessage());
             }
         }
 
@@ -415,6 +410,27 @@ public class TestRunner {
             } catch (Exception e) {
                 System.out.println("Failed to truncate table " + table + ": " + e.getMessage());
             }
+        }
+    }
+
+    private List<Path> findYamlTestFiles(Path testCasesDir) {
+        List<Path> testFiles = new ArrayList<>();
+        try (var paths = Files.walk(testCasesDir)) {
+            paths.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith(".yaml"))
+                    .sorted()
+                    .forEach(testFiles::add);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Failed to read test cases from " + testCasesDir, e);
+        }
+        return testFiles;
+    }
+
+    private String toRelativePath(Path root, Path file) {
+        try {
+            return root.toAbsolutePath().normalize().relativize(file.toAbsolutePath().normalize()).toString();
+        } catch (Exception e) {
+            return file.toAbsolutePath().normalize().toString();
         }
     }
 
