@@ -146,13 +146,12 @@ public class BeanRegistrar {
             org.hibernate.service.ServiceRegistry serviceRegistry = registryBuilder.build();
             org.hibernate.SessionFactory sessionFactory = configuration.buildSessionFactory(serviceRegistry);
 
-            // Ensure mapped tables are created/updated immediately before repositories execute.
-            try {
-                sessionFactory.getSchemaManager().exportMappedObjects(true);
-                System.out.println("✅ Hibernate schema export completed for dynamic entities");
-            } catch (Exception schemaEx) {
-                System.err.println("⚠️ Could not force schema export: " + schemaEx.getMessage());
-            }
+            // hibernate.hbm2ddl.auto=update (set above) already creates/updates the schema as
+            // part of buildSessionFactory() — no separate export step needed here. (A previous
+            // explicit sessionFactory.getSchemaManager().exportMappedObjects(true) call here
+            // unconditionally re-issued CREATE TABLE for every registered entity on every
+            // recreate, which just failed with harmless-but-noisy "relation already exists"
+            // errors once the table already existed.)
 
             jakarta.persistence.EntityManagerFactory emf = sessionFactory.unwrap(jakarta.persistence.EntityManagerFactory.class);
 

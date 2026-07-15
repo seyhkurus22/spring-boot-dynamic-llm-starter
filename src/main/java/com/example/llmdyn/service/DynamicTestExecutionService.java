@@ -5,9 +5,13 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.context.ApplicationContext;
+import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
@@ -42,6 +46,53 @@ public class DynamicTestExecutionService {
     // -------------------------------------------------------------------------
 
     public TestResult executeTest(String beanName, String methodName, Object[] args, Object expectedResult) throws Exception {
+        EntityManagerFactory dynamicEmf = resolveCurrentDynamicEntityManagerFactory();
+
+        if (dynamicEmf == null) {
+            return doExecuteTest(beanName, methodName, args, expectedResult);
+        }
+
+        // Open a single EntityManager and keep it bound for the whole span of
+        // "invoke the generated method" through "serialize the result for comparison".
+        // Without this, compareResults()'s Jackson conversion (which runs *after*
+        // method.invoke() returns, inside doExecuteTest) can throw a
+        // LazyInitializationException: this harness recreates the dynamic
+        // EntityManagerFactory frequently and does not rely on Open-Session-In-View
+        // like a normal HTTP request would, so any lazy association touched during
+        // comparison would otherwise have no session left to resolve against.
+        // Once Jackson touches a lazy proxy here, it stays initialized for the
+        // lifetime of that entity instance, so later incidental serialization
+        // (e.g. assertion-mismatch message building) is safe too.
+        EntityManager em = dynamicEmf.createEntityManager();
+        EntityManagerHolder emHolder = new EntityManagerHolder(em);
+        TransactionSynchronizationManager.bindResource(dynamicEmf, emHolder);
+        try {
+            return doExecuteTest(beanName, methodName, args, expectedResult);
+        } finally {
+            TransactionSynchronizationManager.unbindResource(dynamicEmf);
+            em.close();
+        }
+    }
+
+    /**
+     * Resolves the currently-registered dynamic EntityManagerFactory by bean name rather
+     * than by an injected/cached reference. BeanRegistrar destroys and re-registers this
+     * singleton under the same name every time entities are (re)compiled, so a cached
+     * reference goes stale the moment that happens — looking it up fresh here guarantees
+     * we bind against whichever instance is actually live for this invocation.
+     */
+    private EntityManagerFactory resolveCurrentDynamicEntityManagerFactory() {
+        if (!applicationContext.containsBean("dynamicEntityManagerFactory")) {
+            return null;
+        }
+        try {
+            return applicationContext.getBean("dynamicEntityManagerFactory", EntityManagerFactory.class);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private TestResult doExecuteTest(String beanName, String methodName, Object[] args, Object expectedResult) throws Exception {
         System.out.println("Looking for bean: " + beanName);
         System.out.println("Executing: " + methodName + " with args: " + Arrays.toString(args) +
                 " (types: " + Arrays.stream(args != null ? args : new Object[0])
