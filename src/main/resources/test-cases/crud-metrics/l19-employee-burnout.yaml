@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"work_log\" CREATE TABLE work_log ( id SERIAL PRIMARY KEY, employee_name VARCHAR(150) NOT NULL, weekly_hours INTEGER NOT NULL, days_off INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement burnout(logId) which returns the burnout of the employee as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.WorkLogBurnoutService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createWorkLog"
     args:

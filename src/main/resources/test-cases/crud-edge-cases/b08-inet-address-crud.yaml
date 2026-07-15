@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"audit_log\" CREATE TABLE audit_log ( id SERIAL PRIMARY KEY, action VARCHAR(50) NOT NULL, actor VARCHAR(100) NOT NULL, ip_address INET NOT NULL, occurred_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations. ip_address is a Postgres INET column."
 fullClassName: "com.example.llmdyn.dynamic.service.AuditLogService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createAuditLog"
     args:

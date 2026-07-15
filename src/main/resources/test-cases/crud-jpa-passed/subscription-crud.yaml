@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"subscription\" CREATE TABLE subscription ( id SERIAL PRIMARY KEY, customer_email VARCHAR(255) NOT NULL, plan VARCHAR(50) NOT NULL, monthly_amount NUMERIC(10, 2) NOT NULL, started_on DATE NOT NULL, ends_on DATE, auto_renew BOOLEAN DEFAULT TRUE ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.SubscriptionService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSubscription"
     args:

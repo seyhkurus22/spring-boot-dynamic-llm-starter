@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"publication\" CREATE TABLE publication ( id SERIAL PRIMARY KEY, title VARCHAR(500) NOT NULL, authors VARCHAR(1000) NOT NULL, abstract_text TEXT, doi VARCHAR(100) UNIQUE, published_on DATE NOT NULL, citations INTEGER NOT NULL DEFAULT 0 ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.PublicationService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPublication"
     args:

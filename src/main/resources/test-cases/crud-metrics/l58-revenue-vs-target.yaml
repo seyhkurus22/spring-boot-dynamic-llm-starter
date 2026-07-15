@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"sales_period\" CREATE TABLE sales_period ( id SERIAL PRIMARY KEY, period_label VARCHAR(20) NOT NULL, revenue NUMERIC(12,2) NOT NULL, target NUMERIC(12,2) NOT NULL ); and repository service and controller for crud operations. Also implement performanceVsTarget(periodId) which returns the performance vs target as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.SalesPerformanceService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSalesPeriod"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"delivery_route\" CREATE TABLE delivery_route ( id SERIAL PRIMARY KEY, code VARCHAR(50) NOT NULL UNIQUE, distance_km INTEGER NOT NULL, stops INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement efficiency(routeId) which returns the efficiency of the route as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.DeliveryRouteEfficiencyService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createDeliveryRoute"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"venue_event\" CREATE TABLE venue_event ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, attendance INTEGER NOT NULL, capacity INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement density(eventId) which returns the density of the event as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.VenueEventDensityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createVenueEvent"
     args:

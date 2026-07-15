@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE tenant_doc ( id SERIAL PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, content TEXT NOT NULL ); plus repository, service, controller. Implement createTenantDoc(tenantId, content) and listForTenant(tenantId) — returns ONLY that tenant's docs ordered by id asc. getByIdForTenant(tenantId, id) — returns the doc only if its tenant_id matches the given tenantId, else null (no leaks across tenants)."
 fullClassName: "com.example.llmdyn.dynamic.service.TenantDocService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTenantDoc"
     args: ["t1", "doc-A"]

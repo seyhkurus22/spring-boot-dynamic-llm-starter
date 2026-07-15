@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE temp_log ( id SERIAL PRIMARY KEY, value NUMERIC(10,2) NOT NULL ); plus repository, service, controller. Implement createTempLog and movingExtremes(windowSize). Returns a list (ordered by id ASC), each item: {id, value, minInWindow, maxInWindow} where minInWindow/maxInWindow are min/max of value over the previous (windowSize - 1) rows plus the current row (i.e. window of windowSize rows ending at this row). For early rows where fewer than windowSize prior rows exist, use what is available."
 fullClassName: "com.example.llmdyn.dynamic.service.TempLogService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTempLog"
     args:

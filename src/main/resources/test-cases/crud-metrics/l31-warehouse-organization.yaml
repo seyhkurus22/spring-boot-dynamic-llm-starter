@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"warehouse\" CREATE TABLE warehouse ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, sku_count INTEGER NOT NULL, aisle_count INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement organization(warehouseId) which returns the organization of the warehouse as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.WarehouseOrganizationService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createWarehouse"
     args:

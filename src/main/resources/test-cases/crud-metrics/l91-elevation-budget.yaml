@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"budget_item\" CREATE TABLE budget_item ( id SERIAL PRIMARY KEY, line_item VARCHAR(100) NOT NULL, amount INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement elevation() which returns the elevation of the budget items as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.BudgetElevationService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createBudgetItem"
     args:

@@ -25,6 +25,7 @@ prompt: >
   - countLinesForOrder(orderId) — returns long
   - deleteOrder(orderId) — cascade deletes lines, returns null
 fullClassName: "com.example.llmdyn.dynamic.service.ShopOrderService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createOrder"
     args: ["Alice", "2026-04-30T10:00:00"]

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"course\" CREATE TABLE course ( id SERIAL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, title VARCHAR(255) NOT NULL, credits INTEGER NOT NULL, instructor VARCHAR(255) ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.CourseService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createCourse"
     args:

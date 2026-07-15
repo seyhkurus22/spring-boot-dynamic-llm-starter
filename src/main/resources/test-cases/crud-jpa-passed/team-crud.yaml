@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"team\" CREATE TABLE team ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL UNIQUE, lead_name VARCHAR(100), member_count INTEGER NOT NULL DEFAULT 0, capacity INTEGER NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.TeamService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTeam"
     args:

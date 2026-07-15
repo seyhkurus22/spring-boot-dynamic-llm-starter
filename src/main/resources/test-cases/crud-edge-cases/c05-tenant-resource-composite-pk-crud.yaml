@@ -20,6 +20,7 @@ prompt: >
   - getResource(tenantId, key)
   - listResourcesForTenant(tenantId) — ordered by resource_key ascending
 fullClassName: "com.example.llmdyn.dynamic.service.TenantResourceService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTenant"
     args: [10, "AcmeCorp"]

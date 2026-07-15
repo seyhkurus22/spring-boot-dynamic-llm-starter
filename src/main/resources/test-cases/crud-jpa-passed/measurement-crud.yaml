@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"measurement\" CREATE TABLE measurement ( id SERIAL PRIMARY KEY, sensor_id VARCHAR(50) NOT NULL, value DOUBLE PRECISION NOT NULL, unit VARCHAR(20) NOT NULL, recorded_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.MeasurementService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createMeasurement"
     args:

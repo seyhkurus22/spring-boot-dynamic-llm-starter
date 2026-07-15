@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE charge ( id SERIAL PRIMARY KEY, paid NUMERIC(10,2) NOT NULL, refunded NUMERIC(10,2) NOT NULL DEFAULT 0 ); plus repository, service, controller. Implement createCharge(paid). Implement refund(id, amount). The refunded total (sum of all refund amounts) must never exceed paid. amount must be > 0. On any violation, throw and persist nothing. Returns the updated charge with new refunded total."
 fullClassName: "com.example.llmdyn.dynamic.service.ChargeService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createCharge"
     args: [100.00]

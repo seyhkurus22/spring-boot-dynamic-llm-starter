@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"version\" CREATE TABLE version ( id SERIAL PRIMARY KEY, app_name VARCHAR(100) NOT NULL, version_number VARCHAR(20) NOT NULL, build_count BIGINT NOT NULL DEFAULT 0, released_on DATE, is_stable BOOLEAN DEFAULT FALSE ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.VersionService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createVersion"
     args:

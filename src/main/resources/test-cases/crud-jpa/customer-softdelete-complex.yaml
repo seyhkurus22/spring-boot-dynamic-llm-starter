@@ -33,6 +33,7 @@ prompt: >
   );
 
 fullClassName: "com.example.llmdyn.dynamic.service.CustomerService"
+includeJpaGuidelines: true
 
 tests:
   - methodName: "createCustomer"

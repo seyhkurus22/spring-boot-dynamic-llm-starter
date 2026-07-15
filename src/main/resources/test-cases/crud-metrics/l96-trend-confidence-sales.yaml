@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"weekly_sales\" CREATE TABLE weekly_sales ( id SERIAL PRIMARY KEY, week_label VARCHAR(20) NOT NULL, sales INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement trendConfidence() which returns the confidence in the trend across all weeks as a single double from 0 to 1."
 fullClassName: "com.example.llmdyn.dynamic.service.WeeklySalesTrendConfService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createWeeklySales"
     args:

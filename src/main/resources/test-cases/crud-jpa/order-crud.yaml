@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"customer_order\" CREATE TABLE customer_order ( id SERIAL PRIMARY KEY, customer_name VARCHAR(255) NOT NULL, total_amount NUMERIC(10, 2) NOT NULL, status VARCHAR(50) NOT NULL, order_date DATE NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.CustomerOrderService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createCustomerOrder"
     args:

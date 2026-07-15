@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"bank_acct\" CREATE TABLE bank_acct ( id SERIAL PRIMARY KEY, owner VARCHAR(100) NOT NULL, transactions_30d INTEGER NOT NULL, balance NUMERIC(12,2) NOT NULL ); and repository service and controller for crud operations. Also implement activity(accountId) which returns the activity of the account as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.BankAcctActivityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createBankAcct"
     args:

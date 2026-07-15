@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"listing\" CREATE TABLE listing ( id SERIAL PRIMARY KEY, title VARCHAR(200) NOT NULL, days_on_market INTEGER NOT NULL, view_count INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement freshness(listingId) which returns the freshness of the listing as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.ListingFreshnessService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createListing"
     args:

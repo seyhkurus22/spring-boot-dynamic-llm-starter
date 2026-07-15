@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"account\" CREATE TABLE account ( id SERIAL PRIMARY KEY, username VARCHAR(50) NOT NULL UNIQUE, email VARCHAR(255) NOT NULL UNIQUE, display_name VARCHAR(100), is_active BOOLEAN DEFAULT TRUE ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.AccountService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createAccount"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"forecast_entry\" CREATE TABLE forecast_entry ( id SERIAL PRIMARY KEY, item VARCHAR(50) NOT NULL, predicted INTEGER NOT NULL, actual INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement aggregateError() which returns the aggregate error across all forecasts as a single double, where larger errors weigh more."
 fullClassName: "com.example.llmdyn.dynamic.service.ForecastErrorService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createForecastEntry"
     args:

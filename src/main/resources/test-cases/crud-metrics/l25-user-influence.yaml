@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"user_profile\" CREATE TABLE user_profile ( id SERIAL PRIMARY KEY, handle VARCHAR(50) NOT NULL UNIQUE, follower_count INTEGER NOT NULL, post_count INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement influence(profileId) which returns the influence of the user as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.UserProfileInfluenceService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createUserProfile"
     args:

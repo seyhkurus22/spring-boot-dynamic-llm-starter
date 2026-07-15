@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE visit_log ( id SERIAL PRIMARY KEY, on_date DATE NOT NULL ); plus repository, service, controller. Implement createVisitLog and countByDayOfWeek(). Returns a list of {dayOfWeek, count} for all 7 days from MONDAY..SUNDAY in that order, where count is how many visit_log rows fall on that day-of-week. Days with 0 visits MUST be present in the result."
 fullClassName: "com.example.llmdyn.dynamic.service.VisitLogService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createVisitLog"
     args:

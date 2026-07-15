@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"app_listing\" CREATE TABLE app_listing ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, install_count INTEGER NOT NULL, refund_count INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement a method trustScore(appId) that returns a double from 0 to 1, where 1 means highly trusted and 0 means not trusted at all."
 fullClassName: "com.example.llmdyn.dynamic.service.AppTrustScoreService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createAppListing"
     args:

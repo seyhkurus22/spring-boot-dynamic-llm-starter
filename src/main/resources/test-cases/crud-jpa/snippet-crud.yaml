@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"snippet\" CREATE TABLE snippet ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, language VARCHAR(50) NOT NULL, code VARCHAR(10000) NOT NULL, author VARCHAR(100), created_on DATE NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.SnippetService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSnippet"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"product\" CREATE TABLE product ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, price NUMERIC(10,2) NOT NULL, units_sold INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement popularity(productId) which returns the popularity of the product as a single double value."
 fullClassName: "com.example.llmdyn.dynamic.service.ProductPopularityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createProduct"
     args:

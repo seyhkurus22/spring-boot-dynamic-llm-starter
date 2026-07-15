@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"payment\" CREATE TABLE payment ( id SERIAL PRIMARY KEY, order_reference VARCHAR(50) NOT NULL, amount NUMERIC(12, 2) NOT NULL, currency CHAR(3) NOT NULL, payment_method VARCHAR(30) NOT NULL, processed_at TIMESTAMP NOT NULL, succeeded BOOLEAN NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.PaymentService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPayment"
     args:

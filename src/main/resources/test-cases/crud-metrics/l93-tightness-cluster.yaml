@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"data_point\" CREATE TABLE data_point ( id SERIAL PRIMARY KEY, cluster_label VARCHAR(50) NOT NULL, value INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement tightness(clusterLabel) which returns how tight the cluster is as a single double from 0 to 1."
 fullClassName: "com.example.llmdyn.dynamic.service.DataPointTightnessService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createDataPoint"
     args:

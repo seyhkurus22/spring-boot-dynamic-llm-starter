@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"invoice\" CREATE TABLE invoice ( id SERIAL PRIMARY KEY, vendor VARCHAR(100) NOT NULL, gross_amount NUMERIC(10,2) NOT NULL, tax_pct INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement netAmount(invoiceId) which returns the net amount of the invoice as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.InvoiceNetService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createInvoice"
     args:

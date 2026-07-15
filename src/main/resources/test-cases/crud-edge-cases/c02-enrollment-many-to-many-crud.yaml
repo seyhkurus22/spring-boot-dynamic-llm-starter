@@ -25,6 +25,7 @@ prompt: >
   - getCoursesForStudent(studentId) — list ordered by course id ascending
   - getStudentsForCourse(courseId) — list ordered by student id ascending
 fullClassName: "com.example.llmdyn.dynamic.service.EnrollmentService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createStudent"
     args: ["Alice", "alice@uni.edu"]

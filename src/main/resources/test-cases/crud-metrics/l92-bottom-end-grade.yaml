@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"student_grade\" CREATE TABLE student_grade ( id SERIAL PRIMARY KEY, student VARCHAR(100) NOT NULL, score INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement bottomEnd() which returns the typical value of the bottom end of all grades as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.StudentGradeBottomService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createStudentGrade"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"region_count\" CREATE TABLE region_count ( id SERIAL PRIMARY KEY, region VARCHAR(50) NOT NULL, value INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement uniformity() which returns a uniformity score from 0 to 1 reflecting how equal the values are across regions as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.RegionUniformityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createRegionCount"
     args:

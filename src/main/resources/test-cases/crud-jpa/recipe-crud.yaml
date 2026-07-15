@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"recipe\" CREATE TABLE recipe ( id SERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, ingredients TEXT NOT NULL, instructions TEXT NOT NULL, prep_minutes SMALLINT NOT NULL, cook_minutes SMALLINT NOT NULL, servings SMALLINT NOT NULL DEFAULT 4 ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.RecipeService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createRecipe"
     args:

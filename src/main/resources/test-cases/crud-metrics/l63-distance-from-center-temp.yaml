@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"temp_sample\" CREATE TABLE temp_sample ( id SERIAL PRIMARY KEY, room VARCHAR(50) NOT NULL, value INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement distanceFromCenter(room, observed) which returns how far the observed value is from the center of the room's samples as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.TempCenterService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTempSample"
     args:

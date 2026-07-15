@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"survey_response\" CREATE TABLE survey_response ( id SERIAL PRIMARY KEY, respondent VARCHAR(100) NOT NULL, completed_questions INTEGER NOT NULL, total_questions INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement relevance(responseId) which returns the relevance of the response as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.SurveyResponseRelevanceService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSurveyResponse"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"issue\" CREATE TABLE issue ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, affected_users INTEGER NOT NULL, days_open INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement severity(issueId) which returns the severity of the issue as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.IssueSeverityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createIssue"
     args:

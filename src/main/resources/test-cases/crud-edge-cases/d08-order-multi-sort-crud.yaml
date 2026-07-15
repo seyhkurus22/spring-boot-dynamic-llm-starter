@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"shop_order\" CREATE TABLE shop_order ( id SERIAL PRIMARY KEY, customer VARCHAR(150) NOT NULL, status VARCHAR(20) NOT NULL, total NUMERIC(10,2) NOT NULL, placed_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations. Also implement listOrdersSorted(primarySortField, primaryAsc, secondarySortField, secondaryAsc) that returns all orders sorted by two fields, each with its own direction."
 fullClassName: "com.example.llmdyn.dynamic.service.SortableOrderService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createShopOrder"
     args:

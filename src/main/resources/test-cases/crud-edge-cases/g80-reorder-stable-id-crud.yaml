@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE playlist_track ( id SERIAL PRIMARY KEY, title VARCHAR(150) NOT NULL, position INTEGER NOT NULL ); plus repository, service, controller. createPlaylistTrack(title, position), reorderToOrder(idsInDesiredOrder). reorderToOrder accepts a list of ids and assigns positions 1..N to them in that exact order. The ids themselves never change. After reorder, no two rows share a position."
 fullClassName: "com.example.llmdyn.dynamic.service.PlaylistTrackService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPlaylistTrack"
     args: ["A", 1]

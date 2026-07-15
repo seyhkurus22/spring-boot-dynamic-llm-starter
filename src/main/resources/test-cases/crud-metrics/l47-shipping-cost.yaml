@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"package_record\" CREATE TABLE package_record ( id SERIAL PRIMARY KEY, recipient VARCHAR(100) NOT NULL, weight_grams INTEGER NOT NULL, distance_km INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement shippingCost(packageId) which returns the shipping cost of the package as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.PackageShippingService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPackageRecord"
     args:

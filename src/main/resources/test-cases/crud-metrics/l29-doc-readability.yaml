@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"document\" CREATE TABLE document ( id SERIAL PRIMARY KEY, title VARCHAR(200) NOT NULL, sentence_count INTEGER NOT NULL, syllable_count INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement readability(docId) which returns the readability of the document as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.DocumentReadabilityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createDocument"
     args:

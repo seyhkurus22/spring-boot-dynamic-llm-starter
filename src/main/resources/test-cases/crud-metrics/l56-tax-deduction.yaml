@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"taxable_income\" CREATE TABLE taxable_income ( id SERIAL PRIMARY KEY, taxpayer VARCHAR(100) NOT NULL, gross_income NUMERIC(12,2) NOT NULL, deductions NUMERIC(12,2) NOT NULL ); and repository service and controller for crud operations. Also implement taxableAmount(incomeId) which returns the taxable amount as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.TaxableIncomeService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTaxableIncome"
     args:

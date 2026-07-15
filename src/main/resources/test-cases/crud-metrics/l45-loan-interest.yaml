@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"loan\" CREATE TABLE loan ( id SERIAL PRIMARY KEY, principal NUMERIC(12,2) NOT NULL, annual_rate_pct INTEGER NOT NULL, years INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement totalInterest(loanId) which returns the total interest of the loan as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.LoanInterestService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createLoan"
     args:

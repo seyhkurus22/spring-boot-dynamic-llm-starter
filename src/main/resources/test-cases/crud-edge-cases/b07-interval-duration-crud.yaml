@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"job_run\" CREATE TABLE job_run ( id SERIAL PRIMARY KEY, job_name VARCHAR(150) NOT NULL, started_at TIMESTAMP NOT NULL, duration INTERVAL NOT NULL, exit_code INTEGER NOT NULL ); and repository service and controller for crud operations. duration is a Postgres INTERVAL that should map to java.time.Duration."
 fullClassName: "com.example.llmdyn.dynamic.service.JobRunService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createJobRun"
     args:

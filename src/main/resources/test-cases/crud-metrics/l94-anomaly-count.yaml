@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"sensor_signal\" CREATE TABLE sensor_signal ( id SERIAL PRIMARY KEY, sensor VARCHAR(50) NOT NULL, value INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement anomalyCount(sensor) which returns the number of anomalous values for that sensor as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.SensorAnomalyCountService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSensorSignal"
     args:

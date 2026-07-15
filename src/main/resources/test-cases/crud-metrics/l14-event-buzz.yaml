@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"event_post\" CREATE TABLE event_post ( id SERIAL PRIMARY KEY, title VARCHAR(200) NOT NULL, likes INTEGER NOT NULL, shares INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement buzz(postId) which returns the buzz of the post as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.EventPostBuzzService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createEventPost"
     args:

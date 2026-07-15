@@ -18,6 +18,7 @@ prompt: >
   - updateContact(id, email, phone)
   - getEmployeeById(id) — returns flattened entity with all fields
 fullClassName: "com.example.llmdyn.dynamic.service.SecondaryTableEmployeeService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createEmployee"
     args: ["Alice", "ENG", "alice@example.com", "+90 555 0001"]

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"document\" CREATE TABLE document ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, content TEXT NOT NULL, mime_type VARCHAR(100), size_bytes BIGINT NOT NULL, uploaded_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.DocumentService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createDocument"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"period_return\" CREATE TABLE period_return ( id SERIAL PRIMARY KEY, period_label VARCHAR(20) NOT NULL, return_pct INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement effectiveRate() which returns the effective compound rate produced by chaining all per-period returns as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.PeriodEffectiveRateService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPeriodReturn"
     args:

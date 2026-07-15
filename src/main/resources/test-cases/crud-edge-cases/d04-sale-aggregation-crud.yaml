@@ -13,6 +13,7 @@ prompt: >
   - createSale(product, region, amount, saleDate)
   - getTotalsByRegion() — returns a list of maps (or DTOs) each having keys/fields { region, totalAmount } — sum of amount grouped by region, ordered by region ascending.
 fullClassName: "com.example.llmdyn.dynamic.service.SaleReportService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSale"
     args: ["Widget", "EU", 100.00, "2026-04-01"]

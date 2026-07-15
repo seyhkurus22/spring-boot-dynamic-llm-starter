@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"sales_record\" CREATE TABLE sales_record ( id SERIAL PRIMARY KEY, region VARCHAR(50) NOT NULL, product VARCHAR(100) NOT NULL, amount NUMERIC(10,2) NOT NULL, sold_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations. Also implement a reporting method getMonthlyRevenue(year, month) that returns the total revenue summed by region for sales in the given year and month, ordered by region ascending."
 fullClassName: "com.example.llmdyn.dynamic.service.SalesRecordService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSalesRecord"
     args:

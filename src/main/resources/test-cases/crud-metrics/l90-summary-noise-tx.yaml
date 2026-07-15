@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"tx_amount\" CREATE TABLE tx_amount ( id SERIAL PRIMARY KEY, account VARCHAR(50) NOT NULL, amount INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement summaryNoise(account) which returns a single summary number reflecting the noise present in the account's amounts."
 fullClassName: "com.example.llmdyn.dynamic.service.TxAmountNoiseService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTxAmount"
     args:

@@ -18,6 +18,7 @@ prompt: >
   - moveCategory(categoryId, newParentId) — re-parent
   - getCategoryById(id)
 fullClassName: "com.example.llmdyn.dynamic.service.CategoryTreeService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createRootCategory"
     args: ["Electronics"]

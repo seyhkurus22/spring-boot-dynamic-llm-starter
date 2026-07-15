@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"feedback\" CREATE TABLE feedback ( id SERIAL PRIMARY KEY, source VARCHAR(50) NOT NULL, sentiment_score REAL NOT NULL, message TEXT NOT NULL, submitted_at TIMESTAMP NOT NULL, reviewed BOOLEAN DEFAULT FALSE ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.FeedbackService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createFeedback"
     args:

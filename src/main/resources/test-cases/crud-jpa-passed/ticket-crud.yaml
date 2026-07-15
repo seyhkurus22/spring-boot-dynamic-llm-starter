@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"ticket\" CREATE TABLE ticket ( id SERIAL PRIMARY KEY, subject VARCHAR(255) NOT NULL, description VARCHAR(2000), status VARCHAR(20) NOT NULL DEFAULT 'OPEN', priority VARCHAR(10) NOT NULL DEFAULT 'NORMAL', assignee VARCHAR(100), created_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.TicketService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTicket"
     args:

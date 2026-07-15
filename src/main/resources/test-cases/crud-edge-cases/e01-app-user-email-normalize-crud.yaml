@@ -12,6 +12,7 @@ prompt: >
   - findByEmail(email) — input email MUST be lowercased before querying so case-insensitive lookup works.
   - getUserById(id)
 fullClassName: "com.example.llmdyn.dynamic.service.AppUserService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createUser"
     args: ["Alice@Example.COM", "Alice"]

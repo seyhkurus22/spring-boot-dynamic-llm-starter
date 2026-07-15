@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"daily_value\" CREATE TABLE daily_value ( id SERIAL PRIMARY KEY, on_date DATE NOT NULL, value INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement shiftFromYesterday(asOfDate) which returns the shift in value from yesterday compared to asOfDate as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.DailyValueShiftService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createDailyValue"
     args:

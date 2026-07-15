@@ -1,5 +1,6 @@
 prompt: "Write JPA entities for: CREATE TABLE audit_target ( id SERIAL PRIMARY KEY, label VARCHAR(100) NOT NULL ); CREATE TABLE audit_entry ( id SERIAL PRIMARY KEY, target_id BIGINT NOT NULL REFERENCES audit_target(id), actor VARCHAR(100) NOT NULL, action VARCHAR(50) NOT NULL, at_ts TIMESTAMP NOT NULL ); plus repositories, service, controller. createTarget(label, actor, atTimestamp) creates the target AND records audit (action='CREATE'). renameTarget(id, newLabel, actor, atTimestamp) updates AND records (action='RENAME'). historyOf(targetId) returns audit_entry list ordered by at_ts ascending."
 fullClassName: "com.example.llmdyn.dynamic.service.AuditTargetService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTarget"
     args: ["A", "alice", "2026-05-01T10:00:00"]

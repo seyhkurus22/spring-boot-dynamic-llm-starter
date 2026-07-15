@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"sales_discount\" CREATE TABLE sales_discount ( id SERIAL PRIMARY KEY, store VARCHAR(100) NOT NULL, percent_off INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement typicalDiscount(store) which returns the typical discount value for that store as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.SalesDiscountTypicalService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSalesDiscount"
     args:

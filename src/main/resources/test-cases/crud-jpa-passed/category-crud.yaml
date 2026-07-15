@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"category\" CREATE TABLE category ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL UNIQUE, description VARCHAR(500) ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.CategoryService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createCategory"
     args:

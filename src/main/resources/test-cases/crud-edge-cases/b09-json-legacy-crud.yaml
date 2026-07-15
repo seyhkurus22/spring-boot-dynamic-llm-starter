@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"webhook_event\" CREATE TABLE webhook_event ( id SERIAL PRIMARY KEY, event_type VARCHAR(80) NOT NULL, payload JSON NOT NULL, received_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations. payload is a Postgres JSON (not JSONB) column mapping to Map<String,Object>."
 fullClassName: "com.example.llmdyn.dynamic.service.WebhookEventService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createWebhookEvent"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"booking\" CREATE TABLE booking ( id SERIAL PRIMARY KEY, reference VARCHAR(20) NOT NULL UNIQUE, guest_name VARCHAR(255) NOT NULL, room_number VARCHAR(10) NOT NULL, check_in DATE NOT NULL, check_out DATE NOT NULL, total_price NUMERIC(10, 2) NOT NULL, confirmed BOOLEAN DEFAULT FALSE ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.BookingService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createBooking"
     args:

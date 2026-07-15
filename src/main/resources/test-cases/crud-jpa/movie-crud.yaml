@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"movie\" CREATE TABLE movie ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, director VARCHAR(255), release_year INTEGER NOT NULL, genre VARCHAR(100), rating NUMERIC(3, 1) ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.MovieService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createMovie"
     args:

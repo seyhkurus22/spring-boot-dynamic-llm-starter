@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"podcast_episode\" CREATE TABLE podcast_episode ( id SERIAL PRIMARY KEY, title VARCHAR(200) NOT NULL, length_minutes INTEGER NOT NULL, num_guests INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement richness(episodeId) which returns the richness of the episode as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.PodcastRichnessService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPodcastEpisode"
     args:

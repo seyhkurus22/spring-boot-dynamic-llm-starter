@@ -1,5 +1,6 @@
 prompt: "Write JPA entities for: CREATE TABLE author ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL ); CREATE TABLE book_w ( id SERIAL PRIMARY KEY, title VARCHAR(150) NOT NULL, author_id BIGINT REFERENCES author(id) ); plus repositories, service, controller. Bidirectional @OneToMany author.books and @ManyToOne book.author. Implement createAuthor(name), createBook(title), assignBookToAuthor(bookId, authorId) which sets BOTH sides (book.author = author AND author.books contains book). countBooks(authorId) returns the in-memory book count from the author's collection."
 fullClassName: "com.example.llmdyn.dynamic.service.AuthorBookService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createAuthor"
     args: ["Alice"]

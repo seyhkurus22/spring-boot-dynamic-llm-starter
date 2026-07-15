@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE fuel_econ ( id SERIAL PRIMARY KEY, vehicle VARCHAR(100) NOT NULL, mpg NUMERIC(6,2) NOT NULL, l_per_100km NUMERIC(6,2) NOT NULL ); plus repository, service, controller. Implement record(vehicle, mpg). l_per_100km = 235.214 / mpg, rounded HALF_UP to 2 decimals. mpg must be > 0 (else throw)."
 fullClassName: "com.example.llmdyn.dynamic.service.FuelEconService"
+includeJpaGuidelines: true
 tests:
   - methodName: "record"
     args: ["Sedan", 30.00]

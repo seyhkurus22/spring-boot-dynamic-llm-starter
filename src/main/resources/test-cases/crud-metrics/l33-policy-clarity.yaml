@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"policy_doc\" CREATE TABLE policy_doc ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, page_count INTEGER NOT NULL, exception_count INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement clarity(policyId) which returns the clarity of the policy as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.PolicyDocClarityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPolicyDoc"
     args:

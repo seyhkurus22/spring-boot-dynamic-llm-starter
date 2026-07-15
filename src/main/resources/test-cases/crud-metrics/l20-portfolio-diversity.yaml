@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"portfolio\" CREATE TABLE portfolio ( id SERIAL PRIMARY KEY, owner VARCHAR(150) NOT NULL, asset_count INTEGER NOT NULL, top_holding_pct INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement diversity(portfolioId) which returns the diversity of the portfolio as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.PortfolioDiversityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPortfolio"
     args:

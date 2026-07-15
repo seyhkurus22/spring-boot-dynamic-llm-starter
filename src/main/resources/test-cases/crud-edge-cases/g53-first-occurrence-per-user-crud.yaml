@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE event_log ( id SERIAL PRIMARY KEY, user_id BIGINT NOT NULL, event VARCHAR(50) NOT NULL, occurred_at TIMESTAMP NOT NULL ); plus repository, service, controller. Implement createEventLog and firstOccurrenceTime(userId, event). Returns the EARLIEST occurred_at for the given user_id and event. Returns null if no matching row."
 fullClassName: "com.example.llmdyn.dynamic.service.EventLogService"
+includeJpaGuidelines: true
 tests:
   - methodName: "firstOccurrenceTime"
     args: [1, "click"]

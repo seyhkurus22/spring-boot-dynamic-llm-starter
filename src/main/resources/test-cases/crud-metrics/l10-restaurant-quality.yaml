@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"restaurant\" CREATE TABLE restaurant ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, total_stars INTEGER NOT NULL, num_reviews INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement quality(restaurantId) which returns the quality of the restaurant as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.RestaurantQualityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createRestaurant"
     args:

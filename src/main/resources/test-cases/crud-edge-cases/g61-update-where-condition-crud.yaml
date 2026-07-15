@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE listing ( id SERIAL PRIMARY KEY, sku VARCHAR(50) NOT NULL UNIQUE, price NUMERIC(10,2) NOT NULL, stock INTEGER NOT NULL ); plus repository, service, controller. Implement createListing and applyDiscountWhereStockOver(threshold, discountPct). Performs a single bulk UPDATE that reduces price by discountPct% only on rows where stock > threshold. Returns affected row count. After call, in-memory cache must NOT serve stale data."
 fullClassName: "com.example.llmdyn.dynamic.service.ListingService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createListing"
     args:

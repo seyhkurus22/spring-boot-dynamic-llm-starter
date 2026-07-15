@@ -13,6 +13,7 @@ prompt: >
   - createProduct(name, category, price, inStock)
   - searchProducts(nameContains, category, minPrice, maxPrice, inStockOnly) — every parameter is optional (null means do not filter on it). Combine filters with AND. Use Specification or dynamic JPQL/Criteria, NOT a static @Query. Return list ordered by id ascending.
 fullClassName: "com.example.llmdyn.dynamic.service.ProductSearchService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createProduct"
     args: ["Laptop", "electronics", 1200.00, true]

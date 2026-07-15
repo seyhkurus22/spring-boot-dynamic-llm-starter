@@ -6,6 +6,7 @@ public class TestCase {
     private String prompt;
     private String fullClassName;
     private List<TestScenario> tests;
+    private Boolean includeJpaGuidelines;
 
     public String getPrompt() { return prompt; }
     public void setPrompt(String prompt) { this.prompt = prompt; }
@@ -15,6 +16,9 @@ public class TestCase {
 
     public List<TestScenario> getTests() { return tests; }
     public void setTests(List<TestScenario> tests) { this.tests = tests; }
+
+    public Boolean getIncludeJpaGuidelines() { return includeJpaGuidelines; }
+    public void setIncludeJpaGuidelines(Boolean includeJpaGuidelines) { this.includeJpaGuidelines = includeJpaGuidelines; }
 
     public static class TestScenario {
         private String methodName;

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"daily_open\" CREATE TABLE daily_open ( id SERIAL PRIMARY KEY, symbol VARCHAR(10) NOT NULL, price INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement typicalRise(symbol) which returns the typical size of rising steps in the symbol's price series as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.DailyOpenRiseService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createDailyOpen"
     args:

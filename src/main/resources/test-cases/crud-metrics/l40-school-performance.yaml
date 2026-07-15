@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"class_section\" CREATE TABLE class_section ( id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL, students_passing INTEGER NOT NULL, total_students INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement a method performance(sectionId) that returns a double from 0 to 1, where 1 means perfect performance. Sections with more passing students should score higher."
 fullClassName: "com.example.llmdyn.dynamic.service.ClassSectionPerformanceService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createClassSection"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"review\" CREATE TABLE review ( id SERIAL PRIMARY KEY, author VARCHAR(100) NOT NULL, helpful_votes INTEGER NOT NULL, total_votes INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement credibility(reviewId) which returns the credibility of the review as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.ReviewCredibilityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createReview"
     args:

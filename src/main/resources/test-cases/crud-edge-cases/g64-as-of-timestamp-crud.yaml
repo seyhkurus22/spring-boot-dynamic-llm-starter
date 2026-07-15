@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE shadow_doc ( id SERIAL PRIMARY KEY, content TEXT NOT NULL, as_of TIMESTAMP NOT NULL ); plus repository, service, controller. Implement createShadowDoc(content, atTimestamp). Implement updateContent(id, newContent, atTimestamp) — updates content and stamps as_of with atTimestamp. asOfBefore(timestamp) returns the entity if its as_of <= timestamp, otherwise returns null (treats as if it didn't exist yet at that point in time)."
 fullClassName: "com.example.llmdyn.dynamic.service.ShadowDocService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createShadowDoc"
     args: ["v1", "2026-05-01T10:00:00"]

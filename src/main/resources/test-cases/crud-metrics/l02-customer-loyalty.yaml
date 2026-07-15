@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"customer\" CREATE TABLE customer ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, total_spend NUMERIC(12,2) NOT NULL, order_count INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement loyalty(customerId) which returns the loyalty score of the customer as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.CustomerLoyaltyService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createCustomer"
     args:

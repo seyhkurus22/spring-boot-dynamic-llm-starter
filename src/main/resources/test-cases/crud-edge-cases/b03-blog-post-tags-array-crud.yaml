@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"blog_post\" CREATE TABLE blog_post ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, content TEXT NOT NULL, tags TEXT[] NOT NULL DEFAULT '{}', published_at TIMESTAMP ); and repository service and controller for crud operations. tags is a Postgres text array that should map to a Java List<String> or String[]."
 fullClassName: "com.example.llmdyn.dynamic.service.BlogPostService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createBlogPost"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"sensor\" CREATE TABLE sensor ( id SERIAL PRIMARY KEY, code VARCHAR(50) NOT NULL UNIQUE, error_count INTEGER NOT NULL, total_readings INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement health(sensorId) which returns the health of the sensor as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.SensorHealthService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSensor"
     args:

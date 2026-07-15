@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"project\" CREATE TABLE project ( id SERIAL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, name VARCHAR(255) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'PLANNING', budget NUMERIC(14, 2), starts_on DATE NOT NULL, ends_on DATE ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.ProjectService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createProject"
     args:

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE inventory_lock ( id SERIAL PRIMARY KEY, sku VARCHAR(50) NOT NULL UNIQUE, on_hand INTEGER NOT NULL ); plus repository, service, controller. Implement createInventoryLock and reserveLocked(id, qty). The reservation must SELECT FOR UPDATE the row (PESSIMISTIC_WRITE), then if on_hand >= qty, decrement and save; otherwise throw IllegalStateException. Returns updated entity. Operation must be @Transactional."
 fullClassName: "com.example.llmdyn.dynamic.service.InventoryLockService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createInventoryLock"
     args:

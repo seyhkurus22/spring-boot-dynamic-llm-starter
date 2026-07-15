@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"fee_calc\" CREATE TABLE fee_calc ( id SERIAL PRIMARY KEY, base_amount NUMERIC(12,4) NOT NULL, fee_pct INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement chargedFee(calcId) which returns the charged fee for that record as a single double rounded to 2 decimals."
 fullClassName: "com.example.llmdyn.dynamic.service.FeeCalcService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createFeeCalc"
     args:

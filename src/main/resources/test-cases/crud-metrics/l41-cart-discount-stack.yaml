@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"cart\" CREATE TABLE cart ( id SERIAL PRIMARY KEY, subtotal NUMERIC(10,2) NOT NULL, member_pct INTEGER NOT NULL, coupon_pct INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement applyAllDiscounts(cartId) which applies both discounts and returns the resulting total as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.CartDiscountService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createCart"
     args:

@@ -107,7 +107,13 @@ public class TestCaseExecutorService {
         try (InputStream is = Files.newInputStream(testCasePath)) {
             TestCase testCase = yaml.loadAs(is, TestCase.class);
             String runLabel = removeYamlSuffix(testCasePath.getFileName().toString());
-            return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, includeJpaGuidelines);
+
+            // Request param overrides YAML if provided; otherwise use YAML value
+            Boolean effectiveIncludeJpaGuidelines = includeJpaGuidelines != null
+                    ? includeJpaGuidelines                              // Override for testing
+                    : testCase.getIncludeJpaGuidelines();               // Use YAML default
+
+            return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, effectiveIncludeJpaGuidelines);
         }
     }
 

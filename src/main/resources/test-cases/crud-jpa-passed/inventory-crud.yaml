@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"inventory_item\" CREATE TABLE inventory_item ( id SERIAL PRIMARY KEY, sku VARCHAR(50) NOT NULL UNIQUE, name VARCHAR(255) NOT NULL, quantity INTEGER NOT NULL CHECK (quantity >= 0), reorder_level INTEGER NOT NULL CHECK (reorder_level >= 0), warehouse VARCHAR(100) ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.InventoryItemService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createInventoryItem"
     args:

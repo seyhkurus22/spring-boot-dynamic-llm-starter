@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE garbage ( id SERIAL PRIMARY KEY, label VARCHAR(50) NOT NULL ); plus repository, service, controller. Implement createGarbage and bulkDelete(ids, expectedCount). ids is a list of ids. expectedCount must equal the actual number of rows that would be deleted (i.e. matched ids). If mismatch, throw and DELETE NOTHING. Returns the deleted count on success."
 fullClassName: "com.example.llmdyn.dynamic.service.GarbageService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createGarbage"
     args:

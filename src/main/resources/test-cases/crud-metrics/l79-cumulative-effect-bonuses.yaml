@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"bonus_step\" CREATE TABLE bonus_step ( id SERIAL PRIMARY KEY, step_name VARCHAR(50) NOT NULL, multiplier_pct INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement cumulativeEffect() which returns the combined effect of all bonus steps applied as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.BonusStepCumService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createBonusStep"
     args:

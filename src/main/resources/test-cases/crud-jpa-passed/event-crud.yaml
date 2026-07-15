@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"event\" CREATE TABLE event ( id SERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, location VARCHAR(255), start_at TIMESTAMP NOT NULL, end_at TIMESTAMP, organizer VARCHAR(255) ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.EventService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createEvent"
     args:

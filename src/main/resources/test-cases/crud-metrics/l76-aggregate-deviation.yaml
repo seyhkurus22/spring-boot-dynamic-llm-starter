@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"perf_score\" CREATE TABLE perf_score ( id SERIAL PRIMARY KEY, candidate VARCHAR(100) NOT NULL, score INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement aggregateDeviation() which returns how much the scores deviate from their mean as a single aggregate double, where larger deviations contribute more."
 fullClassName: "com.example.llmdyn.dynamic.service.PerfScoreDeviationService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPerfScore"
     args:

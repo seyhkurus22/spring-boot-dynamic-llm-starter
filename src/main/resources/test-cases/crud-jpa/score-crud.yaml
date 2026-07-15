@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"score\" CREATE TABLE score ( id SERIAL PRIMARY KEY, player_name VARCHAR(100) NOT NULL, points SMALLINT NOT NULL, level SMALLINT NOT NULL, achieved_on DATE NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.ScoreService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createScore"
     args:

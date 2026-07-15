@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"trip\" CREATE TABLE trip ( id SERIAL PRIMARY KEY, route VARCHAR(150) NOT NULL, distance_km INTEGER NOT NULL, stops INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement comfort(tripId) which returns the comfort of the trip as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.TripComfortService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTrip"
     args:

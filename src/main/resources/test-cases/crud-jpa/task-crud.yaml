@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"task\" CREATE TABLE task ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, description VARCHAR(1000), priority VARCHAR(20) NOT NULL, is_completed BOOLEAN DEFAULT FALSE, due_date DATE ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.TaskService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createTask"
     args:

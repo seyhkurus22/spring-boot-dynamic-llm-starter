@@ -19,6 +19,7 @@ prompt: >
   - getSetting(configId, key) — returns String value
   - getAllSettings(configId) — returns Map<String,String>
 fullClassName: "com.example.llmdyn.dynamic.service.FeatureConfigService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createConfig"
     args: ["myapp"]

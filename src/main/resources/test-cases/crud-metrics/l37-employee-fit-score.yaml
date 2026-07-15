@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"applicant\" CREATE TABLE applicant ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, years_experience INTEGER NOT NULL, skill_match_pct INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement a method fitScore(applicantId) that returns a double from 0 to 1, where 1 is a perfect fit. Higher experience and higher skill match should produce a higher score."
 fullClassName: "com.example.llmdyn.dynamic.service.ApplicantFitScoreService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createApplicant"
     args:

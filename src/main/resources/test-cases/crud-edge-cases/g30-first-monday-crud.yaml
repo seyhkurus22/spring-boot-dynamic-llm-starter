@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE month_first_mon ( id SERIAL PRIMARY KEY, year INTEGER NOT NULL, month INTEGER NOT NULL, first_monday DATE NOT NULL ); plus repository, service, controller. Implement compute(year, month). first_monday is the date of the first Monday in that calendar month. If month-1 itself is a Monday, return month-1."
 fullClassName: "com.example.llmdyn.dynamic.service.MonthFirstMonService"
+includeJpaGuidelines: true
 tests:
   - methodName: "compute"
     args: [2026, 5]

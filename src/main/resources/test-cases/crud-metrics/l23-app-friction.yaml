@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"signup_flow\" CREATE TABLE signup_flow ( id SERIAL PRIMARY KEY, app_name VARCHAR(100) NOT NULL, steps INTEGER NOT NULL, drop_off_pct INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement friction(flowId) which returns the friction of the signup flow as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.SignupFlowFrictionService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSignupFlow"
     args:

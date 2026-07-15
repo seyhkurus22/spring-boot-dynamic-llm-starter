@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"setting\" CREATE TABLE setting ( id SERIAL PRIMARY KEY, key_name VARCHAR(100) NOT NULL UNIQUE, value_text VARCHAR(500), value_number INTEGER, value_flag BOOLEAN, scope VARCHAR(50) NOT NULL DEFAULT 'GLOBAL' ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.SettingService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSetting"
     args:

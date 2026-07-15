@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"stock_quote\" CREATE TABLE stock_quote ( id SERIAL PRIMARY KEY, symbol VARCHAR(10) NOT NULL UNIQUE, price_today NUMERIC(10,2) NOT NULL, price_yesterday NUMERIC(10,2) NOT NULL ); and repository service and controller for crud operations. Also implement momentum(quoteId) which returns the momentum of the stock as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.StockMomentumService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createStockQuote"
     args:

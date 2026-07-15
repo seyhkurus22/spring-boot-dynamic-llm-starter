@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"user_profile\" CREATE TABLE user_profile ( id SERIAL PRIMARY KEY, username VARCHAR(50) NOT NULL UNIQUE, display_name VARCHAR(100), preferences JSONB ); and repository service and controller for crud operations. preferences is a Postgres JSONB column that maps to a Map<String,Object> in Java."
 fullClassName: "com.example.llmdyn.dynamic.service.UserProfileService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createUserProfile"
     args:

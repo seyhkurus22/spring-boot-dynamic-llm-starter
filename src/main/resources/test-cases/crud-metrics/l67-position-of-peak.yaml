@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"hourly_traffic\" CREATE TABLE hourly_traffic ( id SERIAL PRIMARY KEY, hour_of_day INTEGER NOT NULL, visits INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement peakPosition() which returns the position of the peak in the dataset as a single double from 0 to 1."
 fullClassName: "com.example.llmdyn.dynamic.service.HourlyTrafficPeakService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createHourlyTraffic"
     args:

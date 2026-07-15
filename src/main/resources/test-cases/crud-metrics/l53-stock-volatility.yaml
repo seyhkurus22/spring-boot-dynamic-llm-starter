@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"price_history\" CREATE TABLE price_history ( id SERIAL PRIMARY KEY, symbol VARCHAR(10) NOT NULL, price NUMERIC(10,2) NOT NULL ); and repository service and controller for crud operations. Also implement volatility(symbol) which returns the volatility of the price series for that symbol as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.PriceVolatilityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPriceHistory"
     args:

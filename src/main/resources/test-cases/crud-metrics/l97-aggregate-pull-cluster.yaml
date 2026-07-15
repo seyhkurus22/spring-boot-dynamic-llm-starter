@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"point_obs\" CREATE TABLE point_obs ( id SERIAL PRIMARY KEY, cluster_id INTEGER NOT NULL, value INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement aggregatePull(clusterId) which returns the aggregate pull of values toward the central tendency of the cluster as a single double from 0 to 1."
 fullClassName: "com.example.llmdyn.dynamic.service.PointObsPullService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createPointObs"
     args:

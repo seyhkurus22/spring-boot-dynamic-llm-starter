@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"invoice\" CREATE TABLE invoice ( id SERIAL PRIMARY KEY, invoice_number VARCHAR(50) NOT NULL UNIQUE, customer VARCHAR(255) NOT NULL, amount NUMERIC(12, 2) NOT NULL, tax NUMERIC(10, 2), issue_date DATE NOT NULL, paid BOOLEAN DEFAULT FALSE ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.InvoiceService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createInvoice"
     args:

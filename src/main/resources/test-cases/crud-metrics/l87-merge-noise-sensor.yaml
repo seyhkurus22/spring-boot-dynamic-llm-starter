@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"sensor_drop\" CREATE TABLE sensor_drop ( id SERIAL PRIMARY KEY, sensor VARCHAR(50) NOT NULL, value INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement mergeNoise(sensor) which returns the typical noise level for that sensor's readings as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.SensorMergeNoiseService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSensorDrop"
     args:

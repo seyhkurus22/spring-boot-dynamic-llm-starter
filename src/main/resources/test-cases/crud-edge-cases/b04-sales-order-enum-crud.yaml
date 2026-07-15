@@ -13,6 +13,7 @@ prompt: >
 
   Map status to a Java enum and persist it correctly against the Postgres ENUM type.
 fullClassName: "com.example.llmdyn.dynamic.service.SalesOrderService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createSalesOrder"
     args:

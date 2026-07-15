@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"conversation\" CREATE TABLE conversation ( id SERIAL PRIMARY KEY, topic VARCHAR(150) NOT NULL, message_count INTEGER NOT NULL, participants INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement warmth(conversationId) which returns the warmth of the conversation as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.ConversationWarmthService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createConversation"
     args:

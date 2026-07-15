@@ -13,6 +13,7 @@ prompt: >
   - bulkApplyDiscount(category, percent) — multiplies price by (1 - percent/100) for ALL rows in given category. Must be a single bulk SQL UPDATE via @Modifying @Query (not load-and-save in a loop). Returns number of updated rows as int.
   - getInventoryById(id)
 fullClassName: "com.example.llmdyn.dynamic.service.InventoryBulkService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createInventory"
     args: ["A-1", "shoes", 100.00]

@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"borrower\" CREATE TABLE borrower ( id SERIAL PRIMARY KEY, name VARCHAR(150) NOT NULL, credit_score INTEGER NOT NULL, debt_ratio_pct INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement defaultProbability(borrowerId) which returns the default probability of the borrower as a single double between 0 and 1."
 fullClassName: "com.example.llmdyn.dynamic.service.BorrowerDefaultService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createBorrower"
     args:

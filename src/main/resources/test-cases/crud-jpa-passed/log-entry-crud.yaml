@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"log_entry\" CREATE TABLE log_entry ( id SERIAL PRIMARY KEY, severity VARCHAR(20) NOT NULL, source VARCHAR(255) NOT NULL, message TEXT NOT NULL, logged_at TIMESTAMP NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.LogEntryService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createLogEntry"
     args:

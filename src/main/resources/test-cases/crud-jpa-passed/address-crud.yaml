@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"address\" CREATE TABLE address ( id SERIAL PRIMARY KEY, recipient VARCHAR(255) NOT NULL, line1 VARCHAR(255) NOT NULL, line2 VARCHAR(255), city VARCHAR(100) NOT NULL, postal_code VARCHAR(20) NOT NULL, country CHAR(2) NOT NULL ); and repository service and controller for crud operations"
 fullClassName: "com.example.llmdyn.dynamic.service.AddressService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createAddress"
     args:

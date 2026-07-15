@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"flight\" CREATE TABLE flight ( id SERIAL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, duration_minutes INTEGER NOT NULL, turbulence_score INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement pleasantness(flightId) which returns the pleasantness of the flight as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.FlightPleasantnessService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createFlight"
     args:

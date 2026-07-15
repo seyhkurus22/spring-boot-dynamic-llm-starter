@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"article\" CREATE TABLE article ( id SERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, word_count INTEGER NOT NULL, citations INTEGER NOT NULL ); and repository service and controller for crud operations. Also implement complexity(articleId) which returns the complexity of the article as a single double."
 fullClassName: "com.example.llmdyn.dynamic.service.ArticleComplexityService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createArticle"
     args:

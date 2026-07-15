@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity class for a table called \"shop_basket\" CREATE TABLE shop_basket ( id SERIAL PRIMARY KEY, customer_id INTEGER NOT NULL, total NUMERIC(10,2) NOT NULL ); and repository service and controller for crud operations. Also implement fractionAboveTypical(customerId) which returns the fraction of baskets above the customer's typical basket size as a single double from 0 to 1."
 fullClassName: "com.example.llmdyn.dynamic.service.BasketAboveTypicalService"
+includeJpaGuidelines: true
 tests:
   - methodName: "createShopBasket"
     args:

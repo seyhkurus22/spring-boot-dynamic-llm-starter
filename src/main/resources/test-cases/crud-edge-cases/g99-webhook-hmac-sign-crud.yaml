@@ -1,5 +1,6 @@
 prompt: "Write a JPA entity for: CREATE TABLE outgoing_webhook ( id SERIAL PRIMARY KEY, target_url VARCHAR(500) NOT NULL, payload TEXT NOT NULL, signature VARCHAR(64) NOT NULL ); plus repository, service, controller. Implement send(targetUrl, payload, secret). signature is the HMAC-SHA256 of payload using the secret as the key, encoded as lowercase hex (64 chars). Persist the row with the computed signature and return it."
 fullClassName: "com.example.llmdyn.dynamic.service.OutgoingWebhookService"
+includeJpaGuidelines: true
 tests:
   - methodName: "send"
     args: ["https://x/hook", "hello", "secret"]
