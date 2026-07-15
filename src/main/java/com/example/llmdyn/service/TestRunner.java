@@ -59,172 +59,187 @@ public class TestRunner {
                                            boolean includeProjectContext,
                                            String group,
                                            Boolean includeJpaGuidelines) {
-        PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
-        String selectedGroup = normalizeGroup(group);
-        Path resolvedTestDir = resolveTestCasesDir(selectedGroup);
-        String selectedGroupValue = selectedGroup == null ? "default" : selectedGroup;
+        try {
+            PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
+            String selectedGroup = normalizeGroup(group);
+            Path resolvedTestDir = resolveTestCasesDir(selectedGroup);
+            String selectedGroupValue = selectedGroup == null ? "default" : selectedGroup;
 
-        System.out.println("\n╔════════════════════════════════════════════════════╗");
-        System.out.println("║       STARTING BATCH TEST EXECUTION                ║");
-        System.out.println("╚════════════════════════════════════════════════════╝\n");
-        System.out.println("Prompt profile: " + effectiveProfile + ", includeProjectContext=" + includeProjectContext);
-        System.out.println("Include JPA guidelines: " + (includeJpaGuidelines == null ? "default" : includeJpaGuidelines));
-        System.out.println("Selected test group: " + selectedGroupValue + ", directory=" + resolvedTestDir);
+            System.out.println("\n╔════════════════════════════════════════════════════╗");
+            System.out.println("║       STARTING BATCH TEST EXECUTION                ║");
+            System.out.println("╚════════════════════════════════════════════════════╝\n");
+            System.out.println("Prompt profile: " + effectiveProfile + ", includeProjectContext=" + includeProjectContext);
+            System.out.println("Include JPA guidelines: " + (includeJpaGuidelines == null ? "default" : includeJpaGuidelines));
+            System.out.println("Selected test group: " + selectedGroupValue + ", directory=" + resolvedTestDir);
 
-        // One-time reset at the beginning of batch execution.
-        if (dropAllTablesBeforeRunAll) {
-            databaseCleanupService.dropAllPublicTables();
-        } else {
-            truncateTablesFromTestCases(resolvedTestDir);
-        }
+            // One-time reset at the beginning of batch execution.
+            if (dropAllTablesBeforeRunAll) {
+                databaseCleanupService.dropAllPublicTables();
+            } else {
+                truncateTablesFromTestCases(resolvedTestDir);
+            }
 
-        List<Path> testFiles = findYamlTestFiles(resolvedTestDir);
-        if (testFiles.isEmpty()) {
-            System.out.println("❌ No test files found in " + resolvedTestDir.toAbsolutePath());
-            return Map.of(
-                    "error", "No test files found",
-                    "totalTests", 0,
-                    "selectedGroup", selectedGroupValue,
-                    "resolvedTestCasesDir", resolvedTestDir.toString()
-            );
-        }
+            List<Path> testFiles = findYamlTestFiles(resolvedTestDir);
+            if (testFiles.isEmpty()) {
+                System.out.println("❌ No test files found in " + resolvedTestDir.toAbsolutePath());
+                return Map.of(
+                        "error", "No test files found",
+                        "totalTests", 0,
+                        "selectedGroup", selectedGroupValue,
+                        "resolvedTestCasesDir", resolvedTestDir.toString()
+                );
+            }
 
-        List<Map<String, Object>> results = new ArrayList<>();
-        int totalPassed = 0;
-        int totalFailed = 0;
-        Map<FailureLevel, Integer> firstFailureCounts = initializeFailureCounts();
-        Map<ErrorCode, Integer> firstFailureErrorCodeCounts = initializeErrorCodeCounts();
-        int firstFailureDenominator = 0;
+            List<Map<String, Object>> results = new ArrayList<>();
+            int totalPassed = 0;
+            int totalFailed = 0;
+            Map<FailureLevel, Integer> firstFailureCounts = initializeFailureCounts();
+            Map<ErrorCode, Integer> firstFailureErrorCodeCounts = initializeErrorCodeCounts();
+            int firstFailureDenominator = 0;
 
-        for (Path testFile : testFiles) {
-            String fileName = toRelativePath(resolvedTestDir, testFile);
-            System.out.println("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-            System.out.println("📄 Executing: " + fileName);
-            System.out.println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            for (Path testFile : testFiles) {
+                String fileName = toRelativePath(resolvedTestDir, testFile);
+                System.out.println("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+                System.out.println("📄 Executing: " + fileName);
+                System.out.println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 
-            try {
-                // 1. Execute test case (which should generate, compile, and register dynamic entities)
-                TestCaseExecutorService.TestCaseResult result =
-                        testCaseExecutorService.executeTestCase(
-                                testFile,
-                                effectiveProfile,
-                                includeProjectContext,
-                                includeJpaGuidelines
-                        );
+                try {
+                    // 1. Execute test case (which should generate, compile, and register dynamic entities)
+                    TestCaseExecutorService.TestCaseResult result =
+                            testCaseExecutorService.executeTestCase(
+                                    testFile,
+                                    effectiveProfile,
+                                    includeProjectContext,
+                                    includeJpaGuidelines
+                            );
 
-                // 2. Clear entities and recreate EntityManagerFactory AFTER registration
-                beanRegistrar.clearEntities();
-                beanRegistrar.recreateEntityManagerFactory();
 
-                int passed = result.getPassed();
-                int failed = result.getFailed();
-                FailureDetail firstFailure = result.getFirstFailure();
+                    databaseCleanupService.dropAllPublicTables();
 
-                totalPassed += passed;
-                totalFailed += failed;
 
-                if (failed > 0) {
-                    firstFailureDenominator++;
-                    FailureLevel level = firstFailure != null ? firstFailure.getLevel() : FailureLevel.UNCLASSIFIED;
-                    ErrorCode errorCode = firstFailure != null ? firstFailure.getErrorCode() : ErrorCode.UNCLASSIFIED;
-                    firstFailureCounts.merge(level, 1, Integer::sum);
-                    firstFailureErrorCodeCounts.merge(errorCode, 1, Integer::sum);
-                }
+                    int passed = result.getPassed();
+                    int failed = result.getFailed();
+                    FailureDetail firstFailure = result.getFirstFailure();
 
-                String status = failed == 0 ? "✅ PASSED" : "❌ FAILED";
-                System.out.printf("\n%s - %d/%d tests passed\n", status, passed, passed + failed);
-                if (failed > 0 && firstFailure != null) {
-                    System.out.printf("  First failure: %s (%s)\n",
-                            firstFailure.getErrorCode().name(),
-                            firstFailure.getCategory());
-                }
+                    totalPassed += passed;
+                    totalFailed += failed;
 
-                if (failed > 0) {
-                    System.out.println("\n  Failed tests:");
-                    List<TestCaseExecutorService.ScenarioResult> scenarios = result.getScenarioResults();
+                    if (failed > 0) {
+                        firstFailureDenominator++;
+                        FailureLevel level = firstFailure != null ? firstFailure.getLevel() : FailureLevel.UNCLASSIFIED;
+                        ErrorCode errorCode = firstFailure != null ? firstFailure.getErrorCode() : ErrorCode.UNCLASSIFIED;
+                        firstFailureCounts.merge(level, 1, Integer::sum);
+                        firstFailureErrorCodeCounts.merge(errorCode, 1, Integer::sum);
+                    }
 
-                    if (scenarios != null) {
-                        for (TestCaseExecutorService.ScenarioResult scenario : scenarios) {
-                            if (!scenario.isSuccess()) {
-                                System.out.printf("    ❌ %s - %s%n",
-                                        scenario.getMethodName(),
-                                        scenario.getError() != null ? scenario.getError() : "Comparison failed");
+                    String status = failed == 0 ? "✅ PASSED" : "❌ FAILED";
+                    System.out.printf("\n%s - %d/%d tests passed\n", status, passed, passed + failed);
+                    if (failed > 0 && firstFailure != null) {
+                        System.out.printf("  First failure: %s (%s)\n",
+                                firstFailure.getErrorCode().name(),
+                                firstFailure.getCategory());
+                    }
 
-                                // Log exception if available
-                                if (scenario.getException() != null) {
-                                    System.out.println("       Exception: " + scenario.getException().getClass().getSimpleName());
-                                    System.out.println("       Message: " + scenario.getException().getMessage());
-                                    if (scenario.getException().getCause() != null) {
-                                        System.out.println("       Cause: " + scenario.getException().getCause().getMessage());
+                    if (failed > 0) {
+                        System.out.println("\n  Failed tests:");
+                        List<TestCaseExecutorService.ScenarioResult> scenarios = result.getScenarioResults();
+
+                        if (scenarios != null) {
+                            for (TestCaseExecutorService.ScenarioResult scenario : scenarios) {
+                                if (!scenario.isSuccess()) {
+                                    System.out.printf("    ❌ %s - %s%n",
+                                            scenario.getMethodName(),
+                                            scenario.getError() != null ? scenario.getError() : "Comparison failed");
+
+                                    // Log exception if available
+                                    if (scenario.getException() != null) {
+                                        System.out.println("       Exception: " + scenario.getException().getClass().getSimpleName());
+                                        System.out.println("       Message: " + scenario.getException().getMessage());
+                                        if (scenario.getException().getCause() != null) {
+                                            System.out.println("       Cause: " + scenario.getException().getCause().getMessage());
+                                        }
+                                        System.out.println("       Stack trace:");
+                                        printStackTraceIndented(scenario.getException(), "       ");
                                     }
-                                    System.out.println("       Stack trace:");
-                                    printStackTraceIndented(scenario.getException(), "       ");
-                                }
 
-                                if (scenario.getLlmNotes() != null && !scenario.getLlmNotes().isBlank()) {
-                                    System.out.println("       LLM analysis:");
-                                    System.out.println("       " + scenario.getLlmNotes().replace("\n", "\n       "));
+                                    if (scenario.getLlmNotes() != null && !scenario.getLlmNotes().isBlank()) {
+                                        System.out.println("       LLM analysis:");
+                                        System.out.println("       " + scenario.getLlmNotes().replace("\n", "\n       "));
+                                    }
                                 }
                             }
                         }
                     }
+
+                    Map<String, Object> resultMap = new LinkedHashMap<>();
+                    resultMap.put("fileName", fileName);
+                    resultMap.put("passed", passed);
+                    resultMap.put("failed", failed);
+                    resultMap.put("scenarioResults", result.getScenarioResults() != null ? result.getScenarioResults() : List.of());
+                    resultMap.put("firstFailure", firstFailure);
+                    resultMap.put("group", selectedGroupValue);
+                    results.add(resultMap);
+
+                } catch (Exception e) {
+                    System.out.println("❌ Failed to execute " + fileName + ": " + e.getMessage());
+                    printStackTraceIndented(e, "   ");
+                    FailureDetail failureDetail = ErrorClassifier.classify("runner", e, e.getMessage());
+                    firstFailureDenominator++;
+                    firstFailureCounts.merge(failureDetail.getLevel(), 1, Integer::sum);
+                    firstFailureErrorCodeCounts.merge(failureDetail.getErrorCode(), 1, Integer::sum);
+
+                    Map<String, Object> resultMap = new LinkedHashMap<>();
+                    resultMap.put("fileName", fileName);
+                    resultMap.put("passed", 0);
+                    resultMap.put("failed", 1);
+                    resultMap.put("error", e.getMessage());
+                    resultMap.put("firstFailure", failureDetail);
+                    resultMap.put("group", selectedGroupValue);
+                    results.add(resultMap);
+                    totalFailed++;
                 }
-
-                Map<String, Object> resultMap = new LinkedHashMap<>();
-                resultMap.put("fileName", fileName);
-                resultMap.put("passed", passed);
-                resultMap.put("failed", failed);
-                resultMap.put("scenarioResults", result.getScenarioResults() != null ? result.getScenarioResults() : List.of());
-                resultMap.put("firstFailure", firstFailure);
-                resultMap.put("group", selectedGroupValue);
-                results.add(resultMap);
-
-            } catch (Exception e) {
-                System.out.println("❌ Failed to execute " + fileName + ": " + e.getMessage());
-                printStackTraceIndented(e, "   ");
-                FailureDetail failureDetail = ErrorClassifier.classify("runner", e, e.getMessage());
-                firstFailureDenominator++;
-                firstFailureCounts.merge(failureDetail.getLevel(), 1, Integer::sum);
-                firstFailureErrorCodeCounts.merge(failureDetail.getErrorCode(), 1, Integer::sum);
-
-                Map<String, Object> resultMap = new LinkedHashMap<>();
-                resultMap.put("fileName", fileName);
-                resultMap.put("passed", 0);
-                resultMap.put("failed", 1);
-                resultMap.put("error", e.getMessage());
-                resultMap.put("firstFailure", failureDetail);
-                resultMap.put("group", selectedGroupValue);
-                results.add(resultMap);
-                totalFailed++;
             }
+
+            Map<String, Object> table2 = buildTable2(firstFailureCounts, firstFailureDenominator);
+            List<Map<String, Object>> firstFailureErrorCodeDistribution =
+                    buildFirstFailureErrorCodeDistribution(firstFailureErrorCodeCounts, firstFailureDenominator);
+
+            printFinalReport(results, totalPassed, totalFailed);
+            printTable2(table2);
+            printErrorCodeDistribution(firstFailureErrorCodeDistribution);
+
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("generationOptions", Map.of(
+                    "promptProfile", effectiveProfile.name(),
+                    "includeProjectContext", includeProjectContext,
+                    "group", selectedGroupValue,
+                    "includeJpaGuidelines", includeJpaGuidelines == null ? "default" : includeJpaGuidelines
+            ));
+            response.put("selectedGroup", selectedGroupValue);
+            response.put("resolvedTestCasesDir", resolvedTestDir.toString());
+            response.put("totalTests", totalPassed + totalFailed);
+            response.put("totalPassed", totalPassed);
+            response.put("totalFailed", totalFailed);
+            response.put("results", results);
+            response.put("firstFailureDenominator", firstFailureDenominator);
+            response.put("firstFailureDistribution", buildFirstFailureDistribution(firstFailureCounts, firstFailureDenominator));
+            response.put("firstFailureErrorCodeDistribution", firstFailureErrorCodeDistribution);
+            response.put("table2", table2);
+            return response;
+        } catch (Exception e) {
+            System.err.println("[ERROR] Unexpected error in runAllTests: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+            e.printStackTrace();
+            // Return error response without throwing
+            return Map.of(
+                    "error", "Test execution failed",
+                    "message", e.getMessage(),
+                    "type", e.getClass().getSimpleName(),
+                    "totalTests", 0,
+                    "totalPassed", 0,
+                    "totalFailed", 0,
+                    "results", List.of()
+            );
         }
-
-        Map<String, Object> table2 = buildTable2(firstFailureCounts, firstFailureDenominator);
-        List<Map<String, Object>> firstFailureErrorCodeDistribution =
-                buildFirstFailureErrorCodeDistribution(firstFailureErrorCodeCounts, firstFailureDenominator);
-
-        printFinalReport(results, totalPassed, totalFailed);
-        printTable2(table2);
-        printErrorCodeDistribution(firstFailureErrorCodeDistribution);
-
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("generationOptions", Map.of(
-                "promptProfile", effectiveProfile.name(),
-                "includeProjectContext", includeProjectContext,
-                "group", selectedGroupValue,
-                "includeJpaGuidelines", includeJpaGuidelines == null ? "default" : includeJpaGuidelines
-        ));
-        response.put("selectedGroup", selectedGroupValue);
-        response.put("resolvedTestCasesDir", resolvedTestDir.toString());
-        response.put("totalTests", totalPassed + totalFailed);
-        response.put("totalPassed", totalPassed);
-        response.put("totalFailed", totalFailed);
-        response.put("results", results);
-        response.put("firstFailureDenominator", firstFailureDenominator);
-        response.put("firstFailureDistribution", buildFirstFailureDistribution(firstFailureCounts, firstFailureDenominator));
-        response.put("firstFailureErrorCodeDistribution", firstFailureErrorCodeDistribution);
-        response.put("table2", table2);
-        return response;
     }
 
     private String normalizeGroup(String group) {

@@ -62,7 +62,7 @@ testcases:
   dir: src/main/resources/test-cases
   cleanup:
     drop-all-before-run-all: true
-    clear-before-each-case: false
+    clear-before-each-case: true
 
 analysis:
   enabled: true

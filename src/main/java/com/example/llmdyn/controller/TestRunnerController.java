@@ -24,14 +24,10 @@ public class TestRunnerController {
             @RequestParam(name = "group", required = false) String group,
             @RequestParam(name = "includeJpaGuidelines", required = false) Boolean includeJpaGuidelines
     ) {
-        try {
-            PromptProfile promptProfile = PromptProfile.from(promptProfileRaw);
-            boolean effectiveIncludeProjectContext = includeProjectContext == null || includeProjectContext;
-            return ResponseEntity.ok(
-                    testRunner.runAllTests(promptProfile, effectiveIncludeProjectContext, group, includeJpaGuidelines)
-            );
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
-        }
+        PromptProfile promptProfile = PromptProfile.from(promptProfileRaw);
+        boolean effectiveIncludeProjectContext = includeProjectContext == null || includeProjectContext;
+        return ResponseEntity.ok(
+                testRunner.runAllTests(promptProfile, effectiveIncludeProjectContext, group, includeJpaGuidelines)
+        );
     }
 }

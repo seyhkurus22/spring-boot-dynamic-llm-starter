@@ -96,7 +96,7 @@ public class TestCaseExecutorService {
 
         // Optional per-test isolation. Batch run-all can disable this and reset once before starting.
         if (clearBeforeEachTestCase) {
-            databaseCleanupService.clearAllTables();
+            databaseCleanupService.dropAllPublicTables();
         }
 
         if (!Files.exists(testCasePath)) {

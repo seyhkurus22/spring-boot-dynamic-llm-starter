@@ -235,6 +235,29 @@ public class CodeGenerationService {
                     extend RuntimeException. It must be compilable.
                 """;
 
+        // --- RULE 7: No anonymous inner classes or lambdas ---
+        String noInnerClassesRules = """
+                RULE 7 — NO ANONYMOUS INNER CLASSES OR LAMBDAS (HARD CONSTRAINT):
+                  - Do NOT use anonymous inner classes (new Runnable() { ... }, new Comparator() { ... })
+                  - Do NOT use lambda expressions (x -> x + 1, () -> System.out.println(...))
+                  - Do NOT use method references (Object::toString, String::valueOf)
+                  - If you need a Comparator, Predicate, or Runnable, create a named static or instance method instead.
+                  - REASON: Anonymous inner classes create $1, $2 class files that cannot be loaded at runtime.
+                  CORRECT:
+                    public class Parser {
+                        public static int compare(String a, String b) { return a.compareTo(b); }
+                        public List<String> sorted(List<String> list) {
+                            return list.stream().sorted(Parser::compare).collect(Collectors.toList());
+                        }
+                    }
+                  WRONG:
+                    public class Parser {
+                        public List<String> sorted(List<String> list) {
+                            return list.stream().sorted((a,b) -> a.compareTo(b)).collect(...);  // LAMBDA - DO NOT USE
+                        }
+                    }
+                """;
+
         return contextPrefix +
                 "User Request:\n" + prompt + "\n\n" +
                 importRules + "\n" +
@@ -243,6 +266,7 @@ public class CodeGenerationService {
                 nullSafetyRules + "\n" +
                 httpStatusRules + "\n" +
                 exceptionRules + "\n" +
+                noInnerClassesRules + "\n" +
                 "OUTPUT FORMAT CONSTRAINTS:\n" +
                 "  - The requested main class MUST be named exactly: " + fullClassName + "\n" +
                 (!methodNames.isEmpty() ? "  - Required method names: " + methodNames + "\n" : "") +
