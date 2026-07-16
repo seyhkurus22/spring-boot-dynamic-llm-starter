@@ -87,8 +87,33 @@ public final class ErrorClassifier {
         if (hasCause(throwable, InvocationTargetException.class)) {
             return ErrorCode.EXEC_INVOCATION_TARGET;
         }
+        // NumberFormatException extends IllegalArgumentException, so it must be checked first
+        // to get its own, more specific code rather than falling into EXEC_ILLEGAL_ARGUMENT.
+        if (hasCause(throwable, NumberFormatException.class) || normalizedMessage.contains("numberformatexception")) {
+            return ErrorCode.EXEC_NUMBER_FORMAT;
+        }
         if (hasCause(throwable, IllegalArgumentException.class) || normalizedMessage.contains("illegalargumentexception")) {
             return ErrorCode.EXEC_ILLEGAL_ARGUMENT;
+        }
+        // These are the most common shapes a generated method's own business logic throws
+        // once invokeUnwrapped() has already stripped the InvocationTargetException wrapper —
+        // without these, they all fell through to the EXEC_UNKNOWN catch-all below.
+        if (hasCause(throwable, NullPointerException.class)) {
+            return ErrorCode.EXEC_NULL_POINTER;
+        }
+        if (hasCause(throwable, ArithmeticException.class)) {
+            return ErrorCode.EXEC_ARITHMETIC;
+        }
+        if (hasCause(throwable, ClassCastException.class)) {
+            return ErrorCode.EXEC_CLASS_CAST;
+        }
+        if (hasCause(throwable, IndexOutOfBoundsException.class)) {
+            return ErrorCode.EXEC_INDEX_OUT_OF_BOUNDS;
+        }
+        // ResourceNotFoundException is generated per test case in a per-test-case classloader,
+        // so it can't be referenced as a compile-time Class here — matched by name instead.
+        if (hasCauseNamed(throwable, "ResourceNotFoundException") || normalizedMessage.contains("not found with id")) {
+            return ErrorCode.EXEC_RESOURCE_NOT_FOUND;
         }
 
         if ("generation".equals(stage) || "extraction".equals(stage)) {
@@ -228,6 +253,20 @@ public final class ErrorClassifier {
         Throwable current = throwable;
         while (current != null) {
             if (target.isAssignableFrom(current.getClass())) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    // Like hasCause(), but for exception types generated at runtime in a per-test-case
+    // classloader (e.g. the dynamic "ResourceNotFoundException" convention) that this
+    // statically-compiled classifier has no Class<?> reference to match against.
+    private static boolean hasCauseNamed(Throwable throwable, String simpleName) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (simpleName.equals(current.getClass().getSimpleName())) {
                 return true;
             }
             current = current.getCause();
