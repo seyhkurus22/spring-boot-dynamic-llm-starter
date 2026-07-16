@@ -180,7 +180,12 @@ public class TestRunner {
                     resultMap.put("group", selectedGroupValue);
                     results.add(resultMap);
 
-                } catch (Exception e) {
+                } catch (Throwable e) {
+                    // Throwable, not just Exception: TestCaseExecutorService.executeTestCase()
+                    // already widened its own catches for the same reason (a dynamically
+                    // generated/loaded class can fail with a LinkageError, not just an
+                    // Exception), but this is the last line of defense for this per-file loop —
+                    // one bad YAML file must never stop every subsequent file from running.
                     System.out.println("❌ Failed to execute " + fileName + ": " + e.getMessage());
                     printStackTraceIndented(e, "   ");
                     FailureDetail failureDetail = ErrorClassifier.classify("runner", e, e.getMessage());
@@ -226,7 +231,10 @@ public class TestRunner {
             response.put("firstFailureErrorCodeDistribution", firstFailureErrorCodeDistribution);
             response.put("table2", table2);
             return response;
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            // Throwable, not just Exception, for the same reason as the per-file catch below —
+            // this is the outermost safety net for the whole batch (e.g. covers a failure in
+            // dropAllPublicTables()/findYamlTestFiles() before the per-file loop even starts).
             System.err.println("[ERROR] Unexpected error in runAllTests: " + e.getClass().getSimpleName() + " - " + e.getMessage());
             e.printStackTrace();
             // Return error response without throwing

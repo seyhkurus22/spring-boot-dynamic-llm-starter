@@ -1,5 +1,6 @@
 package com.example.llmdyn.runtime;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import org.springframework.beans.factory.support.AbstractBeanDefinition;
@@ -8,7 +9,6 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.support.JpaRepositoryFactoryBean;
-import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Controller;
 import org.springframework.stereotype.Service;
@@ -41,8 +41,12 @@ public class BeanRegistrar {
             System.out.println("✅ Registering entity: " + clazz.getSimpleName());
             addEntityToManagerFactory(clazz);
             registeredClasses.add(clazz);
-            // Immediately recreate EMF so Hibernate creates/updates the schema for this entity
-            recreateEntityManagerFactory();
+            // Don't rebuild the EMF here — DynamicCodeExecutor registers every entity for this
+            // test case first and calls recreateEntityManagerFactory() once afterward. Rebuilding
+            // per-entity (as this used to do) breaks any bidirectional/many-to-many association
+            // (e.g. Student.courses -> Course) if the referencing side happens to be registered
+            // before the referenced side: Hibernate would see only the partial entity set and
+            // throw "not an @Entity type", even though the target is added moments later.
         } else if (JpaRepository.class.isAssignableFrom(clazz)) {
             System.out.println("✅ Registering repository: " + clazz.getSimpleName());
             registerJpaRepository(clazz, beanName);
@@ -71,13 +75,30 @@ public class BeanRegistrar {
         }
     }
 
+    // Gives the permanent DelegatingEntityManagerFactory bean a valid (if empty) delegate
+    // before any test case ever runs. Without this, a @Transactional call made before the
+    // first entity-bearing test case — e.g. the ambiguity/*.yaml tests, which invoke plain
+    // utility classes with no @Entity involved at all, so recreateEntityManagerFactory()
+    // below is never reached for them — would find no delegate set and fail immediately.
+    // The old startup-time DynamicJpaConfig EMF (scanning zero packages) served exactly this
+    // "always something harmless to bind a transaction to" role; this restores it through the
+    // same SessionFactory-building path recreateEntityManagerFactory() itself uses.
+    @PostConstruct
+    public void initializeEntityManagerFactory() {
+        System.out.println("Initializing empty EntityManagerFactory at startup");
+        buildAndSwapSessionFactory();
+    }
+
     public void recreateEntityManagerFactory() {
         if (registeredEntities.isEmpty()) {
             System.out.println("⚠️ No entities to register, skipping EMF recreation");
             return;
         }
         System.out.println("Recreating EntityManagerFactory with " + registeredEntities.size() + " entities");
+        buildAndSwapSessionFactory();
+    }
 
+    private void buildAndSwapSessionFactory() {
         ClassLoader originalClassLoader = Thread.currentThread().getContextClassLoader();
 
         Set<ClassLoader> classLoaders = new HashSet<>();
@@ -90,19 +111,9 @@ public class BeanRegistrar {
         Thread.currentThread().setContextClassLoader(multiClassLoader);
 
         try {
-            DefaultListableBeanFactory beanFactory =
-                    (DefaultListableBeanFactory) applicationContext.getBeanFactory();
-
             if (currentEmf != null && currentEmf.isOpen()) {
                 System.out.println("Closing previous EntityManagerFactory");
                 currentEmf.close();
-            }
-
-            if (beanFactory.containsSingleton("dynamicEntityManagerFactory")) {
-                beanFactory.destroySingleton("dynamicEntityManagerFactory");
-            }
-            if (beanFactory.containsBeanDefinition("dynamicEntityManagerFactory")) {
-                beanFactory.removeBeanDefinition("dynamicEntityManagerFactory");
             }
 
             org.hibernate.cfg.Configuration configuration = new org.hibernate.cfg.Configuration();
@@ -126,7 +137,16 @@ public class BeanRegistrar {
                 configuration.setProperty("hibernate.dialect", dialect);
             }
 
-            configuration.setProperty("hibernate.globally_quoted_identifiers", "true");
+            // Deliberately NOT setting hibernate.globally_quoted_identifiers=true: it quotes
+            // every identifier Hibernate emits, but it also blanket-quotes raw SQL fragments
+            // supplied via @Column(columnDefinition = ...) (e.g. "UUID DEFAULT gen_random_uuid()",
+            // "TEXT[]", a custom Postgres enum type name) since Hibernate can't tell those apart
+            // from plain identifiers. The quoted result isn't valid SQL to Postgres ("UUID..."
+            // becomes an unrecognized quoted type name), so the CREATE TABLE fails — and,
+            // observed repeatedly, the resulting SessionFactory is left unusable (every later
+            // scenario in that test case then fails with "EntityManagerFactory is closed").
+            // Hibernate's default (non-blanket) quoting already quotes identifiers that need it
+            // (reserved words, mixed case), which is enough for LLM-generated table/column names.
             configuration.setProperty("hibernate.show_sql",
                     env.getProperty("spring.jpa.show-sql", "false"));
             configuration.setProperty("hibernate.format_sql",
@@ -157,15 +177,20 @@ public class BeanRegistrar {
 
             currentEmf = emf;
 
-            beanFactory.registerSingleton("dynamicEntityManagerFactory", emf);
-
-            try {
-                JpaTransactionManager transactionManager = applicationContext.getBean(JpaTransactionManager.class);
-                transactionManager.setEntityManagerFactory(emf);
-                System.out.println("✅ JpaTransactionManager updated with new EntityManagerFactory");
-            } catch (Exception e) {
-                System.err.println("⚠️ Could not update JpaTransactionManager: " + e.getMessage());
-            }
+            // Swap what the permanent "dynamicEntityManagerFactory" bean delegates to, rather
+            // than destroying/re-registering the bean itself or reaching into the
+            // "transactionManager" JpaTransactionManager to patch its field. Both of those
+            // approaches leave stale references behind: Spring's @Transactional name-based
+            // lookup caches the resolved PlatformTransactionManager for the app's lifetime, and
+            // repositories' @PersistenceContext-injected EntityManager closes over whichever
+            // EntityManagerFactory instance was live when the repository bean was created.
+            // Since "transactionManager" (TransactionConfig) and every dynamic repository are
+            // wired against this same DelegatingEntityManagerFactory bean, updating its
+            // delegate here is all that's needed — everyone already holding a reference to it
+            // transparently starts using the fresh SessionFactory on their next call.
+            DelegatingEntityManagerFactory delegatingEmf =
+                    applicationContext.getBean("dynamicEntityManagerFactory", DelegatingEntityManagerFactory.class);
+            delegatingEmf.setDelegate(emf);
 
             System.out.println("✅ Dynamic EntityManagerFactory recreated with " + registeredEntities.size() + " entities");
 

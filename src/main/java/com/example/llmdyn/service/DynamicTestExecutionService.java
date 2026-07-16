@@ -5,15 +5,18 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.Hibernate;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.context.ApplicationContext;
-import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,9 +29,13 @@ public class DynamicTestExecutionService {
 
     private final ApplicationContext applicationContext;
     private final ObjectMapper objectMapper;
+    private final TransactionTemplate requiresNewTransactionTemplate;
 
-    public DynamicTestExecutionService(ApplicationContext applicationContext) {
+    public DynamicTestExecutionService(ApplicationContext applicationContext,
+                                        PlatformTransactionManager transactionManager) {
         this.applicationContext = applicationContext;
+        this.requiresNewTransactionTemplate = new TransactionTemplate(transactionManager);
+        this.requiresNewTransactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.objectMapper = new ObjectMapper();
         this.objectMapper.registerModule(new JavaTimeModule());
         this.objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -46,53 +53,69 @@ public class DynamicTestExecutionService {
     // -------------------------------------------------------------------------
 
     public TestResult executeTest(String beanName, String methodName, Object[] args, Object expectedResult) throws Exception {
-        EntityManagerFactory dynamicEmf = resolveCurrentDynamicEntityManagerFactory();
+        return executeTest(beanName, methodName, args, expectedResult, null);
+    }
 
-        if (dynamicEmf == null) {
-            return doExecuteTest(beanName, methodName, args, expectedResult);
+    // Every YAML test case that involves an @Entity explicitly sets includeJpaGuidelines: true
+    // (that's how CodeGenerationService decides whether to append JPA prompt guidance); every
+    // non-entity utility-class test case (ambiguity/, logic/, integration/, validation/) leaves
+    // it unset (null). That's a reliable, already-established signal for "does this test case
+    // touch the database at all" — so it's reused here to decide whether to open a transaction
+    // in the first place, rather than opening one unconditionally for every test, DB or not.
+    //
+    // When a transaction IS opened (includeJpaGuidelines == true), each call gets its own
+    // independent one (REQUIRES_NEW, not the default REQUIRED), bound to whichever
+    // EntityManagerFactory is live at the moment it starts — which by the time scenarios run is
+    // stable (BeanRegistrar only recreates it during code generation/registration, never
+    // mid-scenario-loop). That one transaction/session naturally spans both method.invoke() and
+    // compareResults()'s later Jackson serialization below, since both happen inside this single
+    // call — the same guarantee a controller gets for the life of one HTTP request.
+    //
+    // REQUIRES_NEW (rather than the default REQUIRED) is deliberate: it always suspends
+    // whatever transaction is already active and starts a fresh one, instead of sometimes
+    // joining an outer transaction depending on whether BeanRegistrar happened to swap the
+    // EntityManagerFactory since that outer transaction began. Joining caused a regression seen
+    // previously: one scenario's exception marked the *shared* transaction rollback-only, so
+    // every later scenario in the same test case failed with UnexpectedRollbackException even
+    // though nothing was wrong with them. With REQUIRES_NEW each scenario is fully isolated — a
+    // failure can only roll back that scenario's own transaction, never a sibling's.
+    //
+    // This is done programmatically (TransactionTemplate) rather than via @Transactional on a
+    // second method, because splitting into an annotated method called from within this same
+    // class would be a same-class self-invocation — Spring's proxy-based AOP never intercepts
+    // that call, so the annotation would be silently ignored.
+    public TestResult executeTest(String beanName, String methodName, Object[] args, Object expectedResult,
+                                   Boolean includeJpaGuidelines) throws Exception {
+        if (Boolean.TRUE.equals(includeJpaGuidelines)) {
+            try {
+                return requiresNewTransactionTemplate.execute(status -> {
+                    try {
+                        return doExecuteTest(beanName, methodName, args, expectedResult, includeJpaGuidelines);
+                    } catch (Exception e) {
+                        throw new TestExecutionException(e);
+                    }
+                });
+            } catch (TestExecutionException wrapped) {
+                throw wrapped.unwrap();
+            }
+        }
+        return doExecuteTest(beanName, methodName, args, expectedResult, includeJpaGuidelines);
+    }
+
+    /** Unchecked carrier for the checked Exception doExecuteTest() may throw, since
+     * TransactionCallback's doInTransaction() may not declare one. */
+    private static final class TestExecutionException extends RuntimeException {
+        TestExecutionException(Exception cause) {
+            super(cause);
         }
 
-        // Open a single EntityManager and keep it bound for the whole span of
-        // "invoke the generated method" through "serialize the result for comparison".
-        // Without this, compareResults()'s Jackson conversion (which runs *after*
-        // method.invoke() returns, inside doExecuteTest) can throw a
-        // LazyInitializationException: this harness recreates the dynamic
-        // EntityManagerFactory frequently and does not rely on Open-Session-In-View
-        // like a normal HTTP request would, so any lazy association touched during
-        // comparison would otherwise have no session left to resolve against.
-        // Once Jackson touches a lazy proxy here, it stays initialized for the
-        // lifetime of that entity instance, so later incidental serialization
-        // (e.g. assertion-mismatch message building) is safe too.
-        EntityManager em = dynamicEmf.createEntityManager();
-        EntityManagerHolder emHolder = new EntityManagerHolder(em);
-        TransactionSynchronizationManager.bindResource(dynamicEmf, emHolder);
-        try {
-            return doExecuteTest(beanName, methodName, args, expectedResult);
-        } finally {
-            TransactionSynchronizationManager.unbindResource(dynamicEmf);
-            em.close();
+        Exception unwrap() {
+            return (Exception) getCause();
         }
     }
 
-    /**
-     * Resolves the currently-registered dynamic EntityManagerFactory by bean name rather
-     * than by an injected/cached reference. BeanRegistrar destroys and re-registers this
-     * singleton under the same name every time entities are (re)compiled, so a cached
-     * reference goes stale the moment that happens — looking it up fresh here guarantees
-     * we bind against whichever instance is actually live for this invocation.
-     */
-    private EntityManagerFactory resolveCurrentDynamicEntityManagerFactory() {
-        if (!applicationContext.containsBean("dynamicEntityManagerFactory")) {
-            return null;
-        }
-        try {
-            return applicationContext.getBean("dynamicEntityManagerFactory", EntityManagerFactory.class);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private TestResult doExecuteTest(String beanName, String methodName, Object[] args, Object expectedResult) throws Exception {
+    private TestResult doExecuteTest(String beanName, String methodName, Object[] args, Object expectedResult,
+                                      Boolean includeJpaGuidelines) throws Exception {
         System.out.println("Looking for bean: " + beanName);
         System.out.println("Executing: " + methodName + " with args: " + Arrays.toString(args) +
                 " (types: " + Arrays.stream(args != null ? args : new Object[0])
@@ -118,7 +141,7 @@ public class DynamicTestExecutionService {
 
             Method method = findMethod(targetClass, methodName, args);
             Object[] convertedArgs = convertArguments(method.getParameterTypes(), args);
-            actualResult = method.invoke(bean, convertedArgs);
+            actualResult = invokeUnwrapped(method, bean, convertedArgs);
         } else {
             System.out.println("❌ Bean not found, searching for non-bean class...");
             Class<?> clazz = null;
@@ -158,12 +181,12 @@ public class DynamicTestExecutionService {
             if (java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
                 // Static utility method — no instance needed
                 System.out.println("📌 Static method — invoking directly");
-                actualResult = method.invoke(null, convertedArgs);
+                actualResult = invokeUnwrapped(method, null, convertedArgs);
             } else {
                 // Instance method — create a new instance via no-args constructor
                 System.out.println("📌 Instance method — creating new instance of " + clazz.getSimpleName());
                 Object instance = clazz.getDeclaredConstructor().newInstance();
-                actualResult = method.invoke(instance, convertedArgs);
+                actualResult = invokeUnwrapped(method, instance, convertedArgs);
             }
         }
 
@@ -171,8 +194,103 @@ public class DynamicTestExecutionService {
             actualResult = ((Optional<?>) actualResult).orElse(null);
         }
 
+        // Resolve any lazy Hibernate proxies/collections in the result *now*, while the
+        // invoked method's own session/transaction is still open, so compareResults()'s
+        // later Jackson conversion doesn't hit a LazyInitializationException. Read-only —
+        // no new EntityManager or transaction resource is opened, so this can't collide
+        // with or shadow whatever the invoked method/repository is already using.
+        // includeJpaGuidelines defaults to "attempt" (true/null) and only skips when a
+        // test case explicitly opts out, since it's a safe no-op on plain (non-entity) results.
+        if (!Boolean.FALSE.equals(includeJpaGuidelines)) {
+            initializeLazyAssociations(actualResult, Collections.newSetFromMap(new IdentityHashMap<>()));
+        }
+
         boolean success = compareResults(actualResult, expectedResult);
         return new TestResult(actualResult, expectedResult, success);
+    }
+
+    // Method.invoke() wraps whatever the target method throws in a checked
+    // InvocationTargetException. Left as-is, that checked wrapper is what escapes this
+    // @Transactional method's own boundary — and Spring's default rollback rule only rolls
+    // back on unchecked RuntimeException/Error, not checked exceptions. So a checked
+    // InvocationTargetException tells the interceptor "no rollback needed", and it tries to
+    // commit instead — which throws UnexpectedRollbackException if a nested repository call
+    // already marked the transaction rollback-only. Unwrapping here (the same thing Spring's
+    // own InvocableHandlerMethod does for real controller invocations) lets the interceptor
+    // see the real exception type and roll back correctly.
+    private static Object invokeUnwrapped(Method method, Object target, Object[] args) throws Exception {
+        try {
+            return method.invoke(target, args);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException re) {
+                throw re;
+            }
+            if (cause instanceof Error err) {
+                throw err;
+            }
+            if (cause instanceof Exception ex) {
+                throw ex;
+            }
+            throw e;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // LAZY ASSOCIATION RESOLUTION
+    // -------------------------------------------------------------------------
+
+    /**
+     * Recursively forces initialization of any lazy Hibernate proxies/collections reachable
+     * from {@code obj}, using whatever session is already bound to them — it never opens a
+     * new EntityManager or session itself. Bounded to classes under
+     * "com.example.llmdyn.dynamic." (where all LLM-generated entities/DTOs live) so it never
+     * wanders into Spring/JDK internals, and to a single walk per object via {@code visited}
+     * (identity-based, so it never calls an entity's own equals()/hashCode()) so bidirectional
+     * associations can't cause infinite recursion.
+     */
+    private void initializeLazyAssociations(Object obj, Set<Object> visited) {
+        if (obj == null || !visited.add(obj)) {
+            return;
+        }
+
+        Hibernate.initialize(obj);
+        Object target = Hibernate.unproxy(obj);
+        if (target != obj) {
+            visited.add(target);
+        }
+
+        if (target instanceof Collection<?> collection) {
+            for (Object item : collection) {
+                initializeLazyAssociations(item, visited);
+            }
+            return;
+        }
+        if (target instanceof Map<?, ?> map) {
+            for (Object value : map.values()) {
+                initializeLazyAssociations(value, visited);
+            }
+            return;
+        }
+
+        Class<?> clazz = target.getClass();
+        if (!clazz.getName().startsWith("com.example.llmdyn.dynamic.")) {
+            return;
+        }
+
+        for (Class<?> c = clazz; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
+                field.setAccessible(true);
+                try {
+                    initializeLazyAssociations(field.get(target), visited);
+                } catch (IllegalAccessException ignored) {
+                    // Best-effort only — skip fields we can't read.
+                }
+            }
+        }
     }
 
     // -------------------------------------------------------------------------

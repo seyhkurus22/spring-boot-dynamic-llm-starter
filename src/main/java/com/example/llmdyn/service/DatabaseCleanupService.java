@@ -69,17 +69,21 @@ public class DatabaseCleanupService {
 
         if (publicTables.isEmpty()) {
             System.out.println("No public tables found to drop");
-            return;
-        }
-
-        for (String tableName : publicTables) {
-            if (tableName == null || tableName.isBlank()) {
-                continue;
+        } else {
+            for (String tableName : publicTables) {
+                if (tableName == null || tableName.isBlank()) {
+                    continue;
+                }
+                String sql = "DROP TABLE IF EXISTS " + quoteIdentifier(tableName) + " CASCADE";
+                jdbcTemplate.execute(sql);
             }
-            String sql = "DROP TABLE IF EXISTS " + quoteIdentifier(tableName) + " CASCADE";
-            jdbcTemplate.execute(sql);
         }
 
+        // Always reset the entity registry, even when there was nothing to drop — a previous
+        // test case whose schema build failed (e.g. a bad DDL from generated code) can leave
+        // zero tables in the database while its entity classes are still sitting in
+        // BeanRegistrar's registry. Skipping this reset in that case silently carries those
+        // stale entities forward into every subsequent test case's EntityManagerFactory build.
         beanRegistrar.clearEntities();
         beanRegistrar.recreateEntityManagerFactory();
         System.out.println("All public tables dropped and entity registry reset");

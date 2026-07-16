@@ -3,9 +3,7 @@ package com.example.llmdyn.service;
 import com.example.llmdyn.model.FailureDetail;
 import com.example.llmdyn.model.PromptProfile;
 import com.example.llmdyn.model.TestCase;
-import com.example.llmdyn.runtime.BeanRegistrar;
 import jakarta.persistence.EntityManager;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -19,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
@@ -30,7 +29,6 @@ public class TestCaseExecutorService {
     private final EntityManager entityManager;
     private final Path testCasesDir;
     private final DatabaseCleanupService databaseCleanupService;
-    private final BeanRegistrar beanRegistrar;
     private final boolean clearBeforeEachTestCase;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -40,7 +38,6 @@ public class TestCaseExecutorService {
                                    FailureAnalysisService failureAnalysisService,
                                    EntityManager entityManager,
                                    DatabaseCleanupService databaseCleanupService,
-                                   BeanRegistrar beanRegistrar,
                                    @Value("${testcases.dir:src/main/resources/test-cases}") String testCasesDir,
                                    @Value("${testcases.cleanup.clear-before-each-case:false}") boolean clearBeforeEachTestCase) {
         this.testExecutionService = testExecutionService;
@@ -48,7 +45,6 @@ public class TestCaseExecutorService {
         this.failureAnalysisService = failureAnalysisService;
         this.entityManager = entityManager;
         this.databaseCleanupService = databaseCleanupService;
-        this.beanRegistrar = beanRegistrar;
         this.testCasesDir = Path.of(testCasesDir);
         this.clearBeforeEachTestCase = clearBeforeEachTestCase;
     }
@@ -117,19 +113,25 @@ public class TestCaseExecutorService {
         }
     }
 
-    @Transactional(transactionManager = "transactionManager")
+    // No @Transactional here (or on the overloads below): this method's own body does no
+    // direct persistence work — code generation is pure LLM/javac/classloading, and every
+    // actual DB read/write happens inside the per-scenario executeTest() call, which already
+    // opens its own isolated REQUIRES_NEW transaction. An outer transaction here used to open
+    // an EntityManager bound to whatever EntityManagerFactory was live at method entry, then
+    // remain open while codeGenerationService.generateAndCompile() rebuilt that very
+    // EntityManagerFactory underneath it (via BeanRegistrar.recreateEntityManagerFactory()) —
+    // leaving the outer transaction holding a reference to a factory that had just been torn
+    // down, so it failed with "EntityManagerFactory is closed" the moment it was resumed.
     public TestCaseResult executeTestCase(TestCase testCase) {
         return executeTestCase(testCase, PromptProfile.ENHANCED, true);
     }
 
-    @Transactional(transactionManager = "transactionManager")
     public TestCaseResult executeTestCase(TestCase testCase,
                                           PromptProfile promptProfile,
                                           boolean includeProjectContext) {
         return executeTestCase(testCase, promptProfile, includeProjectContext, deriveRunLabel(testCase), null);
     }
 
-    @Transactional(transactionManager = "transactionManager")
     public TestCaseResult executeTestCase(TestCase testCase,
                                           PromptProfile promptProfile,
                                           boolean includeProjectContext,
@@ -137,7 +139,6 @@ public class TestCaseExecutorService {
         return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, null);
     }
 
-    @Transactional(transactionManager = "transactionManager")
     public TestCaseResult executeTestCase(TestCase testCase,
                                           PromptProfile promptProfile,
                                           boolean includeProjectContext,
@@ -179,9 +180,11 @@ public class TestCaseExecutorService {
                 return result;
             }
 
-            // Rebuild EMF once more right before execution so newly generated entities are mapped
-            // and their tables are materialized after run-all startup cleanup.
-            beanRegistrar.recreateEntityManagerFactory();
+            // No separate rebuild here: DynamicCodeExecutor already recreates the EMF (and
+            // materializes tables via hibernate.hbm2ddl.auto=update) once all of this test
+            // case's entities are registered, inside generateAndCompile() above. Rebuilding
+            // again here just repeated the exact same schema build a second time for no
+            // benefit, and doubled exposure to any DDL failure in that build.
 
             for (TestCase.TestScenario scenario : testCase.getTests()) {
                 try {
@@ -198,7 +201,8 @@ public class TestCaseExecutorService {
                             beanName,
                             scenario.getMethodName(),
                             args,
-                            scenario.getExpectedResult()
+                            scenario.getExpectedResult(),
+                            includeJpaGuidelines
                     );
 
                     System.out.println("Result - Success: " + testResult.isSuccess() +
@@ -225,7 +229,15 @@ public class TestCaseExecutorService {
                         result.addScenarioResult(scenario.getMethodName(), testResult, failureDetail, llmNotes);
                     }
 
-                } catch (Exception e) {
+                } catch (Throwable e) {
+                    // Catches Throwable, not just Exception: a single scenario's dynamically-
+                    // generated/loaded code can fail with a LinkageError (e.g.
+                    // NoClassDefFoundError when the compiled class references a synthetic
+                    // inner class that didn't get extracted/registered alongside it) or other
+                    // Error, none of which are Exception subtypes. Left uncaught here, those
+                    // propagate straight through this test case, the batch loop in
+                    // TestRunner, and out to Spring MVC as an uncaught 500 — killing every
+                    // remaining YAML file in the run instead of just failing this one scenario.
                     Throwable analysisThrowable = unwrapForAnalysis(e);
                     String failureMessage = buildFailureMessage(e, analysisThrowable);
                     System.err.println("Test failed: " + scenario.getMethodName() + " - " + failureMessage);
@@ -243,7 +255,10 @@ public class TestCaseExecutorService {
                     result.addError(scenario.getMethodName(), failureMessage, analysisThrowable, failureDetail, llmNotes);
                 }
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            // See the scenario-loop catch above for why this is Throwable, not Exception:
+            // a LinkageError/other Error thrown anywhere during code generation, compilation,
+            // or classloading must not escape this test case and take down the whole batch.
             if (generatedSourceSnapshot == null) {
                 generatedSourceSnapshot = codeGenerationService.getLastGeneratedSource();
             }
@@ -454,7 +469,12 @@ public class TestCaseExecutorService {
         public FailureDetail getFailureDetail() { return failureDetail; }
         public String getLlmNotes() { return llmNotes; }
 
-        public Throwable getException() { // This method must exist
+        // Excluded from JSON serialization: some wrapped exceptions (e.g. Spring Data's
+        // PropertyReferenceException) carry internal fields with self-referential cycles
+        // (ClassTypeInformation caching) that make Jackson throw when serializing the
+        // final HTTP response, even though the batch itself completed successfully.
+        @JsonIgnore
+        public Throwable getException() {
             return exception;
         }
     }
