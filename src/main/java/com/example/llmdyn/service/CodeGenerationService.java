@@ -315,67 +315,12 @@ public class CodeGenerationService {
                 ? ""
                 : "Project Context:\n" + projectContext + "\n\n";
 
-        // Same per-file import check, condensed for simple profile
-        String importRules = """
-                
-                MANDATORY PER-FILE IMPORT CHECK (failure here causes compilation errors):
-                Before finalising EACH sourceCode value, scan that file for every non-primitive type
-                and verify a matching import exists at the top of that same sourceCode string.
-                  - BigDecimal          → import java.math.BigDecimal;
-                  - LocalDate           → import java.time.LocalDate;
-                  - LocalDateTime       → import java.time.LocalDateTime;
-                  - LocalTime           → import java.time.LocalTime;
-                  - HttpStatus          → import org.springframework.http.HttpStatus;
-                  - ResponseEntity      → import org.springframework.http.ResponseEntity;
-                  - List/Set/Optional/Map → import java.util.List; (etc.)
-                  - Sort                → import org.springframework.data.domain.Sort;
-                  - Page/Pageable       → import org.springframework.data.domain.Page; / Pageable;
-                  - @Entity etc.        → import jakarta.persistence.*;
-                  - @Service etc.       → import org.springframework.stereotype.Service; (etc.)
-                  - @Autowired          → import org.springframework.beans.factory.annotation.Autowired;
-                  - @RestController etc.→ import org.springframework.web.bind.annotation.*;
-                  - @Transactional      → import org.springframework.transaction.annotation.Transactional;
-                  - @ResponseStatus     → import org.springframework.web.bind.annotation.ResponseStatus;
-                VERIFY: Re-read each sourceCode after writing it and confirm all referenced types are imported.
-                """;
-
-        String exceptionRules = """
-                EXCEPTION HANDLING RULES:
-                  - If any generated class references a custom exception (e.g. ResourceNotFoundException),
-                    MUST include it as a separate JSON array item in package com.example.llmdyn.dynamic.exception.
-                  - Every file referencing the exception MUST import it explicitly.
-                  - If you reference an exception but do NOT include its implementation, use
-                    org.springframework.web.server.ResponseStatusException with HttpStatus.NOT_FOUND instead.
-                """;
-
-        String serviceSignatureRules = """
-                SERVICE METHOD SIGNATURE RULES (HARD CONSTRAINT):
-                  - Service methods MUST accept typed entity/DTO objects directly, NOT Map<String, Object>.
-                  - CORRECT:   public Employee createEmployee(Employee employee)
-                  - FORBIDDEN: public Employee createEmployee(Map<String, Object> map)
-                """;
-
-        String nullSafetyRules = """
-                NULL SAFETY RULES (HARD CONSTRAINT):
-                  - Never return null from entity lookup methods.
-                  - Always use .orElseThrow(() -> new ResourceNotFoundException(...))
-                """;
-
-        String httpStatusRules = """
-                CONTROLLER HTTP STATUS RULES:
-                  - POST (create) → HttpStatus.CREATED (201)
-                  - GET  (read)   → ResponseEntity.ok(...) (200)
-                  - PUT  (update) → ResponseEntity.ok(...) (200)
-                  - DELETE        → ResponseEntity.noContent().build() (204)
-                """;
-
+        // Deliberately no RULE 1-7 style guardrails here (imports, JPA structure, typed
+        // signatures, null safety, HTTP status, exceptions, no-lambdas) — SIMPLE is the
+        // zero-rules baseline for the ENHANCED-vs-SIMPLE ablation. Only the output-format
+        // scaffolding needed for the harness to parse/compile the response is kept below.
         return contextPrefix +
                 "Task:\n" + prompt + "\n\n" +
-                importRules + "\n" +
-                serviceSignatureRules + "\n" +
-                nullSafetyRules + "\n" +
-                httpStatusRules + "\n" +
-                exceptionRules + "\n" +
                 "Requested main class: " + fullClassName + "\n" +
                 (!methodNames.isEmpty() ? "Required method names: " + methodNames + "\n" : "") +
                 "Return ONLY a JSON array. No explanations, markdown formatting, or code blocks.\n" +
