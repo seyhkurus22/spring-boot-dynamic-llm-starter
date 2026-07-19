@@ -10,5 +10,5 @@ Combined to give a focused fail-only corpus — passing cases removed.
 
 ## Usage
 ```bash
-curl -sS "http://localhost:8080/api/test-runner/run-all?group=crud-for-subhi&promptProfile=ENHANCED&includeProjectContext=true"
+curl -sS "http://localhost:8080/api/test-runner/run-all?group=crud-for-subhi&promptProfile=FULL&includeProjectContext=true"
 ```

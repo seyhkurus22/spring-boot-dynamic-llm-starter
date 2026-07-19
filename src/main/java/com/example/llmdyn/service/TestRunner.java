@@ -42,7 +42,7 @@ public class TestRunner {
     }
 
     public Map<String, Object> runAllTests() {
-        return runAllTests(PromptProfile.ENHANCED, true, null, null);
+        return runAllTests(PromptProfile.FULL, true, null, null);
     }
 
     public Map<String, Object> runAllTests(PromptProfile promptProfile, boolean includeProjectContext) {
@@ -60,7 +60,7 @@ public class TestRunner {
                                            String group,
                                            Boolean includeJpaGuidelines) {
         try {
-            PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
+            PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.FULL : promptProfile;
             String selectedGroup = normalizeGroup(group);
             Path resolvedTestDir = resolveTestCasesDir(selectedGroup);
             String selectedGroupValue = selectedGroup == null ? "default" : selectedGroup;

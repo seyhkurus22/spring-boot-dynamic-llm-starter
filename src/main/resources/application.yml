@@ -68,8 +68,3 @@ analysis:
   enabled: true
   max-source-chars: 4000
   max-stack-chars: 2500
-
-prompt:
-  enhanced:
-    include-jpa-guidelines: true
-

@@ -6,7 +6,7 @@ A Spring Boot application that generates Java code dynamically using LLMs and co
 1. **Dynamic Code Generation** - Generate complete Spring Boot components (entities, repositories, services, controllers) from natural language prompts
 2. **Multiple LLM Provider Support** - OpenAI (GPT-4), Google Gemini, and local Ollama models
 3. **Runtime Compilation & Class Loading** - Compile and load generated Java code at runtime without restart
-4. **Prompt Profile Toggle** - Choose `ENHANCED` or `SIMPLE` prompt style per run
+4. **Prompt Profile Toggle** - Choose `FULL` or `MINIMAL` prompt style per run
 5. **Optional Project Context Injection** - Include/exclude project context at runtime
 6. **Automated Test Execution** - YAML-based test cases with automatic validation
 7. **Database Integration** - PostgreSQL with JPA/Hibernate for dynamic entity persistence
@@ -213,21 +213,21 @@ Execute all test case files from the configured test cases directory.
 **Endpoint:** `GET /api/test-runner/run-all`
 
 **Query Parameters (optional):**
-- `promptProfile`: `ENHANCED` (default) or `SIMPLE`
+- `promptProfile`: `FULL` (default) or `MINIMAL`
 - `includeProjectContext`: `true` (default) or `false`
 
 **Example:**
 ```bash
 curl -s http://localhost:8080/api/test-runner/run-all | jq
-curl -s "http://localhost:8080/api/test-runner/run-all?promptProfile=ENHANCED&includeProjectContext=true" | jq
-curl -s "http://localhost:8080/api/test-runner/run-all?promptProfile=SIMPLE&includeProjectContext=false" | jq
+curl -s "http://localhost:8080/api/test-runner/run-all?promptProfile=FULL&includeProjectContext=true" | jq
+curl -s "http://localhost:8080/api/test-runner/run-all?promptProfile=MINIMAL&includeProjectContext=false" | jq
 ```
 
 **Response:**
 ```json
 {
   "generationOptions": {
-    "promptProfile": "ENHANCED",
+    "promptProfile": "FULL",
     "includeProjectContext": true
   },
   "totalTests": 37,
