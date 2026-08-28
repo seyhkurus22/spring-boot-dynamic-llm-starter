@@ -204,15 +204,15 @@ Category & Kind & Resolved at \\
 Formula Substitution & Interpretation & Q3: no standard definition exists \\ 
 Convention Ambiguity & Interpretation & Q4: multiple standard conventions compete \\
 Aggregation-Operator Misselection & Interpretation & Q5: correct family, missing reference or reduction rule \\
-Scale / Unit Omission & Execution & Q6: correct interpretation, missing conversion factor\\
-Edge Case Default Assumption & Execution & Q6: correct interpretation, arbitrary boundary default \\
+Scale / Unit Omission & Execution & Q2a: correct interpretation, missing conversion factor\\
+Edge Case Default Assumption & Execution & Q2a: correct interpretation, arbitrary boundary default \\
 Contradictory / Adversarial Specification & Evaluation design & Q1: ground truth conflicts with the prompt itself\\
 \noalign{\smallskip}\hline
 \end{tabular}
 \endgroup
 \end{table}
 
-The Aggregation-Operator Misselection deserves a specific note, since a prior version of this classification reported it as two separate leaves. On closer inspection, the underlying cases split cleanly into two failure shapes: a correct aggregate operator applied to an unspecified reference point , versus a correctly identified reference with an unspecified combinator. However, combining this distinction into one leaf may negatively affect the unambiguous traversal of the decision tree for these cases. At the level a reader or a prompt engineer would actually reason about it, both failure shapes are one recurring pattern, ``the aggregate operation is missing a component,'' so rather than introduce two more top level category names for them, we keep the Aggregation-Operator Misselection as a single reported category, but give the decision tree an explicit internal branch (Q5) that discriminates the outcomes at two components level without requiring a seventh category name.
+The Aggregation-Operator Misselection deserves a specific note, since a prior version of this classification reported it as two separate leaves. On closer inspection, the underlying cases split cleanly into two failure shapes: a correct aggregate operator applied to an unspecified reference point , versus a correctly identified reference with an unspecified combinator. Collapsing this distinction with no explicit question to separate the two would leave the tree without a deterministic way to confirm a case belongs under this category rather than a neighboring one. At the level a reader or a prompt engineer would actually reason about it, however, both failure shapes are one recurring pattern, ``the aggregate operation is missing a component,'' so rather than introduce two more top level category names for them, we keep the Aggregation-Operator Misselection as a single reported category, but give the decision tree an explicit internal branch (Q5) that preserves the two-way discrimination without requiring a seventh category name.
 
 \subsection{Ambiguity categories}\label{sec:classification_categories}
 
@@ -266,7 +266,7 @@ The tree in Figure~\ref{fig:dectree} guaranties mutual exclusivity by constructi
     \begin{itemize}
         \item Q1: not adversarial (the expected value is a plausible completion of the model's own computed ratio, not a contradiction) 
         \item Q2: this is an execution slip, not a wrong interpretation
-        \item Q6: the missing element is a unit conversion; hence Scale / Unit Omis.
+        \item Q2a: the missing element is a unit conversion; hence Scale / Unit Omis.
     \end{itemize}
 
     Each ambiguity case is a YAML file with a deliberately underspecified prompt, a fullClassName fixing the target artifact, and a list of tests encoding the author's withheld intent. Expected values are never shown to the LLM under test.
