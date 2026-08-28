@@ -1,0 +1,66 @@
+@startuml
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam activity {
+    BackgroundColor white
+    BorderColor black
+    FontColor black
+    DiamondBackgroundColor #F9D86C
+    DiamondBorderColor #B8860B
+    StartColor white
+    EndColor white
+    BarColor black
+}
+skinparam activityFontSize 11
+
+skinparam legendFontSize 10
+
+legend top left
+|= Color |= Meaning |
+|<#D9EFD5>| Interpretation |
+|<#D9E9F8>| Execution |
+|<#FCE1C2>| Eval. design |
+endlegend
+
+start
+
+if (Q1: Is the test's\nground truth itself\nthe problem?) then (Yes)
+    :Contradictory /\nAdversarial Spec.; <<#FCE1C2>>
+    detach
+else (No)
+endif
+
+if (Q2: Correct interpretation,\nSlip in execution?) then (Yes)
+    if (Q2a: Missing unit/scale,\nor arbitrary edge-case?) then (Scale)
+        :Scale / Unit\nOmission; <<#D9E9F8>>
+        detach
+    else (Edge-case)
+        :Edge-Case Default\nAssumption; <<#D9E9F8>>
+        detach
+    endif
+else (No)
+endif
+
+if (Q3: Standard math\ndefinition exists?) then (No)
+    :Formula\nSubstitution; <<#D9EFD5>>
+    detach
+else (Yes)
+endif
+
+if (Q4: Multiple valid\nconventions compete?) then (Yes)
+    :Convention\nAmbiguity; <<#D9EFD5>>
+    detach
+else (No (single convention))
+endif
+
+if (Q5: Missing reference, or\nmissing reduction rule?) then (Reference)
+    :Aggregation-Op. Misselection\n(missing reference); <<#D9EFD5>>
+    detach
+else (Reduction)
+    :Aggregation-Op. Misselection\n(missing reduction); <<#D9EFD5>>
+    detach
+endif
+
+@enduml

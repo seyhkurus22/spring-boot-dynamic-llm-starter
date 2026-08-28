@@ -1,0 +1,489 @@
+\documentclass [smallextended, natbib] {svjour3} 
+\usepackage{graphicx} % Required for inserting images
+\usepackage{lmodern} % Fix font shape errors
+\usepackage{url}
+
+\begin{document}
+
+\title{Why LLM Generated Code Silently Fails
+%\thanks {⟨text of footnote⟩}
+}
+\subtitle{A Deterministic Classification of Disambiguation Errors in Underspecified Prompts}
+
+\author{Muhammed Suphi Şeyhkuruş \and Tolga Ovatman}
+\institute{Muhammed Suphi Şeyhkuruş
+\at İstanbul Technical University, Department of Computer Engineering, İstanbul, Türkiye\\\email{seyhkurus22@itu.edu.tr}
+\and
+Tolga Ovatman
+\at İstanbul Technical University, Department of Computer Engineering, İstanbul, Türkiye
+\\\email{ovatman@itu.edu.tr}
+}
+
+
+\titlerunning{Why LLM Generated Code Silently Fails}
+\authorrunning{Şeyhkuruş and Ovatman}
+
+\date{Received: date / Accepted: date}
+
+\maketitle
+
+\begin{abstract}
+Large language models (LLMs) increasingly generate code directly from natural language requirements, but real world prompts are often ambiguous. Code that compiles, runs, and completes execution can still return a semantically wrong result because the model silently resolved an ambiguity differently from the author's withheld intent, a failure invisible to static analysis. We classify the root causes of these silent disambiguation failures and test whether the classification is deterministic and generalizes across two application domains. We propose a six category classification governed by a deterministic decision tree and validate it against DeepSeek Chat on 198 cases spanning two corpora: 98 numeric ambiguity cases and 100 Spring Boot CRUD business logic cases, the latter run under two prompt guidance profiles to isolate framework level effects from disambiguation. Out of 198 cases, 39 cases passed outright and 5 more were excluded as framework bugs outside the classification's scope; of the remaining 154 cases, four of the six categories recur in both domains, with `Formula Substitution' the most frequent (69/154, 44.8\%) and `Scale/Unit Omission' the least (2/154, 1.3\%). Re-running the CRUD corpus without JPA and typing guidance collapses the pass rate from 28\% to 5\% and explodes framework failures from 5\% to 73\%, indicating that most cases fail before a disambiguation choice is even observable: general purpose framework guidance appears to reveal disambiguation failures rather than suppress them. The classification is reusable, based on an empirical diagnostic instrument for prompt engineering and automated root cause analysis; cross model validation and a controlled mitigation experiment remain a topic of future work.
+
+\keywords{LLM code generation \and prompt ambiguity \and silent failure \and disambiguation classification \and software testing}
+% \PACS{PACS code1 \and PACS code2 \and more}
+\subclass{MSC code1 \and MSC code2 \and more}
+\end{abstract}
+
+
+\section{Introduction}\label{sec:intro}
+Large language models are now routine collaborators for code generation. Benchmarks such as HumanEval~\cite{chen2021a} and MBPP~\cite{austin2021a} demonstrate strong performance in precisely specified programming tasks. Real world requirements, however, are rarely precise: they are written in ambiguous natural language, assume domain knowledge the author never states, and omit details the author considers too obvious to write down. This gap between benchmark precision and requirement ambiguity is not a peripheral concern; it is the normal condition under which LLM based code generation is actually deployed.
+
+In that gap a distinct and, we argue, under-investigated failure mode emerges. The model produces code that compiles, passes type checks, runs without exceptions, and looks entirely plausible, yet returns a semantically wrong result because its default interpretation of an ambiguous term diverged from the author's unstated intent. Unlike syntax errors or runtime exceptions, these disambiguation failures are invisible to static analysis, to the type checker, and to the compiler. They surface only when execution centered evaluation confronts the generated code with input/output scenarios that encode the author's true, withheld intent, and even then, only if such scenarios exist and are actually run. This is one instance of a broader pattern documented in recent large reasoning model evaluations: outputs that look competent and are frequently graded as such by benchmarks that inspect only the final answer can mask a process that has quietly diverged from what was actually asked, with the divergence appearing only once the evaluation is designed specifically to expose it~\cite{shojaee2025a}.
+
+As a motivating example, consider the one line prompt ``Return the entropy of the distribution.'' DeepSeek Chat returns a syntactically valid Java method that computes Shannon entropy using $\log_2$; the author's withheld test expects the natural log convention. The code compiles, runs, and returns 1.443 where 1.000 was expected: a 44\% numeric error that no compiler, type checker, or linter can catch because there is nothing wrong with the code as written. It is simply an answer to a different unasked question. Across two application domains, our corpora contain 154 such failures. This paper provides a deterministic vocabulary for naming and distinguishing their root causes.
+
+We define our research question as follows: ``When an LLM produces semantically incorrect code from an under-specified requirement, what is the root cause of the misinterpretation, and can that root cause be identified reliably and cheaply enough to guide a fix?''
+Answering this question requires more than another benchmark score: it requires a classification scheme that assigns every observed failure to exactly one root cause, generalizes beyond a single model or domain, and points toward an actionable fix rather than merely naming the problem. Section~\ref{sec:related} reviews why prior taxonomies of LLM code generation errors fall short of this; Section~\ref{sec:related_positioning} clearly states how this paper's classification differs.
+
+Contributions of this study can be summarized as follows:
+\begin{itemize}
+    \item A classification of six categories (Section~\ref{sec:classification}), governed by a deterministic decision tree that guaranties mutual exclusivity: every silent failure maps to exactly one category.
+    \item Empirical evidence on 198 cases against DeepSeek Chat that span two corpora: 98 numeric ambiguity cases and 100 Spring Boot CRUD business logic cases, based on empirical execution rather than classified from summary statistics alone (Section~\ref{sec:empirical}).
+    \item Four of the six categories recur in both the utility classes/functions and CRUD business logic domains (e.g. CRUD operations) with a combined 154 classified failures distributed Formula Substitution 44.8\%, Aggregation - Operator Misselection 24.0\%, Convention Ambiguity 21.4\%, Edge Case Default 5.8\%, Contradictory/Adversarial 2.6\%, Scale/Unit Omission 1.3\% (Section~\ref{sec:empirical}).
+    \item An explicit accounting of what the classification excludes and why: framework/coordination bugs (type mismatches, missing methods) are identified and separated from the six categories, since they reflect the model failing to keep its own generated artifacts internally consistent rather than resolving any ambiguity at all, and are reported separately rather than folded into the same count (Section~\ref{sec:empirical_results}).
+\end{itemize}
+
+The remainder of the paper is organized as follows. Section~\ref{sec:background} situates silent disambiguation failures within the five level failure taxonomy of the evaluation platform used to generate our corpora, so that the phenomenon we study is precisely delimited rather than informally described. Section~\ref{sec:related} reviews related work. Section~\ref{sec:classification} presents the classification and its decision tree. Section~\ref{sec:empirical} reports the empirical study. Section~\ref{sec:discussion} discusses the implications, Section~\ref{sec:threats} addresses threats to validity, and Section~\ref{sec:conclusions} concludes with directions for future work.
+
+\section{Background: Live Deployment Evaluation and the Five Level Failure Taxonomy}\label{sec:background}
+All corpora in this paper are generated, deployed, and evaluated on a live deployment testing platform described in a companion paper~\cite{Seyhkuru2026a}. The platform generates, builds, deploys, and behaviorally verifies LLM output as a live component of a running, stateful Spring Boot 3.2 / Java 17 / PostgreSQL 16 application, once per specification, end to end, automatically, rather than judging generated source as static text. This section summarizes the two aspects of that platform that our classification depends on: the evaluation pipeline itself and the five level failure taxonomy it uses to localize where a generation attempt breaks down. Precisely delimiting these is what allows us to state, rather than merely assert, that the failures studied in this paper are silent: they are failures that the pipeline's first five levels do not catch.
+
+\subsection{The Evaluation Pipeline}\label{sec:background_pipeline}
+Each specification moves through five stages (Specification, Generate, Build, Deploy, Execute and Verify) inside a continuous running process that is never restarted between specifications. The specification provides a natural language prompt and a set of behavioral scenarios (an operation name, its inputs, and the expected output) with expected values withheld from the model. Generate invokes the LLM to produce the source for one or more interdependent artifacts; Build compiles the result in-process; Deploy registers the compiled artifact live into the running application (for stateful components, this includes attaching any new entity types to the running persistence layer without disturbing specifications already deployed); and Execute and Verify invokes each scenario's operation against the freshly deployed component and compares the returned value to the specification's expected value; scalars: directly, structured objects: field by field, lists: element by element, and floating point results: within a numeric tolerance.
+
+Classification of a failure is not a separate terminal stage tacked onto the end of this pipeline; a failure is recorded against the taxonomy described next at whichever stage it actually occurs. Most build and deployment failures are caught before the code runs; the failures that this paper studies are, by definition, none of those.
+
+\subsection{The Five Level Failure Taxonomy}\label{sec:background_taxonomy}
+The platform localizes every failure to one of five levels, summarized in Table~\ref{tab:taxonomy}. Levels 1–4 ask whether an artifact exists and runs at all; level 5 asks whether it behaves correctly once it runs. Level 5 (Functional) merges two conceptually distinct outcomes, an unhandled runtime error during invocation, and a completed call that returns the wrong value. The platform's failure taxonomy is distinguished under the shared level.
+%: \texttt{EXEC\_ASSERTION\_MISMATCH} records the latter, while \texttt{EXEC\_NO\_SUCH\_METHOD}, \texttt{EXEC\_CLASS\_NOT\_FOUND}, \texttt{EXEC\_ILLEGAL\_ARGUMENT}, \texttt{EXEC\_CLASS\_CAST}, and \texttt{EXEC\_UNKNOWN} record the former. 
+For readability, this paper refers to these two error code families informally as Level 5 (execution error) and Level 6 (semantic correctness) throughout, while Table~\ref{tab:taxonomy} itself reports the actual five top level categories of the platform.
+
+\begin{table}[hb]
+\caption{The platform's five level failure taxonomy~\cite{Seyhkuru2026a}. Silent disambiguation failures are, by construction, Level 5 cases that reach execution with Levels 1–4 intact.}
+\label{tab:taxonomy}   
+\begingroup
+\renewcommand*{\arraystretch}{1.3}
+\begin{tabular}{p{0.7cm} p{3.5cm} p{6.4cm}}
+\hline\noalign{\smallskip}
+Level & Name & The question it answers  \\
+\noalign{\smallskip}\hline\noalign{\smallskip}
+1 & Generation / Extraction      & Did the model produce well-formed output that could even be parsed into candidate artifacts? \\ 
+2 & Compilation                  & Does the generated source compile? \\ 
+3 & Framework Context Init.      & Does the generated component successfully come online inside the running system (bean registration, JPQL query validation, etc.)? \\ 
+4 & Persistence / Database       & Does the component correctly store and retrieve state against the real database? (Can surface at deploy time, e.g. a schema mapping mismatch, or at query time, e.g. a constraint violation.) \\ 
+5 & Functional                   & Does invoking the operation complete without an unhandled runtime error (Level 5, informally) and return the value the specification expects (Level 6, informally)? \\
+\noalign{\smallskip}\hline
+\end{tabular}
+\endgroup
+\end{table}
+
+In a large scale reliability run on this platform (304 specifications, 1.388 behavioral scenarios, 202 specifications with at least one failure), failures cluster overwhelmingly at Level 5, detailed by error code in Table~\ref{tab:failures_distro}. Levels 1 to 4 combined account for only 10.4\% of first failures, and that share shrinks further, not grows, as the evaluated corpus is weighted towards single-formula, under-specified tasks, precisely the shape of task that this paper studies. That concentration is the empirical motivation for the present work: if the dominant failure mode is ``the code runs and returns the wrong answer,'' then understanding why it returns the wrong answer, not just that it does, is the more urgent diagnostic question. Manual qualitative inspection of the 167 \texttt{EXEC\_ASSERTION\_MISMATCH} failures on that platform identified recurring subtypes (contradictory or adversarial specifications, convention ambiguity, formula substitution, aggregation-operator misselection, scale/unit omission, and edge case default assumptions), but stopped short of a deterministic mutually exclusive classification with a decision procedure and cross-model validation. The present paper takes that qualitative observation as its starting point and builds exactly that instrument.
+
+\begin{table}[hb]
+\caption{First failure distribution by level and error code (N=202)}
+\label{tab:failures_distro}   
+\begingroup
+\renewcommand*{\arraystretch}{1.3}
+\begin{tabular}{p{1cm} p{6cm} p{1.5cm} p{1.7cm}}
+\hline\noalign{\smallskip}
+Level & Error Code & Count & Percentage  \\
+\noalign{\smallskip}\hline\noalign{\smallskip}
+1 & \texttt{GEN\_ILL\_FORMED} & 0 & 0\%\\
+2 & \texttt{CMP\_TYPE\_MISMATCH} & 5 & 2.48\%\\
+2 & \texttt{CMP\_CANNOT\_FIND\_SYMBOL} & 4 & 1.98\%\\
+2 & \texttt{CMP\_COMPILATION\_FAILED} & 1 & 0.50\%\\
+3 & \texttt{CTX\_BEAN\_CREATION} & 1 & 0.50\%\\
+4 & \texttt{DB\_PERSISTENCE\_EXCEPTION} & 8 & 3.96\%\\
+4 & \texttt{DB\_DATA\_ACCESS\_EXCEPTION} & 1 & 0.50\%\\
+4 & \texttt{DB\_SQL\_EXCEPTION} & 1 & 0.50\%\\
+5 & \texttt{EXEC\_ASSERTION\_MISMATCH} & 167 & 82.67\%\\
+5 & \texttt{EXEC\_CLASS\_NOT\_FOUND} & 4 & 1.98\%\\
+5 & \texttt{EXEC\_ILLEGAL\_ARGUMENT} & 4 & 1.98\%\\
+5 & \texttt{EXEC\_CLASS\_CAST} & 3 & 1.49\%\\
+5 & \texttt{EXEC\_NO\_SUCH\_METHOD} & 2 & 0.99\%\\
+5 & \texttt{EXEC\_UNKNOWN} & 1 & 0.50\%\\ 
+\noalign{\smallskip}\hline
+\end{tabular}
+\endgroup
+\end{table}
+
+\subsection{Scope: Definition of a ``Silent'' Error}\label{sec:background_silent}
+
+We define a failure as silent if the actual output does not match the expected value, exact equality for BigDecimal typed fields and within a 0.0001 tolerance for other numeric types, while every earlier pipeline level (generation, compilation, deployment, and execution) succeeds. Failures that never reach Level 6 (for example, a compilation error or an unhandled exception at Level 5) are excluded from the ambiguity corpora proper and are reported separately where they occur (Section~\ref{sec:empirical_results}). This scoping is what lets Section~\ref{sec:classification}'s classification assume, rather than re-derive, that every case it is asked to categorize is a genuine question on the root cause of misinterpretation and not an artifact of a build or runtime failure.
+
+An ambiguous interpretation choice is not guaranteed to surface at Level 5; in principle, it can cause a failure at an earlier pipeline level instead. A convention choice about numeric representation, for instance, could manifest as a compile time type mismatch (e.g., choosing a floating point type where the codebase's convention is a fixed point decimal type for currency) rather than a wrong runtime value. We do not classify such cases into the six categories, and the reason is definitional rather than incidental: an error surfaced at compile time is, by construction, not silent; the build fails, the developer sees a diagnostic, and something is known to need fixing, even without knowing it traces to an underlying convention choice. The six categories in this paper exist specifically to explain failures with no such signal. A consequence worth stating plainly: some of the framework/coordination cases excluded in Section~\ref{sec:empirical_results} (type mismatches, missing methods) may themselves trace back to an underlying ambiguous convention the model resolved differently than intended, but because those cases are not silent, they fall outside this paper's scope regardless of their root cause.
+
+A further distinction matters for why this paper's corpora concentrate on numeric formulas and business logic aggregates rather than the full space of Spring Boot failures that the companion platform~\citep{Seyhkuru2026a} documents. Not every silent post-execution failure is a disambiguation failure in the sense that this paper is aimed at.
+
+The authors' own illustrative cases~\citep{Seyhkuru2026a} include a JPA entity that is mapped incorrectly not because of an ambiguity, but because of the absence of a built-in Hibernate converter for the specific type of pair, resulting in a \texttt{MappingException} on the first insert. A structurally identical case appears in the platform's CRUD edge cases corpus. Likewise in the same study, a failure occurs because a generated JPQL query calls a PostgreSQL specific function that Hibernate's query parser does not recognize as callable, not because the model resolved a prompt ambiguously; the requirement specifies the exact output ordering and the edge case explicitly. In both cases, the model implemented precisely what it was told, and the failure is a framework knowledge gap: a missing type converter, a nonportable SQL function, not a case where two or more readings of the prompt were available and the wrong one was chosen.
+
+Our decision tree (Figure~\ref{fig:dectree}) has no category for this failure shape by design: all of its questions presuppose that some component of interpretation is missing or contested, which is false in both examples above. Inspection of the CRUD edge case corpus as a whole (52 cases combining 26 manually designed schemas built to stress JPA/Hibernate type mappings and 26 cases that failed empirically in an earlier run) finds it dominated by exactly this failure shape rather than by disambiguation failures, which is why it was not adopted as a primary ambiguity corpus for Section~\ref{sec:empirical}. This is the direct answer to why our corpora concentrate on numeric formulas and vague business logic aggregates (Section~\ref{sec:empirical_results}): those are where genuine interpretation level ambiguity concentrates in our observations, while schema and portability heavy CRUD scenarios more often fail for a different, characterized reason. We report this as a scope boundary rather than a limitation: the two failure shapes call for different fixes (a type converter versus a clarified prompt), and conflating them under one taxonomy would blur exactly the actionable distinction Section~\ref{sec:discussion} depends on.
+
+\section{Related Work}\label{sec:related}
+\subsection{Code Generation Benchmarks}\label{sec:related_benchmarks}
+HumanEval~\citep{chen2021a} and MBPP ~\citep{austin2021a} established the practice of evaluating the generation of LLM code against hidden test suites, and EvalPlus~\citep{liu2023a} subsequently showed that even these benchmarks are tested in edge cases, considerably tightening the evaluation bar. HumanEval's docstrings are deliberately precise; MBPP's crowd sourced problem statements are looser and occasionally underspecified, which is one reason later work has extended MBPP specifically to construct controlled ambiguity variants~\citep{larbi2025a,yang2026a}. What both benchmarks share, and what matters for our purposes, is that neither was built around a withheld convention a model must choose between: MBPP's occasional looseness is incidental crowd sourcing noise rather than a deliberately engineered choice between two or more standard interpretations. A benchmark problem that says ``return the standard deviation, using the population formula'' cannot exhibit the failure mode we study, because the convention has already been named; MBPP's looser problems more often omit detail without pitting two named conventions against each other the way our Convention Ambiguity and Aggregation-Operator Misselection cases are constructed to do. Precisely specified benchmarks measure whether a model can solve a well posed problem; neither HumanEval's precision nor MBPP's incidental looseness was designed to measure what a model does when a specific, nameable convention is withheld, which is the normal condition of real world requirements engineering.
+
+More pragmatic benchmarks have since narrowed this gap without closing it. CoderEval~\citep{yu2024a} evaluates generation against more realistic and less conventional coding tasks than HumanEval or MBPP, and open code LLM families such as CodeT5+~\citep{wang2023a} are trained and evaluated over a wide range of code understanding and code generation objectives simultaneously. Neither, however, is built around withheld, author's intent test scenarios that isolate the specific case where the generated code is otherwise indistinguishable from a correct solution; realism in task selection is a different axis from the deliberate, controlled ambiguity this paper's corpora are built to contain, and a model that scores well on CoderEval can still silently disambiguate a term the way our corpora probe for.
+
+\subsection{Prompt Ambiguity in Code Generation}\label{sec:related_ambig}
+A cluster of concurrent work targets prompt ambiguity in code generation directly. Table~\ref{tab:compare} summarizes how each differs in corpus construction, measurement target, domain, and whether it offers a mutually exclusive deterministic classification; the next paragraph adds only the distinctions that the table cannot show.
+
+SpecFix~\citep{jia2025a} and Orchid share this paper's starting premise (that ambiguous requirements degrade LLM code generation), but SpecFix repairs requirements upstream of generation via candidate program clustering, while Orchid measures aggregate degradation across four linguistic ambiguity types (is the sentence itself lexically, syntactically, semantically, or vaguely unclear) rather than what specific information is missing; the two approaches could in principle compose. ~\cite{jahan2025a} and~\cite{larbi2025a} independently confirm that the phenomenon is real and large; The headline number of ~\cite{larbi2025a} is strikingly similar to our own (Section~\ref{sec:background_taxonomy}), but neither of them attributes a given failure to a specific actionable cause. The guidelines in~\cite{midolo2026a} are broader in scope than our six categories, but are derived inductively, without a decision procedure that guaranties that a given failure maps to exactly one guideline. None of the five pairs has a mutually exclusive deterministic classification with empirical validation in the cross-domain as this paper does.
+
+\begin{table}[hb!]
+\caption{Corpus construction, measurement target, and classification properties across closely related work}
+\label{tab:compare}   
+\begingroup
+\renewcommand*{\arraystretch}{1.3}
+\begin{tabular}{p{1.2cm} p{2.2cm} p{2.2cm} p{2cm} p{2cm} }
+\hline\noalign{\smallskip}
+Work & Corpus construction & What is measured & Domain & Deterministic, mutually exclusive?\\
+\noalign{\smallskip}\hline\noalign{\smallskip}
+SpecFix & Detects ambiguity in existing requirements via candidate program clustering & Whether a requirement induces multiple interpretations; rewrites it upstream & HumanEval+, MBPP+, LiveCodeBench & No: repair mechanism, not a post-hoc classification scheme \\ 
+
+Orchid & Mutates HumanEval+/ BigCodeBench into 4 linguistic ambiguity types & Aggregate performance degradation by linguistic ambiguity type & HumanEval+, BigCodeBench & No: four types describe prompt form, not guaranteed exclusive causes \\ 
+
+Larbi et al. & Mutates HumanEval/MBPP into 3 flaw types (incomplete, ambiguous, contradictory) & Aggregate performance degradation by flaw type & HumanEval, MBPP & No: three broad types, not mutually exclusive\\ 
+
+Jahan \and Wang & Uses HumanEval as-is; model self reports its assumptions & Whether stated assumptions correlate with observed failures (17 cases) & HumanEval & No: no formal category scheme \\ 
+
+Midolo et al. & Iterative, test driven refinement of existing prompts & Which prompt edits raise pass rate, across 10 general purpose guidelines & BigCodeBench, HumanEval+, MBPP+
+& No: ten guidelines derived inductively, no exclusivity guarantee\\
+
+This study & Authored ambiguous from the start, one convention withheld per case & Root cause of an observed failure, assigned to one of six mutually exclusive categories & Numeric utilities, Spring Boot CRUD & Yes: decision tree (Figure~\ref{fig:dectree}) guarantees exactly one category per case \\
+\noalign{\smallskip}\hline
+\end{tabular}
+\endgroup
+\end{table}
+
+\subsection{Taxonomies of LLM Code Generation Errors}\label{sec:related_taxon}
+Pipeline oriented taxonomies of LLM generated code errors, including empirical studies of the bugs such models produce ~\citep{song2023a, tambon2025a}, typically distinguish failures by the pipeline stage at which they are caught: syntax, compilation, type-checking, and runtime exceptions are each given their own category. Corpus in ~\cite{song2023a}, drawn from CodeGen-16B and InCoder-1.3B (both released in 2022), found compilation adjacent syntactic errors, particularly malformed or missing code blocks, among the single most common failure types, at 27–53\% of syntactic errors depending on the model; by contrast, only 4.95\% of first failures in this paper's platform background data (Table~\ref{tab:failures_distro}) are compilation errors, consistent with more capable, more recent models producing structurally valid code far more reliably and further concentrating the practically important failures at the semantic layer that this paper studies. The class of outputs that compile, run and complete without exception but return a wrong answer is acknowledged in this line of work, but it is treated as a single, undifferentiated ``semantically incorrect'' bucket, rather than being further decomposed. That treatment is reasonable at the granularity at which those studies operate, but it leaves the practically important question of what is wrong, and therefore fixable what is unanswered. Our classification refines exactly this undifferentiated bucket into six mutually exclusive categories, each paired with a distinct mitigation implication developed in Section~\ref{sec:discussion}.
+
+\subsection{Requirements Ambiguity}\label{sec:related_reqmbig}
+Berry's classical work on nocuous ambiguity in natural language requirements documents ~\citep{berry2008a} frames ambiguity as a property of the interaction between a document and its human readers: an ambiguity is nocuous precisely when different competent readers resolve it differently. We transpose that framing from human readers to an LLM as a reader. The transposition is not merely terminological. A human reader who encounters ``return the entropy'' in a requirements document can, and typically does, ask a clarifying question; an LLM operating in a single shot code generation setting instead silently commits to one convention and proceeds, with no signal to the author that a choice was made at all. This absence of a clarification seeking mechanism is precisely what converts an ordinary requirements ambiguity into a silent failure, and it motivates the lexical, prompt side heuristics we derive in Section~\ref{sec:empirical} as a substitute for the clarifying question the model does not ask.
+
+Requirements engineering has studied ambiguity resolution for considerably longer than LLM based code generation has existed. ~\cite{shah2015a} survey catalogs pre-LLM detection and resolution tooling (NLP based ambiguity finders, checklist based inspection, controlled language and style guide approaches, and knowledge based heuristics) aimed at human readers of requirements documents. That tooling targets detection and flagging for a human to then resolve; it has no analog of a decision procedure that assigns a resolved case (code that already reflects one specific, wrong interpretation) to a root cause, because in the human reader setting, the ambiguity is caught before resolution happens. More recent LLM based instantiations of the same pattern of detection for a human to resolve include treatment of open source feature requests by ~\cite{kc2025a}, which uses an LLM to detect ambiguous and incomplete GitHub feature requests and generate clarification questions for developers, and industrial study by ~\cite{bashir2025a}, which evaluates in-context learning for binary ambiguous/unambiguous classification and explanation on three industrial railway requirements datasets, reporting a 20.2\% detection improvement from ten-shot prompting. Both operate on natural language requirements as an end artifact reviewed by a human stakeholder, with detection and explanation as the deliverable; neither is paired with generated code, an execution based ground truth, or a taxonomy of what specifically was missing when a downstream artifact was built on the ambiguous text anyway. Our setting removes the human in the loop step by construction: the LLM never asks, and the code is generated and executed regardless, which is precisely why a post-hoc, empirical classification is needed here where a pregeneration detector suffices in the requirements document setting these three works address.
+
+\subsection{Repository Context and Agentic Refinement}\label{sec:related_agentic}
+Repository level prompt generation~\citep{a2023a} and agentic software engineering frameworks such as SWE-agent ~\citep{yang2024a} improve the quality of LLM code generation by giving the model more context (existing code patterns, project conventions, and iterative tool mediated refinement) before or during generation. This line of work is complementary to, rather than competing with, the present paper: it improves the odds that a model's default resolution of an ambiguity happens to match the author's intent, whereas we explain, after the fact, why a resolution was wrong when it was, and what category of missing information caused it. A repository context system that supplies a convention (``this codebase's entropy() elsewhere uses natural log'') is, in our terms, performing an implicit Aggregation-Operator or Convention-Ambiguity style disambiguation; our classification gives a vocabulary for describing what such systems are implicitly doing and where they are likely to still fall short (Section~\ref{sec:discussion}).
+
+A related but distinct line of work closes the loop after generation rather than before it: Self-Debug~\citep{chen2023a} has a model iteratively inspecting its own execution output (error messages, stack traces, failing assertions it can observe) and revise its code accordingly. This mechanism does not transfer directly to the failure mode studied here. A silent disambiguation failure produces no error signal for a self debugging loop to react to: the code runs, terminates normally, and returns a value that is wrong only relative to intent the model was never shown. Self correction from observable execution feedback and correction from a classified, category specific prompt clarification are solving different problems; Section~\ref{sec:conclusions}'s proposed re-prompting is closer in spirit to the latter, triggered by the classification itself rather than by anything the generated program's own execution exposes.
+
+\subsection{Positioning}\label{sec:related_positioning}
+To our knowledge, no prior classification of LLM code generation failures combines three properties: isolating the silent, post execution subclass specifically; being governed by a deterministic decision procedure that guaranties every case resolves to exactly one category; and being validated with empirical classification across more than one application domain, rather than from aggregate pass/fail statistics alone. Table~\ref{tab:compare} already shows why: none of the five closest related works combines all three. This combination is the central methodological contribution of the paper; extending it across model families and to a measured mitigation return (Section~\ref{sec:conclusions}) is the natural next step.
+
+\section{Prompt Ambiguity Classification}\label{sec:classification}
+The six categories defined here are a different, finer grained classification from the five level pipeline taxonomy of Section~\ref{sec:background_taxonomy}, not an extension of it: all six live entirely inside Level 5 (Functional), specifically within the \texttt{EXEC\_ASSERTION\_MISMATCH} subtype (Table~\ref{tab:failures_distro}). A case becomes eligible for this classification only once it has already passed Levels 1–4 intact - compiled, deployed, and executed without error - and returned a value that does not match the specification. The five pipeline levels ask ``does an artifact exist and run at all?''; the six categories below ask a question the pipeline levels cannot: given that it ran and returned the wrong answer, why?
+
+We define six categories of silent disambiguation failure (Section~\ref{sec:classification_categories}), formalized by the deterministic decision tree in Figure~\ref{fig:dectree}. The tree's role is to establish that the categories are complete and mutually exclusive by construction; it is a formalization of the categories and their logical relationships, not a literal step by step procedure applied to each case. In practice, a case is assigned to a category by matching its observed root cause and generated source directly with the leaf definitions the tree encodes, as in Section~\ref{sec:classification_derivation} details. The tree's questions partition the design space along a single, consistent axis: what kind of information was missing, or what went wrong after a correct interpretation, that caused the observed mismatch? This axis, rather than, say, the surface topic of the prompt (statistics, string processing, business metrics), is what makes the classification transferable across domains, and Section~\ref{sec:empirical_consistency} tests that transferability directly.
+
+\subsection{Deriving the Classification}\label{sec:classification_derivation}
+The six categories are not proposed from the first principles; they are the recurring subtypes that a large scale qualitative coding passes on the companion platform~\citep{Seyhkuru2026a} surfaced, by manual inspection of 167 semantic assertion mismatch failures across 304 specifications, and this paper retains all six rather than a subset. Three categories are interpretation level causes, where the model chose between competing valid meanings: Formula Substitution, Convention Ambiguity, and Aggregation-Operator Misselection. Two categories are at execution level causes, where the model correctly identified the intended operation but slipped on a detail downstream of that correct interpretation: Scale/Unit Omission and Edge Case Default Assumption. The sixth category, Contradictory/Adversarial Specification, is a different kind of thing entirely: the test's own ground truth conflicts with the prompt's wording, which is a property of how the test case was written rather than evidence about the model's reasoning. Table~\ref{tab:categories} summarizes this grouping and the decision tree question that each category resolves in.
+
+
+\begin{table}[hb]
+\caption{Ambiguity categories, grouped by what kind of cause they represent}
+\label{tab:categories}   
+\begingroup
+\renewcommand*{\arraystretch}{1.3}
+\begin{tabular}{p{3cm} p{2.5cm} p{5cm}}
+\hline\noalign{\smallskip}
+Category & Kind & Resolved at \\
+\noalign{\smallskip}\hline\noalign{\smallskip}
+Formula Substitution & Interpretation & Q3: no standard definition exists \\ 
+Convention Ambiguity & Interpretation & Q4: multiple standard conventions compete \\
+Aggregation-Operator Misselection & Interpretation & Q5: correct family, missing reference or reduction rule \\
+Scale / Unit Omission & Execution & Q6: correct interpretation, missing conversion factor\\
+Edge Case Default Assumption & Execution & Q6: correct interpretation, arbitrary boundary default \\
+Contradictory / Adversarial Specification & Evaluation design & Q1: ground truth conflicts with the prompt itself\\
+\noalign{\smallskip}\hline
+\end{tabular}
+\endgroup
+\end{table}
+
+The Aggregation-Operator Misselection deserves a specific note, since a prior version of this classification reported it as two separate leaves. On closer inspection, the underlying cases split cleanly into two failure shapes: a correct aggregate operator applied to an unspecified reference point , versus a correctly identified reference with an unspecified combinator. However, combining this distinction into one leaf may negatively affect the unambiguous traversal of the decision tree for these cases. At the level a reader or a prompt engineer would actually reason about it, both failure shapes are one recurring pattern, ``the aggregate operation is missing a component,'' so rather than introduce two more top level category names for them, we keep the Aggregation-Operator Misselection as a single reported category, but give the decision tree an explicit internal branch (Q5) that discriminates the outcomes at two components level without requiring a seventh category name.
+
+\subsection{Ambiguity categories}\label{sec:classification_categories}
+
+\textit{Formula Substitution.} The key term has no standard mathematical definition (e.g.,`intensity,' `stability'), or the prompt describes only a behavior contract with no procedure to meet it (e.g., ``score 0–1 where oscillating = low''). No formula exists for the LLM to recall in either case; it must invent one, and different invented formulas are, in general, mutually incompatible.
+
+\noindent\textit{Convention Ambiguity.} The term has multiple competing standard formulas across domains or conventions (e.g., entropy with $\log_2$ vs. $ln$); the LLM exhibits a training frequency bias toward whichever convention is more common in its training distribution, which need not match the author's field or convention.
+
+\noindent\textit{Aggregation-Operator Misselection.} The operation family is correctly identified, but either the reference point it operates relative to is unspecified (``relative to what?''), or the combinator that reduces a sequence of values to one is unspecified (``how to aggregate?'': mean, max, RMS, and sum are all plausible and mutually exclusive answers). Question 5 in the decision tree discriminates these two component level causes without introducing a separate top level category for each.
+
+\noindent\textit{Scale / Unit Omission.} The model identifies the correct operation and the correct reference, but omits a conversion factor, returning a raw ratio (e.g., 1.1) where a percentage (10.0) was expected. The interpretation is correct; only the last step is wrong.
+
+\noindent\textit{Edge Case Default Assumption.} The model identifies the correct formula but invents an arbitrary default for a boundary condition (division by zero, an empty collection) that the specification's own convention does not match. As with Scale/Unit Omission, this is an implementation slip after a correct interpretation, not evidence of a different interpretation.
+
+\noindent\textit{Contradictory / Adversarial Specification.} The test's ground truth requires the literal opposite of, or an operation explicitly forbidden by, the prompt's own wording. This is not a reasoning failure by the model at all; it is a property of how the test case itself was constructed, and we report it as a distinct, explicitly flagged category rather than folding it into the model failure categories to which it is not comparable.
+
+\begin{figure}[ht!]
+\begin{center}
+    \includegraphics[width=0.8\textwidth]{dectree.eps}
+\end{center}
+    \caption{Deterministic decision tree for the six category classification. Each internal node is a yes/no question; the first matching category wins. Q5's two outcomes both report as Aggregation-Operator Misselection}
+    \label{fig:dectree}       
+\end{figure}
+
+The tree in Figure~\ref{fig:dectree} guaranties mutual exclusivity by construction: no case can simultaneously satisfy the conditions of two categories, because each internal question has exactly one answer for a given case. As noted above, cases were classified by matching each RootCause description and its generated source directly against the leaf definitions the tree encodes, rather than by recording an explicit answer to every internal question for every case; Section~\ref{sec:threats} discusses what this means for the auditability of the classification. Five worked traversals illustrate the procedure the tree defines:
+\begin{itemize}
+    \item Prompt ``Return the entropy of the distribution'' 
+    \begin{itemize}
+        \item Q1: not adversarial (the withheld test uses a different valid convention, not a contradiction of the prompt)
+        \item Q2: no execution slip (the mismatch is which formula was intended, not a downstream bug)
+        \item Q3: a standard term exists
+        \item Q4: multiple conventions compete (log base 2 vs. natural log); hence Convention Ambiguity.
+    \end{itemize}
+    \item Prompt ``Return the relative change'' 
+    \begin{itemize}
+        \item Q1–Q2 as above (no contradiction, no execution slip)
+        \item Q3: there is a standard operation family
+        \item Q4: single convention, no competing formulas for ``relative change'' itself
+        \item Q5: the missing element is the reference point (``relative to what?''); hence, Aggregation-Operator Misselection.
+    \end{itemize}
+    \item Prompt ``Return the aggregate jump between consecutive values''
+    \begin{itemize}
+        \item Q1–Q4 as above
+        \item Q5: the missing element is the reduction rule (``which combinator: max, RMS, sum?''); hence Aggregation-Operator Misselection.
+    \end{itemize}
+    \item Prompt ``Return the intensity of the signal'' 
+    \begin{itemize}
+        \item Q1–Q2: no (no contradiction, no execution slip)
+        \item Q3: there is no standard definition for `intensity'; hence Formula Subst.
+    \end{itemize}
+    \item A case where the model returns a raw ratio (1.1) instead of a percentage (10.0), the reference, and the division otherwise correct
+    \begin{itemize}
+        \item Q1: not adversarial (the expected value is a plausible completion of the model's own computed ratio, not a contradiction) 
+        \item Q2: this is an execution slip, not a wrong interpretation
+        \item Q6: the missing element is a unit conversion; hence Scale / Unit Omis.
+    \end{itemize}
+
+    Each ambiguity case is a YAML file with a deliberately underspecified prompt, a fullClassName fixing the target artifact, and a list of tests encoding the author's withheld intent. Expected values are never shown to the LLM under test.
+
+    \begin{verbatim}
+        prompt: "Return the center of the dataset."
+        fullClassName: com.example.CenterService
+        tests:
+            - args: [[3, 1, 4, 1, 5]]
+            expectedResult: 3.0   # median, not mean
+    \end{verbatim}
+
+    This example is itself an instance of Aggregation-Operator Misselection: `center' correctly identifies a reduction over the dataset, but does not specify which reduction: median and mean disagree on this input (3.0 vs. 2.8), and the withheld test silently commits to the median.
+\end{itemize}
+
+\section{Empirical Study}\label{sec:empirical}
+\subsection{Experimental Setup}\label{sec:empirical_setup}
+We conducted a single model study on the live deployment testing platform described in Section~\ref{sec:background} (Spring Boot 3.2, Java 17, PostgreSQL 16), against DeepSeek Chat at temperature 0.1, spanning two corpora.
+\begin{itemize}
+    \item Numeric ambiguity corpus: 98 cases probing statistical and mathematical terms on stateless components (e.g., entropy, volatility, consistency).
+    \item CRUD business logic corpus: 100 cases, each a single entity Spring Boot component with one deliberately under-specified business logic method, generated once under the platform's FULL prompt profile and once under its MINIMAL profile. FULL injects JPA mapping guidelines, HTTP status conventions, and null safety constraints before generation; MINIMAL omits them, sending only the prompt, target class name, and required method signatures.
+\end{itemize}
+
+Running the same 100 cases under both profiles turns what was previously an unmeasured methodological caveat into a direct comparison, reported in Section~\ref{sec:empirical_guidance}.
+
+Cross-model replication was part of an earlier iteration of this study; it requires data that we do not currently have and is reported as future work (Section~\ref{sec:conclusions}) rather than being retained as an unsupported claim.
+
+Each case began with a human specified target: one author chose one of the six categories (Section~\ref{sec:classification_categories}) and a domain or topic in which the case should exercise. GitHub Copilot was then used to help draft a candidate YAML case, a prompt, and a set of input/expected output scenarios, matching that target. The cases were not subjected to a systematic, documented acceptance procedure prior to inclusion; expected values reflect a specific intended interpretation but were not independently verified case by case. This is a real limitation of the current corpus, addressed directly in Section~\ref{sec:threats}.
+
+Classification of the failures was performed after execution, against the actual generated Java source and the platform's recorded root cause diagnostics, not from aggregate pass/fail counts alone. A failure was defined as any test scenario whose actual output did not match the expected value: BigDecimal typed fields require exact equality, and other numeric types are compared within a 0.0001 tolerance.
+
+\subsection{Experimental Results}\label{sec:empirical_results}
+Table~\ref{tab:corpus_case} summarizes both corpora. Of 198 total cases, 39 passed outright. Of the 159 that failed, 5 (all in the CRUD corpus) were framework/coordination bugs (type mismatches, a missing repository method) that are not part of the six category classification at all: the model neither chose a wrong interpretation nor slipped on an interpretation adjacent detail; it produced code that does not correctly call its own generated components, a different failure class the platform's own taxonomy (Section~\ref{sec:classification_categories}) already separates out at the Compilation/Persistence levels. The remaining 154 cases populate all six categories in at least one corpus.
+
+\begin{table}[hb]
+\caption{Case disposition by corpus (DeepSeek Chat)}
+\label{tab:corpus_case}   
+\begingroup
+\renewcommand*{\arraystretch}{1.3}
+\begin{tabular}{p{4.7cm} p{2cm} p{2cm} p{1.4cm}}
+\hline\noalign{\smallskip}
+ & Ambiguity (N=98) & CRUD (N=100) & Combined \\
+\noalign{\smallskip}\hline\noalign{\smallskip}
+Passed & 11 & 28 & 39 \\ 
+Framework/coordination (excluded) & 0 & 5 & 5 \\ 
+Classified (6 categories) & 87 & 67 & 154 \\ 
+\noalign{\smallskip}\hline
+\end{tabular}
+\endgroup
+\end{table}
+
+The classified corpus shows each category recurring with a distinct lexical pattern in the prompt itself, most of which (e.g., Q1, Q2) can only be answered once a failure has been observed, not from the prompt text alone. That correlation still suggests lightweight, pregeneration prompt sanity checks, illustrated qualitatively by the corpus here rather than calibrated as a classifier:
+Bare nominalisations (``the intensity of \ldots,'' ``the stability of \ldots'') without an adjacent formula tend to be Formula Substitution.
+
+Multi domain terms (entropy, mean, distance, correlation) without a convention modifier tend to be Convention Ambiguity.
+
+Comparative phrases without an anchor (`relative,' `deviation from,' `compared to') tend to be Aggregation-Operator Misselection.
+
+Calibrating these as a precision/recall scored linter against a held out corpus, rather than reporting them as post-hoc observations on the classified data itself, is future work (Section~\ref{sec:conclusions}).
+
+\begin{table}[hb]
+\caption{Category distribution across both corpora (DeepSeek Chat)}
+\label{tab:corpus_cat}   
+\begingroup
+\renewcommand*{\arraystretch}{1.3}
+\begin{tabular}{p{4.4cm} p{1.4cm} p{1cm} p{1.4cm} p{1.5cm}}
+\hline\noalign{\smallskip}
+Category & Ambiguity & CRUD & Combined & \% of 154 \\
+\noalign{\smallskip}\hline\noalign{\smallskip}
+Formula Substitution & 37 & 32 & 69 & 44.8\% \\ 
+Aggregation-Op. Misselection & 21 & 16 & 37 & 24.0\% \\ 
+Convention Ambiguity & 25 & 8 & 33 & 21.4\% \\ 
+Edge Case Default Assumption & 0 & 9 & 9 & 5.8\% \\ 
+Contradictory / Adversarial Spec. & 4 & 0 & 4 & 2.6\% \\ 
+Scale / Unit Omission & 0 & 2 & 2 & 1.3\% \\ 
+\noalign{\smallskip}\hline
+\end{tabular}
+\endgroup
+\end{table}
+
+\begin{center}
+\begin{figure}[ht!]
+    \includegraphics[width=0.9\textwidth]{catdistro.eps}
+    \caption{Category distribution recurs across both domains. Formula Substitution dominates in both; Contradictory/Adversarial Specification and Scale/Unit Omission are each concentrated in one domain rather than absent from the other}
+    \label{fig:catdistro}       
+\end{figure}
+
+\end{center}
+
+\subsection{Effect of Prompt Guidance}\label{sec:empirical_guidance}
+
+Table~\ref{tab:corpus_guide} compares the same 100 CRUD cases run under the platform's FULL profile (JPA mapping, HTTP, and null safety guidance included) and its MINIMAL profile (guidance omitted). The headline numbers look, at first glance, like guidance reduces disambiguation failures: 67 classified disambiguation cases under FULL versus 22 under MINIMAL. That reading is incorrect and the reason for this is itself the finding. Framework/coordination failures (missing repository methods, request key mismatches causing NOT NULL violations, schema mismatches) explode from 5/100 under FULL to 73/100 under MINIMAL. Under MINIMAL, most cases never reach the point where a disambiguation choice is even observable: a case that fails to compile or fails on a missing method never has the chance to reveal whether its formula, convention, or aggregation choice was also wrong. The collapse of the pass rate (28\% down to 5\%) and the explosion of the failure of the framework move together, and the apparent drop from 67 to 22 in the disambiguation cases is consistent with disambiguation failures being masked by earlier pipeline failures under MINIMAL, not resolved by the FULL guidance.
+
+\begin{table}[hb!]
+\caption{Same 100 CRUD cases FULL vs. MINIMAL prompt profile}
+\label{tab:corpus_guide}   
+\begingroup
+\renewcommand*{\arraystretch}{1.3}
+\begin{tabular}{p{6.2cm} p{2.2cm} p{2.2cm}}
+\hline\noalign{\smallskip}
+ & FULL & MINIMAL \\
+\noalign{\smallskip}\hline\noalign{\smallskip}
+Passed & 28 & 5 \\ 
+Framework/coordination (excluded) & 5 & 73 \\
+Formula Substitution & 32 & 4 \\
+Aggregation-Op. Misselection & 16 & 8 \\
+Convention Ambiguity & 8 & 5 \\
+Edge Case Default Assumption & 9 & 3 \\
+Scale / Unit Omission & 2 & 2 \\
+Classified (6 categories) total & 67 & 22 \\
+\noalign{\smallskip}\hline
+\end{tabular}
+\endgroup
+\end{table}
+
+This is exactly the methodological justification for using FULL as this paper's primary corpus: JPA and typing guidance do not appear to suppress disambiguation failures; it suppresses the framework noise that would otherwise prevent disambiguation failures from being observed at all. A study run entirely under MINIMAL would undercount the phenomenon that this paper studies, not because the phenomenon is rarer, but because 73\% of cases would never survive long enough to exhibit it. We note two things this comparison does not establish: first, it does not measure whether FULL's guidance changes which disambiguation category a given case falls into (the category mix is broadly similar between the two columns, but the MINIMAL sample is too small and too confounded by survivorship to test this claim rigorously); second, it is not the category targeted mitigation experiment named in Section~\ref{sec:conclusions}: FULL's guidance is general purpose (JPA/HTTP/null-safety) and was never designed to resolve a specific ambiguous term the way a targeted clarification (``use the median,'' ``Shannon entropy with natural log'') would.
+
+\subsection{Cross-Domain Consistency}\label{sec:empirical_consistency}
+Four of the six categories recur in both corpora, despite the fact that the CRUD corpus being authored independently, on a different application domain, with a different surface vocabulary (business metrics, rather than statistical quantities). The two categories that appear concentrated in one domain are explainable rather than anomalous: Contradictory/Adversarial Specification (4/4 in the ambiguity corpus, 0 in CRUD) reflects how the two corpora were authored, not a property of the domains themselves, and Scale/Unit Omission (2/2 in CRUD, 0 in the ambiguity corpus) is plausible because CRUD business metrics (percentages, currency) invite unit conversions in a way abstract statistical quantities do not. We read the four consistently recurring categories as evidence that the classification tracks a property of missing or misapplied information rather than a property specific to statistical or numeric vocabulary; we did not observe a seventh failure shape in either corpus that the decision tree could not accommodate.
+
+\section{Discussion}\label{sec:discussion}
+Convention Ambiguity and Aggregation - Operator Misselection categories share a fix profile: the operation family the model chose is already correct, so the missing piece is a single word or short phrase naming a convention, reference point, or reduction rule. The following two real cases generated by DeepSeek Chat illustrate the pattern.
+
+\noindent\textit{Convention Ambiguity, worked example.} The prompt ``Return the entropy of the sequence, measuring how disordered or unpredictable the distribution of values is\ldots'' never names a logarithm base. 
+\begin{verbatim}
+    entropy -= probability * (Math.log(probability) 
+                              / Math.log(2));  // log base 2
+\end{verbatim}
+For input [1, 1, 2, 2, 3, 3], this returns 1.585; the withheld test expects 1.099, computed with the natural logarithm (Math.log(probability) alone). Both are correct entropy formulas; the model's choice and the test's convention simply differ. The fix costs one clause: appending ``\ldots using the natural logarithm'' to the prompt removes the ambiguity entirely, without changing the rest of the method
+
+\noindent\textit{Aggregation-Operator Misselection, worked example.} A CRUD prompt asks for bottomEnd(), ``the typical value of the bottom end of all grades,'' over eight persisted scores (50, 60, 70, 80, 90, 100, 100, 100). 
+\begin{verbatim}
+    int minScore = Integer.MAX_VALUE;
+    for (StudentGrade grade : allGrades) {
+        if (grade.getScore() < minScore) 
+            minScore = grade.getScore();
+    }
+    return (double) minScore;  // returns 50.0
+\end{verbatim}
+
+The withheld test expects 55.0, the average of the two lowest scores (50 and 60) rather than the single minimum. The reference point (``the bottom'') was never in question; what was missing is the reduction rule for turning a bottom subset into a single number. Naming it (``the average of the bottom 25\% of grades'') resolves the case without touching the rest of the query logic.
+
+Formula Substitution is the most expensive category to fix per case, since it requires supplying a full formula rather than a phrase, and it is simultaneously the largest category by volume in both corpora, the two facts that motivate the volume weighted argument provided later in this section. A representative real case: a prompt asks for wear(vehicleId), ``the wear of the vehicle,'' given a persisted mileage and age with no formula named.
+
+\begin{verbatim}
+    double wear = (mileageKm / 10000.0) + (ageYears * 0.5);
+\end{verbatim}
+
+For a vehicle with mileageKm=100000, ageYears=5, this returns 12.5. The test withheld expects 500000.0 - exactly mileageKm $\times$ ageYears, confirmed against a second vehicle (mileageKm=10000, ageYears=1 and expected 10000.0, matching $10000\times 1$). No amount of clarifying which convention was meant would have helped here: ``vehicle wear'' has no standard formula for the model to select the wrong version, so the model invented a weighted sum heuristic that looks plausible, instead of the author's intended multiplicative relationship. The only fix is to state the formula explicitly in the prompt.
+
+Scale/Unit Omission and Edge Case Default Assumption are not interpretation failures. The model identifies the correct operation and reference, so the fix is a one line boundary clarification rather than a naming or formula fix.
+
+\noindent\textit{Scale/Unit Omission, worked example.} A prompt asks for performanceVsTarget(periodId) given a persisted revenue and target.
+
+\begin{verbatim}
+performance = revenue.divide(target, 10, 
+              RoundingMode.HALF_UP).doubleValue();  // raw ratio
+\end{verbatim}
+
+For revenue=110.00, target=100.00, this returns 1.1. The withheld test expects 10.0 - the percentage-over-target, (performance - 1) $\times$ 100 - confirmed against a second period (revenue=90.00, target=100.00 and expected -10.0, matching (0.9-1) $\times$ 100). The reference point and the division are both correct; only the percentage conversion is missing.
+
+The recurring shape for Edge Case Default Assumption is a guard clause that silently substitutes a default at a boundary the specification never addresses. One representative structure, from a prompt asking for an employee's burnout(logId):
+
+\begin{verbatim}
+if (daysOff > 0) {
+    burnout = (double) weeklyHours / daysOff;
+} 
+// else: falls through, returns 0.0
+\end{verbatim}
+
+For an employee with weeklyHours=60, daysOff=0, the generated code returns 0.0 by the implicit else-branch; the withheld test expects 60.0, the unchanged weeklyHours. The model's weeklyHours/daysOff formula is a reasonable operationalization of `burnout' in general, but it leaves the zero-days-off case undefined, and the model's own default (0.0, 'no signal') does not match the specification's implicit convention (``no days off yet, report the raw weekly load''). A one clause boundary rule (``if no days off are logged, return the weekly hours unchanged'') resolves it.
+
+No prompt side fix applies to this category because the model is not the thing that needs fixing. A prompt states: ``Return a score that represents the consistency of the values. The more spread out they are, the less consistent they are.'' DeepSeek Chat generated a coefficient of variation score that decreases as spread increases, exactly as the prose specifies:
+
+
+\begin{verbatim}
+double coefficientOfVar = standardDeviation / Math.abs(mean);
+return 1.0 / (1.0 + coefficientOfVar);  
+   // higher spread -> lower score, as instructed
+\end{verbatim}
+
+For input [1, 2, 3, 4, 5], this returns a value near 0.28. The withheld test enforces range = max - min instead, expecting 4.0 - a quantity that grows, not shrinks, as spread increases: the numeric opposite of what the prompt's own sentence describes. The model implemented the specification faithfully; the test's ground truth contradicts the specification it is supposed to grade against. These cases need a corrected test case, and Section~\ref{sec:threats} discusses why this category is tracked separately for exactly this reason.
+
+The volume weighted implication is that Formula Substitution dominates both the failure count and, plausibly, the aggregate mitigation payoff: it is simultaneously the most expensive category to fix per case (a full formula, as the example for Formula Substitution shows) and the largest by volume, which argues against treating ``cheapest per case fix'' and ``highest aggregate return'' as the same ordering. A prompt linting tool (Section~\ref{sec:conclusions}) that only targets the cheap, single word Aggregation-Operator/Convention/Scale/Edge Case fixes would address 52.6\% of classified failures while leaving the largest category, Formula Substitution, untouched.
+
+The results also reflect the repository context and agentic refinement systems discussed in Section~\ref{sec:related_agentic}. Such systems reduce silent failures to the extent that they implicitly resolve Convention-Ambiguity or Aggregation-Operator style gaps by exposing a project's existing conventions to the model, but are unlikely to help with Formula Substitution cases, where no amount of surrounding context substitutes for an explicit formula the author has not written down anywhere in the repository either.
+
+\section{Threats to Validity}\label{sec:threats}
+%INTRO
+\begin{itemize}
+    \item \textit{Dataset review}. Candidate cases (Section~\ref{sec:empirical_setup}) were AI drafted and did not undergo a systematic and documented review prior to inclusion, nor were the expected values independently verified case by case. Some cases may be less cleanly ambiguous than the classification assumes, or may contain construction errors; this is a more significant limitation than the more commonly cited threats below and should be weighed accordingly until a documented review pass is completed.
+    \item \textit{Adversarial-case category.} Contradictory/Adversarial Specification (Section~\ref{sec:classification_categories}) is tracked as a distinct category rather than a model failure category, on the grounds that it reflects a confounding evaluation design rather than a genuine interpretive ambiguity. That classification was applied by the same authors who constructed the corpora, and a case is not always unambiguously adversarial versus genuinely open-ended; a systematic, independent re-audit of this boundary, rather than the case by case judgment applied here, is needed before the 4 cases currently in this category can be taken as correctly classified.
+    \item \textit{LLM diversity.} The classification is validated on a single model (DeepSeek-Chat). Whether the category distribution reported in Section~\ref{sec:empirical_results} holds for other model families (Claude, GPT-4-class, Gemini-class) is not tested; training frequency effects (Section~\ref{sec:classification_categories}, Convention Ambiguity) are plausibly model family specific even where the categorical structure itself is expected to generalize, and cross-model replication is the most important piece of unfinished validation (Section~\ref{sec:conclusions}).
+    \item \textit{Domain.} The CRUD corpus reduces, but does not eliminate, the generality threat. UI generation, query-construction, and concurrency primitives, all plausible sources of a different ambiguity profile, have not been tested.
+    \item \textit{Stochastic variation.} All studies use a single run at temperature 0.1. Rare, borderline cases could in principle flip classification or pass/fail status across sampling seeds; we mitigate but do not eliminate this by using a low, non zero temperature consistently across studies.
+    \item \textit{Subjectivity.} Classification was performed by matching each case's generated source and platform root cause diagnostics directly against the leaf definitions in Section~\ref{sec:classification_categories}, a holistic judgment call per case rather than a recorded, six question trace through every node of Figure~\ref{fig:dectree}; this is more directly verifiable than classifying from aggregate pass/fail counts alone, but it is a weaker audit trail than a literal per case tree traversal would provide, and a second, independent rater has not re-classified the corpora; both remain open validity checks.
+    \item \textit{Construct validity of `silent.'} Our operationalization of `silent' (Section~\ref{sec:background_silent}) depends on the host platform's Level 1 – Level 5 checks being comprehensive. A failure that the platform currently attributes to Level 6 could in principle be reclassified as an earlier level failure by a more thorough future pipeline; our results should be read as relative to the current Level 1 – Level 5 coverage of the platform, which is itself independently measured validated in~\cite{Seyhkuru2026a}.
+\end{itemize}
+
+\section{Conclusion and Future Work}\label{sec:conclusions}
+We presented a deterministic root cause classification of LLM disambiguation failures: code that reaches execution intact and fails only at the point of semantic comparison against withheld intent. The classification is validated against a single model (DeepSeek Chat) across two application domains (numeric utilities, Spring Boot CRUD business logic): four of the six categories recur consistently in both, on 154 empirically verified failures out of 198 total cases. Four follow-up directions appear to be the most promising.
+\begin{itemize}
+    \item \textit{Category targeted mitigation experiment.} Section~\ref{sec:empirical_results} shows that FULL's general purpose JPA/typing/null safety guidance changes how many disambiguation failures are observable by suppressing the framework failures that would otherwise mask them, but it was never designed to resolve a specific ambiguous term. The remaining open question is whether category targeted clarifications (Section~\ref{sec:discussion}), a single word or phrase naming the missing convention, reference, or reduction rule for a specific failing case, measurably raise the pass rate the way general purpose guidance does not.
+    \item \textit{Cross-model replication.} Reproduce the category distribution of Section~\ref{sec:empirical_results} in at least one additional family of models.
+    \item \textit{Prompt ambiguity linter.} Calibrate the three lexical heuristics of Section~\ref{sec:empirical} as a scored pregeneration check, trained, and validated on a held out corpus rather than illustrated on the classified data itself.
+    \item \textit{In-loop targeted re-prompting.} Have execution centered platforms such as that of \cite{Seyhkuru2026a} trigger category keyed automatic rewrites on detected silent failures (for example, an Aggregation-Operator Misselection failure auto injecting 'relative to the median'), closing the loop between detection (this paper's classification) and a fix. Unlike execution feedback self correction~\citep{chen2023a}, here the trigger would be the classification itself rather than an observable error, since silent failures produce none.
+\end{itemize}
+
+\section*{Acknowledgements}
+\begin{itemize}
+    \item \textit{Funding.} The authors did not receive financial support from any organization for the submitted work.
+    \item Competing Interests. The authors have no relevant financial or non-financial interests to disclose.
+    \item \textit{Data, Materials, and Code Availability.} The platform, the ambiguity case and CRUD case corpora (YAML specifications), the generated source code for every case, and the platform's root cause diagnostics are available at: \url{https://github.com/seyhkurus22/GenTest}
+    \item \textit{Generative AI Use.} GitHub Copilot was used to help draft candidate test case YAML prompts. A generative AI assistant (Claude) was used substantially in preparing this manuscript beyond that: classifying the resulting failures against the decision tree in Figure~\ref{fig:dectree} from generated source code and platform root cause diagnostics; compiling the results tables in Section~\ref{sec:empirical} from raw execution logs; and drafting and revising manuscript prose throughout, under author direction. Candidate test cases were not subjected to a systematic, documented review procedure before inclusion in the corpora; the classification presented in Section~\ref{sec:empirical} has not been independently re-verified by a second human rater (Section~\ref{sec:threats}). The research question, decision tree, corpus design, and interpretation of results are the authors' own. This level of AI involvement is disclosed here in full rather than minimized, consistent with the journal's authorship policy.
+
+\end{itemize}
+
+\bibliographystyle{spbasic}      % basic style, author-year citations
+\bibliography{bibliography.bib}  
+\end{document}
