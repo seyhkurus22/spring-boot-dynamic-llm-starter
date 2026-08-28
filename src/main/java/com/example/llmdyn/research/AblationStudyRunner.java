@@ -68,7 +68,7 @@ public class AblationStudyRunner {
         Path outRoot = Path.of(cli.getOrDefault("outDir", "research-results"));
         double sleepSec = Double.parseDouble(cli.getOrDefault("sleepSec", "0.5"));
 
-        String promptProfile = cli.getOrDefault("promptProfile", "FULL");
+        String promptProfile = cli.getOrDefault("promptProfile", "ENHANCED");
         boolean includeProjectContext = Boolean.parseBoolean(cli.getOrDefault("includeProjectContext", "true"));
         String mode = cli.getOrDefault("mode", "explicit");
         boolean explicitMode = "explicit".equalsIgnoreCase(mode);

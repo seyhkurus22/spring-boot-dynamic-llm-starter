@@ -68,7 +68,7 @@ public class TestCaseExecutorService {
     }
 
     public TestCaseResult executeTestCase(String fileName) throws Exception {
-        return executeTestCase(fileName, PromptProfile.FULL, true);
+        return executeTestCase(fileName, PromptProfile.ENHANCED, true);
     }
 
     public TestCaseResult executeTestCase(String fileName,
@@ -123,7 +123,7 @@ public class TestCaseExecutorService {
     // leaving the outer transaction holding a reference to a factory that had just been torn
     // down, so it failed with "EntityManagerFactory is closed" the moment it was resumed.
     public TestCaseResult executeTestCase(TestCase testCase) {
-        return executeTestCase(testCase, PromptProfile.FULL, true);
+        return executeTestCase(testCase, PromptProfile.ENHANCED, true);
     }
 
     public TestCaseResult executeTestCase(TestCase testCase,

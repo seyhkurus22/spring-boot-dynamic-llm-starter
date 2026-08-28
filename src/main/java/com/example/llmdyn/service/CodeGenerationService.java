@@ -52,7 +52,7 @@ public class CodeGenerationService {
     }
 
     public String generateAndCompile(String fullClassName, String prompt, List<TestCase.TestScenario> testCases) throws Exception {
-        return generateAndCompile(fullClassName, prompt, testCases, PromptProfile.FULL, true);
+        return generateAndCompile(fullClassName, prompt, testCases, PromptProfile.ENHANCED, true);
     }
 
     public String generateAndCompile(String fullClassName,
@@ -79,7 +79,7 @@ public class CodeGenerationService {
                                      boolean includeProjectContext,
                                      String runLabel,
                                      Boolean includeJpaGuidelines) throws Exception {
-        PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.FULL : promptProfile;
+        PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
         boolean effectiveIncludeJpaGuidelines = Boolean.TRUE.equals(includeJpaGuidelines);
         String projectContext = includeProjectContext ? projectContextService.getOptimizedProjectContext() : "";
 
@@ -92,9 +92,9 @@ public class CodeGenerationService {
         }
         String methodContracts = buildMethodContracts(testCases);
 
-        String finalPrompt = effectiveProfile == PromptProfile.MINIMAL
-                ? buildMinimalPrompt(projectContext, prompt, fullClassName, methodNames, methodContracts)
-                : buildFullPrompt(projectContext, prompt, fullClassName, methodNames, methodContracts, effectiveIncludeJpaGuidelines, testCases);
+        String finalPrompt = effectiveProfile == PromptProfile.BASIC
+                ? buildBasicPrompt(projectContext, prompt, fullClassName, methodNames, methodContracts)
+                : buildEnhancedPrompt(projectContext, prompt, fullClassName, methodNames, methodContracts, effectiveIncludeJpaGuidelines, testCases);
 
         String llmResponse = llmServiceFactory.getService().call(finalPrompt);
         String extractedPayload = extractJavaCode(llmResponse);
@@ -125,10 +125,10 @@ public class CodeGenerationService {
     }
 
     // -------------------------------------------------------------------------
-    // FULL PROMPT
+    // ENHANCED PROMPT
     // -------------------------------------------------------------------------
 
-    private String buildFullPrompt(String projectContext,
+    private String buildEnhancedPrompt(String projectContext,
                                        String prompt,
                                        String fullClassName,
                                        String methodNames,
@@ -298,10 +298,10 @@ public class CodeGenerationService {
     }
 
     // -------------------------------------------------------------------------
-    // MINIMAL PROMPT
+    // BASIC PROMPT
     // -------------------------------------------------------------------------
 
-    private String buildMinimalPrompt(String projectContext,
+    private String buildBasicPrompt(String projectContext,
                                      String prompt,
                                      String fullClassName,
                                      String methodNames,
@@ -311,8 +311,8 @@ public class CodeGenerationService {
                 : "Project Context:\n" + projectContext + "\n\n";
 
         // Deliberately no RULE 1-7 style guardrails here (imports, JPA structure, typed
-        // signatures, null safety, HTTP status, exceptions, no-lambdas) — MINIMAL is the
-        // zero-rules baseline for the FULL-vs-MINIMAL ablation. Only the output-format
+        // signatures, null safety, HTTP status, exceptions, no-lambdas) — BASIC is the
+        // zero-rules baseline for the ENHANCED-vs-BASIC ablation. Only the output-format
         // scaffolding needed for the harness to parse/compile the response is kept below.
         return contextPrefix +
                 "Task:\n" + prompt + "\n\n" +
