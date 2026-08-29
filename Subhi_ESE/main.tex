@@ -120,7 +120,7 @@ Level & Error Code & Count & Percentage  \\
 
 \subsection{Scope: Definition of a ``Silent'' Error}\label{sec:background_silent}
 
-We define a failure as silent if the actual output does not match the expected value, exact equality for BigDecimal typed fields and within a 0.0001 tolerance for other numeric types, while every earlier pipeline level (generation, compilation, deployment, and execution) succeeds. Failures that never reach Level 6 (for example, a compilation error or an unhandled exception at Level 5) are excluded from the ambiguity corpora proper and are reported separately where they occur (Section~\ref{sec:empirical_results}). This scoping is what lets Section~\ref{sec:classification}'s classification assume, rather than re-derive, that every case it is asked to categorize is a genuine question on the root cause of misinterpretation and not an artifact of a build or runtime failure.
+We define a failure as silent if the actual output does not match the expected value, exact equality for BigDecimal typed fields, and within a 0.0001 tolerance for other numeric types, while every earlier pipeline level (generation, compilation, deployment, and execution) succeeds. Failures that never reach Level 6 (for example, a compilation error or an unhandled exception at Level 5) are excluded from the ambiguity corpora proper and are reported separately where they occur (Section~\ref{sec:empirical_results}). This scoping is what lets Section~\ref{sec:classification}'s classification assume, rather than re-derive, that every case it is asked to categorize is a genuine question on the root cause of misinterpretation and not an artifact of a build or runtime failure.
 
 An ambiguous interpretation choice is not guaranteed to surface at Level 5; in principle, it can cause a failure at an earlier pipeline level instead. A convention choice about numeric representation, for instance, could manifest as a compile time type mismatch (e.g., choosing a floating point type where the codebase's convention is a fixed point decimal type for currency) rather than a wrong runtime value. We do not classify such cases into the six categories, and the reason is definitional rather than incidental: an error surfaced at compile time is, by construction, not silent; the build fails, the developer sees a diagnostic, and something is known to need fixing, even without knowing it traces to an underlying convention choice. The six categories in this paper exist specifically to explain failures with no such signal. A consequence worth stating plainly: some of the framework/coordination cases excluded in Section~\ref{sec:empirical_results} (type mismatches, missing methods) may themselves trace back to an underlying ambiguous convention the model resolved differently than intended, but because those cases are not silent, they fall outside this paper's scope regardless of their root cause.
 
@@ -143,20 +143,20 @@ SpecFix~\citep{jia2025a} and Orchid share this paper's starting premise (that am
 
 \begin{table}[hb!]
 \caption{Corpus construction, measurement target, and classification properties across closely related work}
-\label{tab:compare}   
+\label{tab:compare}
 \begingroup
 \renewcommand*{\arraystretch}{1.3}
 \begin{tabular}{p{1.2cm} p{2.2cm} p{2.2cm} p{2cm} p{2cm} }
 \hline\noalign{\smallskip}
 Work & Corpus construction & What is measured & Domain & Deterministic, mutually exclusive?\\
 \noalign{\smallskip}\hline\noalign{\smallskip}
-SpecFix & Detects ambiguity in existing requirements via candidate program clustering & Whether a requirement induces multiple interpretations; rewrites it upstream & HumanEval+, MBPP+, LiveCodeBench & No: repair mechanism, not a post-hoc classification scheme \\ 
+SpecFix & Detects ambiguity in existing requirements via candidate program clustering & Whether a requirement induces multiple interpretations; rewrites it upstream & HumanEval+, MBPP+, LiveCodeBench & No: repair mechanism, not a post-hoc classification scheme \\
 
-Orchid & Mutates HumanEval+/ BigCodeBench into 4 linguistic ambiguity types & Aggregate performance degradation by linguistic ambiguity type & HumanEval+, BigCodeBench & No: four types describe prompt form, not guaranteed exclusive causes \\ 
+Orchid & Mutates HumanEval+/ BigCodeBench into 4 linguistic ambiguity types & Aggregate performance degradation by linguistic ambiguity type & HumanEval+, BigCodeBench & No: four types describe prompt form, not guaranteed exclusive causes \\
 
-Larbi et al. & Mutates HumanEval/MBPP into 3 flaw types (incomplete, ambiguous, contradictory) & Aggregate performance degradation by flaw type & HumanEval, MBPP & No: three broad types, not mutually exclusive\\ 
+Larbi et al. & Mutates HumanEval/MBPP into 3 flaw types (incomplete, ambiguous, contradictory) & Aggregate performance degradation by flaw type & HumanEval, MBPP & No: three broad types, not mutually exclusive\\
 
-Jahan \and Wang & Uses HumanEval as-is; model self reports its assumptions & Whether stated assumptions correlate with observed failures (17 cases) & HumanEval & No: no formal category scheme \\ 
+Jahan \and Wang & Uses HumanEval as-is; model self reports its assumptions & Whether stated assumptions correlate with observed failures (17 cases) & HumanEval & No: no formal category scheme \\
 
 Midolo et al. & Iterative, test driven refinement of existing prompts & Which prompt edits raise pass rate, across 10 general purpose guidelines & BigCodeBench, HumanEval+, MBPP+
 & No: ten guidelines derived inductively, no exclusivity guarantee\\
@@ -194,14 +194,14 @@ The six categories are not proposed from the first principles; they are the recu
 
 \begin{table}[hb]
 \caption{Ambiguity categories, grouped by what kind of cause they represent}
-\label{tab:categories}   
+\label{tab:categories}
 \begingroup
 \renewcommand*{\arraystretch}{1.3}
 \begin{tabular}{p{3cm} p{2.5cm} p{5cm}}
 \hline\noalign{\smallskip}
 Category & Kind & Resolved at \\
 \noalign{\smallskip}\hline\noalign{\smallskip}
-Formula Substitution & Interpretation & Q3: no standard definition exists \\ 
+Formula Substitution & Interpretation & Q3: no standard definition exists \\
 Convention Ambiguity & Interpretation & Q4: multiple standard conventions compete \\
 Aggregation-Operator Misselection & Interpretation & Q5: correct family, missing reference or reduction rule \\
 Scale / Unit Omission & Execution & Q2a: correct interpretation, missing conversion factor\\
@@ -233,19 +233,19 @@ The Aggregation-Operator Misselection deserves a specific note, since a prior ve
     \includegraphics[width=0.8\textwidth]{dectree.eps}
 \end{center}
     \caption{Deterministic decision tree for the six category classification. Each internal node is a yes/no question; the first matching category wins. Q5's two outcomes both report as Aggregation-Operator Misselection}
-    \label{fig:dectree}       
+    \label{fig:dectree}
 \end{figure}
 
 The tree in Figure~\ref{fig:dectree} guaranties mutual exclusivity by construction: no case can simultaneously satisfy the conditions of two categories, because each internal question has exactly one answer for a given case. As noted above, cases were classified by matching each RootCause description and its generated source directly against the leaf definitions the tree encodes, rather than by recording an explicit answer to every internal question for every case; Section~\ref{sec:threats} discusses what this means for the auditability of the classification. Five worked traversals illustrate the procedure the tree defines:
 \begin{itemize}
-    \item Prompt ``Return the entropy of the distribution'' 
+    \item Prompt ``Return the entropy of the distribution''
     \begin{itemize}
         \item Q1: not adversarial (the withheld test uses a different valid convention, not a contradiction of the prompt)
         \item Q2: no execution slip (the mismatch is which formula was intended, not a downstream bug)
         \item Q3: a standard term exists
         \item Q4: multiple conventions compete (log base 2 vs. natural log); hence Convention Ambiguity.
     \end{itemize}
-    \item Prompt ``Return the relative change'' 
+    \item Prompt ``Return the relative change''
     \begin{itemize}
         \item Q1–Q2 as above (no contradiction, no execution slip)
         \item Q3: there is a standard operation family
@@ -257,14 +257,14 @@ The tree in Figure~\ref{fig:dectree} guaranties mutual exclusivity by constructi
         \item Q1–Q4 as above
         \item Q5: the missing element is the reduction rule (``which combinator: max, RMS, sum?''); hence Aggregation-Operator Misselection.
     \end{itemize}
-    \item Prompt ``Return the intensity of the signal'' 
+    \item Prompt ``Return the intensity of the signal''
     \begin{itemize}
         \item Q1–Q2: no (no contradiction, no execution slip)
         \item Q3: there is no standard definition for `intensity'; hence Formula Subst.
     \end{itemize}
     \item A case where the model returns a raw ratio (1.1) instead of a percentage (10.0), the reference, and the division otherwise correct
     \begin{itemize}
-        \item Q1: not adversarial (the expected value is a plausible completion of the model's own computed ratio, not a contradiction) 
+        \item Q1: not adversarial (the expected value is a plausible completion of the model's own computed ratio, not a contradiction)
         \item Q2: this is an execution slip, not a wrong interpretation
         \item Q2a: the missing element is a unit conversion; hence Scale / Unit Omis.
     \end{itemize}
@@ -290,7 +290,7 @@ We conducted a single model study on the live deployment testing platform descri
     \item CRUD business logic corpus: 100 cases, each a single entity Spring Boot component with one deliberately under-specified business logic method, generated once under the platform's BASIC prompt profile and once under its ENHANCED profile (detailed below).
 \end{itemize}
 
-The two prompt profiles differ only in how much framework level guidance is injected before generation; the underlying business logic prompt, target class name, and required method signatures are identical between them. BASIC sends only the prompt, the target class name, and the required method signatures. ENHANCED additionally injects JPA mapping guidelines, HTTP status conventions, and null safety constraints before generation. Neither name should be read as an endpoint: ENHANCED is not the maximum guidance one could supply, nor is BASIC the minimum a prompt could omit (method signatures themselves could, in principle, be withheld too). The two names denote the platform's two fixed guidance configurations, not lower and upper bounds on prompt engineering effort in general.
+The two prompt profiles differ only in how much framework level guidance is injected before generation; the underlying business logic prompt, target class name, and required method signatures are identical between them. BASIC sends only the prompt, the target class name, and the required method signatures. ENHANCED also injects JPA mapping guidelines, HTTP status conventions, and null safety constraints prior to generation. Neither name should be read as an endpoint: ENHANCED is not the maximum guidance one could supply, nor is BASIC the minimum a prompt could omit (method signatures themselves could, in principle, be withheld too). The two names denote the platform's two fixed guidance configurations, not lower and upper bounds on prompt engineering effort, in general.
 
 Running the same 100 cases under both profiles turns what was previously an unmeasured methodological caveat into a direct comparison, reported in Section~\ref{sec:empirical_guidance}.
 
@@ -305,16 +305,16 @@ Table~\ref{tab:corpus_case} summarizes both corpora. Of 198 total cases, 39 pass
 
 \begin{table}[hb]
 \caption{Case disposition by corpus (DeepSeek Chat)}
-\label{tab:corpus_case}   
+\label{tab:corpus_case}
 \begingroup
 \renewcommand*{\arraystretch}{1.3}
 \begin{tabular}{p{4.7cm} p{2cm} p{2cm} p{1.4cm}}
 \hline\noalign{\smallskip}
  & Ambiguity (N=98) & CRUD (N=100) & Combined \\
 \noalign{\smallskip}\hline\noalign{\smallskip}
-Passed & 11 & 28 & 39 \\ 
-Framework/coordination (excluded) & 0 & 5 & 5 \\ 
-Classified (6 categories) & 87 & 67 & 154 \\ 
+Passed & 11 & 28 & 39 \\
+Framework/coordination (excluded) & 0 & 5 & 5 \\
+Classified (6 categories) & 87 & 67 & 154 \\
 \noalign{\smallskip}\hline
 \end{tabular}
 \endgroup
@@ -331,19 +331,19 @@ Calibrating these as a precision/recall scored linter against a held out corpus,
 
 \begin{table}[hb]
 \caption{Category distribution across both corpora (DeepSeek Chat)}
-\label{tab:corpus_cat}   
+\label{tab:corpus_cat}
 \begingroup
 \renewcommand*{\arraystretch}{1.3}
 \begin{tabular}{p{4.4cm} p{1.4cm} p{1cm} p{1.4cm} p{1.5cm}}
 \hline\noalign{\smallskip}
 Category & Ambiguity & CRUD & Combined & \% of 154 \\
 \noalign{\smallskip}\hline\noalign{\smallskip}
-Formula Substitution & 37 & 32 & 69 & 44.8\% \\ 
-Aggregation-Op. Misselection & 21 & 16 & 37 & 24.0\% \\ 
-Convention Ambiguity & 25 & 8 & 33 & 21.4\% \\ 
-Edge Case Default Assumption & 0 & 9 & 9 & 5.8\% \\ 
-Contradictory / Adversarial Spec. & 4 & 0 & 4 & 2.6\% \\ 
-Scale / Unit Omission & 0 & 2 & 2 & 1.3\% \\ 
+Formula Substitution & 37 & 32 & 69 & 44.8\% \\
+Aggregation-Op. Misselection & 21 & 16 & 37 & 24.0\% \\
+Convention Ambiguity & 25 & 8 & 33 & 21.4\% \\
+Edge Case Default Assumption & 0 & 9 & 9 & 5.8\% \\
+Contradictory / Adversarial Spec. & 4 & 0 & 4 & 2.6\% \\
+Scale / Unit Omission & 0 & 2 & 2 & 1.3\% \\
 \noalign{\smallskip}\hline
 \end{tabular}
 \endgroup
@@ -353,7 +353,7 @@ Scale / Unit Omission & 0 & 2 & 2 & 1.3\% \\
 \begin{figure}[ht!]
     \includegraphics[width=0.9\textwidth]{catdistro.eps}
     \caption{Category distribution recurs across both domains. Formula Substitution dominates in both; Contradictory/Adversarial Specification and Scale/Unit Omission are each concentrated in one domain rather than absent from the other}
-    \label{fig:catdistro}       
+    \label{fig:catdistro}
 \end{figure}
 
 \end{center}
@@ -364,14 +364,14 @@ Table~\ref{tab:corpus_guide} compares the same 100 CRUD cases run under the plat
 
 \begin{table}[hb!]
 \caption{Same 100 CRUD cases ENHANCED vs. BASIC prompt profile}
-\label{tab:corpus_guide}   
+\label{tab:corpus_guide}
 \begingroup
 \renewcommand*{\arraystretch}{1.3}
 \begin{tabular}{p{6.2cm} p{2.2cm} p{2.2cm}}
 \hline\noalign{\smallskip}
  & ENHANCED & BASIC \\
 \noalign{\smallskip}\hline\noalign{\smallskip}
-Passed & 28 & 5 \\ 
+Passed & 28 & 5 \\
 Framework/coordination (excluded) & 5 & 73 \\
 Formula Substitution & 32 & 4 \\
 Aggregation-Op. Misselection & 16 & 8 \\
@@ -387,25 +387,25 @@ Classified (6 categories) total & 67 & 22 \\
 This is exactly the methodological justification for using ENHANCED as this paper's primary corpus: JPA and typing guidance do not appear to suppress disambiguation failures; it suppresses the framework noise that would otherwise prevent disambiguation failures from being observed at all. A study run entirely under BASIC would undercount the phenomenon that this paper studies, not because the phenomenon is rarer, but because 73\% of cases would never survive long enough to exhibit it. We note two things this comparison does not establish: first, it does not measure whether ENHANCED's guidance changes which disambiguation category a given case falls into (the category mix is broadly similar between the two columns, but the BASIC sample is too small and too confounded by survivorship to test this claim rigorously); second, it is not the category targeted mitigation experiment named in Section~\ref{sec:conclusions}: ENHANCED's guidance is general purpose (JPA/HTTP/null-safety) and was never designed to resolve a specific ambiguous term the way a targeted clarification (``use the median,'' ``Shannon entropy with natural log'') would.
 
 \subsection{Cross-Domain Consistency}\label{sec:empirical_consistency}
-Most of the six categories recur in both corpora (Figure~\ref{fig:catdistro}), despite the fact that the CRUD corpus being authored independently, on a different application domain, with a different surface vocabulary (business metrics, rather than statistical quantities). The categories that appear concentrated in one domain are explainable rather than anomalous: Contradictory/Adversarial Specification reflects how the two corpora were authored, not a property of the domains themselves, and Scale/Unit Omission is plausible because CRUD business metrics (percentages, currency) invite unit conversions in a way abstract statistical quantities do not. We read the consistently recurring categories as evidence that the classification tracks a property of missing or misapplied information rather than a property specific to statistical or numeric vocabulary; we did not observe a seventh failure shape in either corpus that the decision tree could not accommodate.
+Most of the six categories repeat in both corpora (Figure~\ref{fig:catdistro}), despite the fact that the CRUD corpus being authored independently, in a different application domain, with a different surface vocabulary (business metrics, rather than statistical quantities). The categories that appear concentrated in one domain are explainable rather than anomalous: Contradictory/Adversarial Specification reflects how the two corpora were authored, not a property of the domains themselves, and Scale/Unit Omission is plausible because CRUD business metrics (percentages, currency) invite unit conversions in a way abstract statistical quantities do not. We read the consistently recurring categories as evidence that the classification tracks a property of missing or misapplied information rather than a property specific to statistical or numeric vocabulary; we did not observe a seventh failure shape in either corpus that the decision tree could not accommodate.
 
 \section{Discussion}\label{sec:discussion}
 The classification of Section~\ref{sec:classification} and the distribution of Section~\ref{sec:empirical_results} describe \emph{where} silent failures occur; this section asks what they imply for \emph{mitigation}. We organize the six categories not by frequency but by fix profile, that is, by what has to be added to the prompt to remove the ambiguity: a single word or short phrase naming a convention or reduction rule, a full formula, or a one line boundary clarification. Each profile is illustrated with a real case drawn from the corpora, reproduced with the generated code, the value it returns, and the value the withheld test expects, so that the gap being closed is concrete rather than asserted. The categories group naturally into three profiles, plus one residual category (Contradictory/Adversarial Specification) whose failures are in the test rather than the model and admit no prompt side fix. We then combine per case fix cost with category volume and argue that the cheapest fixes and the highest aggregate payoff are not the same ordering, which bears directly on how a prompt linting tool (Section~\ref{sec:conclusions}) should be prioritized, and on what repository context and agentic refinement systems (Section~\ref{sec:related_agentic}) can and cannot be expected to absorb.
 
 Convention Ambiguity and Aggregation - Operator Misselection categories share a fix profile: the operation family the model chose is already correct, so the missing piece is a single word or short phrase naming a convention, reference point, or reduction rule. The following two real cases generated by DeepSeek Chat illustrate the pattern.
 
-\noindent\textit{Convention Ambiguity, worked example.} The prompt ``Return the entropy of the sequence, measuring how disordered or unpredictable the distribution of values is\ldots'' never names a logarithm base. 
+\noindent\textit{Convention Ambiguity, worked example.} The prompt ``Return the entropy of the sequence, measuring how disordered or unpredictable the distribution of values is\ldots'' never names a logarithm base.
 \begin{verbatim}
-    entropy -= probability * (Math.log(probability) 
+    entropy -= probability * (Math.log(probability)
                               / Math.log(2));  // log base 2
 \end{verbatim}
 For input [1, 1, 2, 2, 3, 3], this returns 1.585; the withheld test expects 1.099, computed with the natural logarithm (Math.log(probability) alone). Both are correct entropy formulas; the model's choice and the test's convention simply differ. The fix costs one clause: appending ``\ldots using the natural logarithm'' to the prompt removes the ambiguity entirely, without changing the rest of the method
 
-\noindent\textit{Aggregation-Operator Misselection, worked example.} A CRUD prompt asks for bottomEnd(), ``the typical value of the bottom end of all grades,'' over eight persisted scores (50, 60, 70, 80, 90, 100, 100, 100). 
+\noindent\textit{Aggregation-Operator Misselection, worked example.} A CRUD prompt asks for bottomEnd(), ``the typical value of the bottom end of all grades,'' over eight persisted scores (50, 60, 70, 80, 90, 100, 100, 100).
 \begin{verbatim}
     int minScore = Integer.MAX_VALUE;
     for (StudentGrade grade : allGrades) {
-        if (grade.getScore() < minScore) 
+        if (grade.getScore() < minScore)
             minScore = grade.getScore();
     }
     return (double) minScore;  // returns 50.0
@@ -426,7 +426,7 @@ Scale/Unit Omission and Edge Case Default Assumption are not interpretation fail
 \noindent\textit{Scale/Unit Omission, worked example.} A prompt asks for performanceVsTarget(periodId) given a persisted revenue and target.
 
 \begin{verbatim}
-performance = revenue.divide(target, 10, 
+performance = revenue.divide(target, 10,
               RoundingMode.HALF_UP).doubleValue();  // raw ratio
 \end{verbatim}
 
@@ -437,7 +437,7 @@ The recurring shape for Edge Case Default Assumption is a guard clause that sile
 \begin{verbatim}
 if (daysOff > 0) {
     burnout = (double) weeklyHours / daysOff;
-} 
+}
 // else: falls through, returns 0.0
 \end{verbatim}
 
@@ -448,7 +448,7 @@ No prompt side fix applies to this category because the model is not the thing t
 
 \begin{verbatim}
 double coefficientOfVar = standardDeviation / Math.abs(mean);
-return 1.0 / (1.0 + coefficientOfVar);  
+return 1.0 / (1.0 + coefficientOfVar);
    // higher spread -> lower score, as instructed
 \end{verbatim}
 
@@ -484,7 +484,7 @@ We presented a deterministic root cause classification of LLM disambiguation fai
     \item \textit{Funding.} The authors did not receive financial support from any organization for the submitted work.
     \item Competing Interests. The authors have no relevant financial or non-financial interests to disclose.
     \item \textit{Data, Materials, and Code Availability.} The platform, the ambiguity case and CRUD case corpora (YAML specifications), the generated source code for every case, and the platform's root cause diagnostics are available at: \url{https://github.com/seyhkurus22/GenTest}
-    \item \textit{Generative AI Use.} GitHub Copilot was used to help draft candidate test case YAML prompts. A generative AI assistant (Claude) was used substantially in preparing this manuscript beyond that: classifying the resulting failures against the decision tree in Figure~\ref{fig:dectree} from generated source code and platform root cause diagnostics; compiling the results tables in Section~\ref{sec:empirical} from raw execution logs; and drafting and revising manuscript prose throughout, under author direction. Candidate test cases were not subjected to a systematic, documented review procedure before inclusion in the corpora; the classification presented in Section~\ref{sec:empirical} has not been independently re-verified by a second human rater (Section~\ref{sec:threats}). The research question, decision tree, corpus design, and interpretation of results are the authors' own. This level of AI involvement is disclosed here in full rather than minimized, consistent with the journal's authorship policy.
+    \item \textit{Generative AI Use.} GitHub Copilot was used to help draft candidate test case YAML prompts. A generative AI assistant (Claude) was used substantially in preparing this manuscript beyond that: classifying the resulting failures against the decision tree in Figure~\ref{fig:dectree} from generated source code and platform root cause diagnostics; compiling the results tables in Section~\ref{sec:empirical} from raw execution logs; and writing and revising manuscript prose throughout, under author direction. Candidate test cases were not subjected to a systematic and documented review procedure prior to inclusion in the corpora; the classification presented in Section~\ref{sec:empirical} has not been independently verified by a second human assessor (Section~\ref{sec:threats}). The research question, decision tree, corpus design, and interpretation of results are the authors' own. This level of AI involvement is disclosed here in full rather than minimized, consistent with the journal's authorship policy.
 
 \end{itemize}
 
