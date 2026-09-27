@@ -64,6 +64,11 @@ testcases:
     drop-all-before-run-all: true
     clear-before-each-case: true
 
+# Optional pre-generation step: detect ambiguity in the prompt and, if found, have the LLM rewrite it
+# using the test cases. Override per run with ?refinePrompt=true|false on /api/test-runner/run-all.
+prompt-refinement:
+  enabled: false
+
 analysis:
   enabled: true
   max-source-chars: 4000

@@ -59,6 +59,14 @@ public class TestRunner {
                                            boolean includeProjectContext,
                                            String group,
                                            Boolean includeJpaGuidelines) {
+        return runAllTests(promptProfile, includeProjectContext, group, includeJpaGuidelines, null);
+    }
+
+    public Map<String, Object> runAllTests(PromptProfile promptProfile,
+                                           boolean includeProjectContext,
+                                           String group,
+                                           Boolean includeJpaGuidelines,
+                                           Boolean refinePrompt) {
         try {
             PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
             String selectedGroup = normalizeGroup(group);
@@ -110,7 +118,8 @@ public class TestRunner {
                                     testFile,
                                     effectiveProfile,
                                     includeProjectContext,
-                                    includeJpaGuidelines
+                                    includeJpaGuidelines,
+                                    refinePrompt
                             );
 
 
@@ -178,6 +187,9 @@ public class TestRunner {
                     resultMap.put("scenarioResults", result.getScenarioResults() != null ? result.getScenarioResults() : List.of());
                     resultMap.put("firstFailure", firstFailure);
                     resultMap.put("group", selectedGroupValue);
+                    if (result.getPromptRefinement() != null) {
+                        resultMap.put("promptRefinement", result.getPromptRefinement());
+                    }
                     results.add(resultMap);
 
                 } catch (Throwable e) {
@@ -218,7 +230,8 @@ public class TestRunner {
                     "promptProfile", effectiveProfile.name(),
                     "includeProjectContext", includeProjectContext,
                     "group", selectedGroupValue,
-                    "includeJpaGuidelines", includeJpaGuidelines == null ? "default" : includeJpaGuidelines
+                    "includeJpaGuidelines", includeJpaGuidelines == null ? "default" : includeJpaGuidelines,
+                    "refinePrompt", refinePrompt == null ? "default" : refinePrompt
             ));
             response.put("selectedGroup", selectedGroupValue);
             response.put("resolvedTestCasesDir", resolvedTestDir.toString());

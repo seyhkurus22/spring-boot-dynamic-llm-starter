@@ -26,6 +26,7 @@ public class TestCaseExecutorService {
     private final DynamicTestExecutionService testExecutionService;
     private final CodeGenerationService codeGenerationService;
     private final FailureAnalysisService failureAnalysisService;
+    private final PromptRefinementService promptRefinementService;
     private final EntityManager entityManager;
     private final Path testCasesDir;
     private final DatabaseCleanupService databaseCleanupService;
@@ -36,6 +37,7 @@ public class TestCaseExecutorService {
     public TestCaseExecutorService(DynamicTestExecutionService testExecutionService,
                                    CodeGenerationService codeGenerationService,
                                    FailureAnalysisService failureAnalysisService,
+                                   PromptRefinementService promptRefinementService,
                                    EntityManager entityManager,
                                    DatabaseCleanupService databaseCleanupService,
                                    @Value("${testcases.dir:src/main/resources/test-cases}") String testCasesDir,
@@ -43,6 +45,7 @@ public class TestCaseExecutorService {
         this.testExecutionService = testExecutionService;
         this.codeGenerationService = codeGenerationService;
         this.failureAnalysisService = failureAnalysisService;
+        this.promptRefinementService = promptRefinementService;
         this.entityManager = entityManager;
         this.databaseCleanupService = databaseCleanupService;
         this.testCasesDir = Path.of(testCasesDir);
@@ -89,6 +92,14 @@ public class TestCaseExecutorService {
                                           PromptProfile promptProfile,
                                           boolean includeProjectContext,
                                           Boolean includeJpaGuidelines) throws Exception {
+        return executeTestCase(testCasePath, promptProfile, includeProjectContext, includeJpaGuidelines, null);
+    }
+
+    public TestCaseResult executeTestCase(Path testCasePath,
+                                          PromptProfile promptProfile,
+                                          boolean includeProjectContext,
+                                          Boolean includeJpaGuidelines,
+                                          Boolean refinePrompt) throws Exception {
 
         // Optional per-test isolation. Batch run-all can disable this and reset once before starting.
         if (clearBeforeEachTestCase) {
@@ -109,7 +120,7 @@ public class TestCaseExecutorService {
                     ? includeJpaGuidelines                              // Override for testing
                     : testCase.getIncludeJpaGuidelines();               // Use YAML default
 
-            return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, effectiveIncludeJpaGuidelines);
+            return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, effectiveIncludeJpaGuidelines, refinePrompt);
         }
     }
 
@@ -144,15 +155,37 @@ public class TestCaseExecutorService {
                                           boolean includeProjectContext,
                                           String runLabel,
                                           Boolean includeJpaGuidelines) {
+        return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, includeJpaGuidelines, null);
+    }
+
+    public TestCaseResult executeTestCase(TestCase testCase,
+                                          PromptProfile promptProfile,
+                                          boolean includeProjectContext,
+                                          String runLabel,
+                                          Boolean includeJpaGuidelines,
+                                          Boolean refinePrompt) {
         TestCaseResult result = new TestCaseResult(testCase.getFullClassName(), testCase.getPrompt());
         String generatedSourceSnapshot = null;
         codeGenerationService.clearLastGeneratedSource();
+
+        // Optional ambiguity check + prompt rewrite. Off unless requested per run or enabled in config,
+        // so before/after comparisons only differ by this one step.
+        String effectivePrompt = testCase.getPrompt();
+        if (promptRefinementService.isEnabled(refinePrompt)) {
+            PromptRefinementService.PromptRefinementResult refinement =
+                    promptRefinementService.refineIfAmbiguous(testCase.getPrompt(), testCase.getTests());
+            result.setPromptRefinement(refinement);
+            effectivePrompt = refinement.effectivePrompt();
+            System.out.println("Prompt refinement: ambiguous=" + refinement.isAmbiguous()
+                    + ", refined=" + refinement.isRefined()
+                    + (refinement.getError() != null ? ", error=" + refinement.getError() : ""));
+        }
 
         try {
 
             String compilationResult = codeGenerationService.generateAndCompile(
                     testCase.getFullClassName(),
-                    testCase.getPrompt(),
+                    effectivePrompt,
                     testCase.getTests(),
                     promptProfile,
                     includeProjectContext,
@@ -169,7 +202,7 @@ public class TestCaseExecutorService {
                 );
                 String llmNotes = failureAnalysisService.analyzeFailure(
                         "compilation",
-                        testCase.getPrompt(),
+                        effectivePrompt,
                         testCase.getFullClassName(),
                         generatedSourceSnapshot,
                         "Compilation failed: " + compilationResult,
@@ -219,7 +252,7 @@ public class TestCaseExecutorService {
                         String assertionContext = buildAssertionMismatchMessage(scenario, args, testResult);
                         String llmNotes = failureAnalysisService.analyzeFailure(
                                 "execution",
-                                testCase.getPrompt(),
+                                effectivePrompt,
                                 testCase.getFullClassName(),
                                 generatedSourceSnapshot,
                                 assertionContext,
@@ -245,7 +278,7 @@ public class TestCaseExecutorService {
                     FailureDetail failureDetail = ErrorClassifier.classify("execution", analysisThrowable, failureMessage);
                     String llmNotes = failureAnalysisService.analyzeFailure(
                             "execution",
-                            testCase.getPrompt(),
+                            effectivePrompt,
                             testCase.getFullClassName(),
                             generatedSourceSnapshot,
                             failureMessage,
@@ -274,7 +307,7 @@ public class TestCaseExecutorService {
             String errorMessage = prefix + e.getMessage();
             String llmNotes = failureAnalysisService.analyzeFailure(
                     stage,
-                    testCase.getPrompt(),
+                    effectivePrompt,
                     testCase.getFullClassName(),
                     generatedSourceSnapshot,
                     errorMessage,
@@ -377,6 +410,7 @@ public class TestCaseExecutorService {
         private final String prompt;
         private final List<ScenarioResult> scenarioResults = new ArrayList<>();
         private FailureDetail firstFailure;
+        private PromptRefinementService.PromptRefinementResult promptRefinement;
         private int passed = 0;
         private int failed = 0;
 
@@ -433,6 +467,8 @@ public class TestCaseExecutorService {
 
         public String getClassName() { return className; }
         public String getPrompt() { return prompt; }
+        public PromptRefinementService.PromptRefinementResult getPromptRefinement() { return promptRefinement; }
+        public void setPromptRefinement(PromptRefinementService.PromptRefinementResult promptRefinement) { this.promptRefinement = promptRefinement; }
         public List<ScenarioResult> getScenarioResults() { return scenarioResults; }
         public int getPassed() { return passed; }
         public int getFailed() { return failed; }
