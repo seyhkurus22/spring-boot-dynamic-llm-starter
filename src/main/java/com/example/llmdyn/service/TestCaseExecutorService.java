@@ -100,6 +100,20 @@ public class TestCaseExecutorService {
                                           boolean includeProjectContext,
                                           Boolean includeJpaGuidelines,
                                           Boolean refinePrompt) throws Exception {
+        return executeTestCase(testCasePath, promptProfile, includeProjectContext, includeJpaGuidelines, refinePrompt, false);
+    }
+
+    /**
+     * @param skipIfNotRefined when true, generation is skipped unless the refinement step actually produced a
+     *                         rewritten prompt (used by the refine-on-failure retry, so an unrefined retry
+     *                         cannot pass by chance and be credited to refinement).
+     */
+    public TestCaseResult executeTestCase(Path testCasePath,
+                                          PromptProfile promptProfile,
+                                          boolean includeProjectContext,
+                                          Boolean includeJpaGuidelines,
+                                          Boolean refinePrompt,
+                                          boolean skipIfNotRefined) throws Exception {
 
         // Optional per-test isolation. Batch run-all can disable this and reset once before starting.
         if (clearBeforeEachTestCase) {
@@ -120,7 +134,8 @@ public class TestCaseExecutorService {
                     ? includeJpaGuidelines                              // Override for testing
                     : testCase.getIncludeJpaGuidelines();               // Use YAML default
 
-            return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, effectiveIncludeJpaGuidelines, refinePrompt);
+            return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, effectiveIncludeJpaGuidelines,
+                    refinePrompt, skipIfNotRefined);
         }
     }
 
@@ -164,6 +179,17 @@ public class TestCaseExecutorService {
                                           String runLabel,
                                           Boolean includeJpaGuidelines,
                                           Boolean refinePrompt) {
+        return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, includeJpaGuidelines,
+                refinePrompt, false);
+    }
+
+    public TestCaseResult executeTestCase(TestCase testCase,
+                                          PromptProfile promptProfile,
+                                          boolean includeProjectContext,
+                                          String runLabel,
+                                          Boolean includeJpaGuidelines,
+                                          Boolean refinePrompt,
+                                          boolean skipIfNotRefined) {
         TestCaseResult result = new TestCaseResult(testCase.getFullClassName(), testCase.getPrompt());
         String generatedSourceSnapshot = null;
         codeGenerationService.clearLastGeneratedSource();
@@ -176,9 +202,11 @@ public class TestCaseExecutorService {
                     promptRefinementService.refineIfAmbiguous(testCase.getPrompt(), testCase.getTests());
             result.setPromptRefinement(refinement);
             effectivePrompt = refinement.effectivePrompt();
-            System.out.println("Prompt refinement: ambiguous=" + refinement.isAmbiguous()
-                    + ", refined=" + refinement.isRefined()
-                    + (refinement.getError() != null ? ", error=" + refinement.getError() : ""));
+            System.out.println(refinement.toConsoleReport(testCase.getFullClassName()));
+            if (skipIfNotRefined && !refinement.isRefined()) {
+                System.out.println("Prompt was not refined; skipping regeneration.");
+                return result;
+            }
         }
 
         try {

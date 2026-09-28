@@ -23,12 +23,14 @@ public class TestRunnerController {
             @RequestParam(name = "includeProjectContext", required = false) Boolean includeProjectContext,
             @RequestParam(name = "group", required = false) String group,
             @RequestParam(name = "includeJpaGuidelines", required = false) Boolean includeJpaGuidelines,
-            @RequestParam(name = "refinePrompt", required = false) Boolean refinePrompt
+            @RequestParam(name = "refinePrompt", required = false) Boolean refinePrompt,
+            @RequestParam(name = "refineOnFailure", required = false, defaultValue = "false") boolean refineOnFailure
     ) {
         PromptProfile promptProfile = PromptProfile.from(promptProfileRaw);
         boolean effectiveIncludeProjectContext = includeProjectContext == null || includeProjectContext;
         return ResponseEntity.ok(
-                testRunner.runAllTests(promptProfile, effectiveIncludeProjectContext, group, includeJpaGuidelines, refinePrompt)
+                testRunner.runAllTests(promptProfile, effectiveIncludeProjectContext, group, includeJpaGuidelines, refinePrompt,
+                        refineOnFailure)
         );
     }
 }

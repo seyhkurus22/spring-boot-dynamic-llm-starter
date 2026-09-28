@@ -1,5 +1,6 @@
 package com.example.llmdyn.service;
 
+import com.example.llmdyn.model.AmbiguityCategory;
 import com.example.llmdyn.model.ErrorCode;
 import com.example.llmdyn.model.FailureDetail;
 import com.example.llmdyn.model.FailureLevel;
@@ -67,6 +68,21 @@ public class TestRunner {
                                            String group,
                                            Boolean includeJpaGuidelines,
                                            Boolean refinePrompt) {
+        return runAllTests(promptProfile, includeProjectContext, group, includeJpaGuidelines, refinePrompt, false);
+    }
+
+    /**
+     * @param refineOnFailure when true, each test first runs with the original prompt (refinePrompt is ignored);
+     *                        only a failing test goes through the refinement step, and it is regenerated and
+     *                        re-tested only if the prompt was actually refined. Table 2 and the totals always
+     *                        describe the first (unrefined) attempt.
+     */
+    public Map<String, Object> runAllTests(PromptProfile promptProfile,
+                                           boolean includeProjectContext,
+                                           String group,
+                                           Boolean includeJpaGuidelines,
+                                           Boolean refinePrompt,
+                                           boolean refineOnFailure) {
         try {
             PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
             String selectedGroup = normalizeGroup(group);
@@ -78,6 +94,8 @@ public class TestRunner {
             System.out.println("╚════════════════════════════════════════════════════╝\n");
             System.out.println("Prompt profile: " + effectiveProfile + ", includeProjectContext=" + includeProjectContext);
             System.out.println("Include JPA guidelines: " + (includeJpaGuidelines == null ? "default" : includeJpaGuidelines));
+            System.out.println("Prompt refinement: " + (refineOnFailure ? "on failure only (retry with refined prompt)"
+                    : refinePrompt == null ? "default" : refinePrompt));
             System.out.println("Selected test group: " + selectedGroupValue + ", directory=" + resolvedTestDir);
 
             // One-time reset at the beginning of batch execution.
@@ -104,6 +122,9 @@ public class TestRunner {
             Map<FailureLevel, Integer> firstFailureCounts = initializeFailureCounts();
             Map<ErrorCode, Integer> firstFailureErrorCodeCounts = initializeErrorCodeCounts();
             int firstFailureDenominator = 0;
+            List<RefinementRow> refinements = new ArrayList<>();
+            List<RetryRow> retries = new ArrayList<>();
+            int passedFirstTime = 0;
 
             for (Path testFile : testFiles) {
                 String fileName = toRelativePath(resolvedTestDir, testFile);
@@ -119,7 +140,7 @@ public class TestRunner {
                                     effectiveProfile,
                                     includeProjectContext,
                                     includeJpaGuidelines,
-                                    refinePrompt
+                                    refineOnFailure ? Boolean.FALSE : refinePrompt
                             );
 
 
@@ -189,8 +210,18 @@ public class TestRunner {
                     resultMap.put("group", selectedGroupValue);
                     if (result.getPromptRefinement() != null) {
                         resultMap.put("promptRefinement", result.getPromptRefinement());
+                        refinements.add(new RefinementRow(fileName, result.getPromptRefinement(), passed, failed));
                     }
                     results.add(resultMap);
+
+                    if (refineOnFailure) {
+                        if (failed == 0) {
+                            passedFirstTime++;
+                        } else {
+                            retries.add(retryWithRefinement(testFile, fileName, effectiveProfile, includeProjectContext,
+                                    includeJpaGuidelines, passed, failed));
+                        }
+                    }
 
                 } catch (Throwable e) {
                     // Throwable, not just Exception: TestCaseExecutorService.executeTestCase()
@@ -224,6 +255,25 @@ public class TestRunner {
             printFinalReport(results, totalPassed, totalFailed);
             printTable2(table2);
             printErrorCodeDistribution(firstFailureErrorCodeDistribution);
+            if (refineOnFailure) {
+                printRetryTable(retries, passedFirstTime);
+                List<PromptRefinementService.PromptRefinementResult> retryRefinements = new ArrayList<>();
+                for (RetryRow row : retries) {
+                    if (row.refinement() != null) {
+                        retryRefinements.add(row.refinement());
+                    }
+                }
+                if (!retryRefinements.isEmpty()) {
+                    printAmbiguitySummary(buildAmbiguitySummary(retryRefinements));
+                }
+            } else if (!refinements.isEmpty()) {
+                printRefinementTable(refinements);
+                List<PromptRefinementService.PromptRefinementResult> refinementResults = new ArrayList<>();
+                for (RefinementRow row : refinements) {
+                    refinementResults.add(row.refinement());
+                }
+                printAmbiguitySummary(buildAmbiguitySummary(refinementResults));
+            }
 
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("generationOptions", Map.of(
@@ -231,7 +281,8 @@ public class TestRunner {
                     "includeProjectContext", includeProjectContext,
                     "group", selectedGroupValue,
                     "includeJpaGuidelines", includeJpaGuidelines == null ? "default" : includeJpaGuidelines,
-                    "refinePrompt", refinePrompt == null ? "default" : refinePrompt
+                    "refinePrompt", refinePrompt == null ? "default" : refinePrompt,
+                    "refineOnFailure", refineOnFailure
             ));
             response.put("selectedGroup", selectedGroupValue);
             response.put("resolvedTestCasesDir", resolvedTestDir.toString());
@@ -412,6 +463,335 @@ public class TestRunner {
             double percentage = ((Number) row.getOrDefault("percentage", 0.0)).doubleValue();
             System.out.printf("%-34s %-24s %8d %9.2f%%%n", errorCode, category, frequency, percentage);
         }
+    }
+
+    /**
+     * Counts, over every prompt that went through the refinement step, how many were flagged ambiguous,
+     * how many were rewritten, and how often each ambiguity category was reported. A prompt can carry
+     * several categories, so the category percentages can add up to more than 100%.
+     */
+    private Map<String, Object> buildAmbiguitySummary(Collection<PromptRefinementService.PromptRefinementResult> refinements) {
+        int checked = refinements.size();
+        int ambiguous = 0;
+        int refined = 0;
+        int errors = 0;
+        Map<AmbiguityCategory, Integer> counts = new EnumMap<>(AmbiguityCategory.class);
+        for (AmbiguityCategory category : AmbiguityCategory.values()) {
+            counts.put(category, 0);
+        }
+        for (PromptRefinementService.PromptRefinementResult r : refinements) {
+            if (r.isAmbiguous()) {
+                ambiguous++;
+            }
+            if (r.isRefined()) {
+                refined++;
+            }
+            if (r.getError() != null) {
+                errors++;
+            }
+            for (AmbiguityCategory category : r.getCategories()) {
+                counts.merge(category, 1, Integer::sum);
+            }
+        }
+
+        int totalIssues = 0;
+        for (int count : counts.values()) {
+            totalIssues += count;
+        }
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (AmbiguityCategory category : AmbiguityCategory.values()) {
+            int frequency = counts.get(category);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("number", category.getNumber());
+            row.put("category", category.name());
+            row.put("label", category.getLabel());
+            row.put("frequency", frequency);
+            row.put("percentageOfChecked", percent(frequency, checked));
+            row.put("percentageOfAmbiguous", percent(frequency, ambiguous));
+            row.put("percentageOfIssues", percent(frequency, totalIssues));
+            rows.add(row);
+        }
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("promptsChecked", checked);
+        summary.put("ambiguous", ambiguous);
+        summary.put("ambiguousPercentage", percent(ambiguous, checked));
+        summary.put("refined", refined);
+        summary.put("refinedPercentage", percent(refined, checked));
+        summary.put("errors", errors);
+        summary.put("totalIssues", totalIssues);
+        summary.put("rows", rows);
+        return summary;
+    }
+
+    private double percent(int frequency, int denominator) {
+        double percentage = denominator == 0 ? 0.0 : (frequency * 100.0) / denominator;
+        return Math.round(percentage * 100.0) / 100.0;
+    }
+
+    private record RetryRow(String fileName,
+                            PromptRefinementService.PromptRefinementResult refinement,
+                            int firstPassed,
+                            int firstFailed,
+                            boolean retried,
+                            int retryPassed,
+                            int retryFailed,
+                            String retryError) {
+    }
+
+    private RetryRow retryWithRefinement(Path testFile,
+                                         String fileName,
+                                         PromptProfile profile,
+                                         boolean includeProjectContext,
+                                         Boolean includeJpaGuidelines,
+                                         int firstPassed,
+                                         int firstFailed) {
+        System.out.println("\n  ↻ Test failed with the original prompt; checking ambiguity and retrying with a refined prompt");
+        try {
+            TestCaseExecutorService.TestCaseResult retry = testCaseExecutorService.executeTestCase(
+                    testFile, profile, includeProjectContext, includeJpaGuidelines, Boolean.TRUE, true);
+            databaseCleanupService.dropAllPublicTables();
+            PromptRefinementService.PromptRefinementResult refinement = retry.getPromptRefinement();
+            boolean retried = refinement != null && refinement.isRefined();
+            if (retried) {
+                System.out.printf("  Retry with refined prompt: %s %d/%d%n",
+                        retry.getFailed() == 0 ? "✅ PASSED" : "❌ FAILED",
+                        retry.getPassed(), retry.getPassed() + retry.getFailed());
+            }
+            return new RetryRow(fileName, refinement, firstPassed, firstFailed, retried,
+                    retry.getPassed(), retry.getFailed(), null);
+        } catch (Throwable e) {
+            System.out.println("  ❌ Retry with refined prompt crashed: " + e.getMessage());
+            try {
+                databaseCleanupService.dropAllPublicTables();
+            } catch (Throwable ignored) {
+                // cleanup failure must not stop the batch
+            }
+            return new RetryRow(fileName, null, firstPassed, firstFailed, false, 0, 0,
+                    e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
+    private static final int[] RETRY_TABLE_WIDTHS = {3, 32, 11, 42, 42, 10, 10, 8};
+
+    /** End-of-run table for refine-on-failure mode: only tests that failed with the original prompt. */
+    private void printRetryTable(List<RetryRow> rows, int passedFirstTime) {
+        int refinedCount = 0;
+        int fixed = 0;
+        int improved = 0;
+        for (RetryRow row : rows) {
+            if (row.retried()) {
+                refinedCount++;
+                if (row.retryFailed() == 0) {
+                    fixed++;
+                } else if (row.retryPassed() > row.firstPassed()) {
+                    improved++;
+                }
+            }
+        }
+
+        System.out.println("\n\nREFINE-ON-FAILURE TABLE (tests that failed with the original prompt)");
+        String border = tableBorder(RETRY_TABLE_WIDTHS);
+        System.out.println(border);
+        printTableRow(RETRY_TABLE_WIDTHS, "#", "Test file", "Ambiguities", "Before refinement", "After refinement",
+                "Original", "Refined", "Fixed?");
+        System.out.println(border.replace('-', '='));
+        int index = 1;
+        for (RetryRow row : rows) {
+            PromptRefinementService.PromptRefinementResult r = row.refinement();
+            String testName = row.fileName().substring(row.fileName().lastIndexOf('/') + 1);
+            String original = "FAIL " + row.firstPassed() + "/" + (row.firstPassed() + row.firstFailed());
+            String before = r != null ? r.getOriginalPrompt() : "";
+            String ambiguities;
+            String after;
+            String refinedResult;
+            String fixedCell;
+            if (r == null) {
+                ambiguities = "?";
+                after = "(retry crashed) " + row.retryError();
+                refinedResult = "-";
+                fixedCell = "NO";
+            } else {
+                ambiguities = ambiguityCell(r);
+                if (row.retried()) {
+                    after = r.getRefinedPrompt();
+                    int total = row.retryPassed() + row.retryFailed();
+                    refinedResult = (row.retryFailed() == 0 ? "PASS " : "FAIL ") + row.retryPassed() + "/" + total;
+                    fixedCell = row.retryFailed() == 0 ? "YES"
+                            : row.retryPassed() > row.firstPassed() ? "BETTER"
+                            : row.retryPassed() < row.firstPassed() ? "WORSE" : "NO";
+                } else {
+                    after = r.getError() != null ? "(not refined) " + r.getError()
+                            : r.isAmbiguous() ? "(ambiguous but not refined; no retry)"
+                            : "(not ambiguous; no retry)";
+                    refinedResult = "-";
+                    fixedCell = "-";
+                }
+            }
+            printTableRow(RETRY_TABLE_WIDTHS, String.valueOf(index++), testName, ambiguities, before, after,
+                    original, refinedResult, fixedCell);
+            System.out.println(border);
+        }
+
+        int failedFirst = rows.size();
+        int total = passedFirstTime + failedFirst;
+        System.out.println("\nREFINE-ON-FAILURE SUMMARY");
+        System.out.printf("  Test files                         : %d%n", total);
+        System.out.printf("  Passed with original prompt        : %d%n", passedFirstTime);
+        System.out.printf("  Failed with original prompt        : %d%n", failedFirst);
+        System.out.printf("  Refined and retried                : %d (%.2f%% of failed)%n", refinedCount, percent(refinedCount, failedFirst));
+        System.out.printf("  Fixed by refinement (all pass)     : %d (%.2f%% of retried, %.2f%% of failed)%n",
+                fixed, percent(fixed, refinedCount), percent(fixed, failedFirst));
+        System.out.printf("  Improved but still failing         : %d%n", improved);
+        System.out.printf("  Passing after refinement (overall) : %d/%d (%.2f%%, was %.2f%%)%n",
+                passedFirstTime + fixed, total, percent(passedFirstTime + fixed, total), percent(passedFirstTime, total));
+        System.out.println("Ambiguities: number of issues found, followed by their category numbers "
+                + "(1=Formula, 2=Convention, 3=Aggregation, 4=Scale/unit, 5=Edge case, 6=Contradictory).");
+        System.out.println("Fixed?: YES = all tests pass after refinement, BETTER = more pass, NO = same, WORSE = fewer, "
+                + "- = not retried.");
+    }
+
+    private String ambiguityCell(PromptRefinementService.PromptRefinementResult r) {
+        if (!r.isAmbiguous()) {
+            return "0";
+        }
+        List<Integer> numbers = new ArrayList<>();
+        for (AmbiguityCategory category : r.getCategories()) {
+            numbers.add(category.getNumber());
+        }
+        return numbers.size() + (numbers.isEmpty() ? "" : " " + numbers);
+    }
+
+    private record RefinementRow(String fileName,
+                                 PromptRefinementService.PromptRefinementResult refinement,
+                                 int passed,
+                                 int failed) {
+    }
+
+    private static final int[] REFINEMENT_TABLE_WIDTHS = {3, 32, 11, 46, 46, 7, 10};
+
+    /**
+     * End-of-run table: one row per test file with the prompt before and after refinement, how many
+     * ambiguity issues were found, whether the rewrite happened and whether the tests then passed.
+     * Printed at the end so it survives when the per-test output has scrolled out of the console buffer.
+     */
+    private void printRefinementTable(List<RefinementRow> rows) {
+        System.out.println("\n\nPROMPT REFINEMENT TABLE (BEFORE / AFTER)");
+        String border = tableBorder(REFINEMENT_TABLE_WIDTHS);
+        System.out.println(border);
+        printTableRow(REFINEMENT_TABLE_WIDTHS, "#", "Test file", "Ambiguities", "Before refinement", "After refinement",
+                "Refined", "Tests");
+        System.out.println(border.replace('-', '='));
+        int index = 1;
+        for (RefinementRow row : rows) {
+            PromptRefinementService.PromptRefinementResult r = row.refinement();
+            String ambiguities = ambiguityCell(r);
+            String after = r.isRefined() ? r.getRefinedPrompt()
+                    : r.getError() != null ? "(original kept) " + r.getError()
+                    : r.isAmbiguous() ? "(original kept)"
+                    : "(not ambiguous, original kept)";
+            String refined = r.getError() != null ? "ERROR" : r.isRefined() ? "YES" : "NO";
+            int total = row.passed() + row.failed();
+            String tests = (row.failed() == 0 ? "PASS " : "FAIL ") + row.passed() + "/" + total;
+            String testName = row.fileName().substring(row.fileName().lastIndexOf('/') + 1);
+            printTableRow(REFINEMENT_TABLE_WIDTHS, String.valueOf(index++), testName, ambiguities, r.getOriginalPrompt(),
+                    after, refined, tests);
+            System.out.println(border);
+        }
+        System.out.println("Ambiguities: number of issues found, followed by their category numbers "
+                + "(1=Formula, 2=Convention, 3=Aggregation, 4=Scale/unit, 5=Edge case, 6=Contradictory).");
+        System.out.println("Refined: YES = the refined prompt was used for generation. "
+                + "Tests: result of the generated code against the test cases.");
+    }
+
+    private String tableBorder(int[] widths) {
+        StringBuilder sb = new StringBuilder("+");
+        for (int width : widths) {
+            sb.append("-".repeat(width + 2)).append('+');
+        }
+        return sb.toString();
+    }
+
+    private void printTableRow(int[] widths, String... cells) {
+        List<List<String>> wrapped = new ArrayList<>();
+        int height = 1;
+        for (int i = 0; i < cells.length; i++) {
+            List<String> lines = wrapCell(cells[i], widths[i]);
+            wrapped.add(lines);
+            height = Math.max(height, lines.size());
+        }
+        for (int line = 0; line < height; line++) {
+            StringBuilder sb = new StringBuilder("|");
+            for (int i = 0; i < cells.length; i++) {
+                List<String> lines = wrapped.get(i);
+                String text = line < lines.size() ? lines.get(line) : "";
+                sb.append(' ').append(String.format("%-" + widths[i] + "s", text)).append(" |");
+            }
+            System.out.println(sb);
+        }
+    }
+
+    /** Word-wraps text to the given width; words longer than the width are split. */
+    private List<String> wrapCell(String text, int width) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        for (String word : String.valueOf(text).trim().split("\\s+")) {
+            while (word.length() > width) {
+                if (current.length() > 0) {
+                    lines.add(current.toString());
+                    current.setLength(0);
+                }
+                lines.add(word.substring(0, width));
+                word = word.substring(width);
+            }
+            if (current.length() > 0 && current.length() + 1 + word.length() > width) {
+                lines.add(current.toString());
+                current.setLength(0);
+            }
+            if (current.length() > 0) {
+                current.append(' ');
+            }
+            current.append(word);
+        }
+        if (current.length() > 0 || lines.isEmpty()) {
+            lines.add(current.toString());
+        }
+        return lines;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void printAmbiguitySummary(Map<String, Object> summary) {
+        System.out.println("\nAMBIGUITY CATEGORY DISTRIBUTION (PROMPT REFINEMENT)");
+        System.out.printf("Prompts checked: %s | Ambiguous: %s (%.2f%%) | Refined: %s (%.2f%%) | Errors: %s%n",
+                summary.get("promptsChecked"),
+                summary.get("ambiguous"), ((Number) summary.get("ambiguousPercentage")).doubleValue(),
+                summary.get("refined"), ((Number) summary.get("refinedPercentage")).doubleValue(),
+                summary.get("errors"));
+        String line = "-".repeat(101);
+        System.out.println(line);
+        System.out.printf("%-3s %-42s %9s %12s %14s %14s%n",
+                "#", "Ambiguity Category", "Frequency", "% of checked", "% of ambiguous", "% of issues");
+        System.out.println(line);
+
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) summary.getOrDefault("rows", List.of());
+        for (Map<String, Object> row : rows) {
+            System.out.printf("%-3s %-42s %9d %11.2f%% %13.2f%% %13.2f%%%n",
+                    row.get("number"),
+                    row.get("label"),
+                    ((Number) row.get("frequency")).intValue(),
+                    ((Number) row.get("percentageOfChecked")).doubleValue(),
+                    ((Number) row.get("percentageOfAmbiguous")).doubleValue(),
+                    ((Number) row.get("percentageOfIssues")).doubleValue());
+        }
+        System.out.println(line);
+        int totalIssues = ((Number) summary.get("totalIssues")).intValue();
+        System.out.printf("%-46s %9d %12s %14s %13.2f%%%n", "Total ambiguity issues", totalIssues, "", "",
+                totalIssues == 0 ? 0.0 : 100.0);
+        System.out.println(line);
+        System.out.println("% of checked / % of ambiguous: share of prompts with that category. A prompt can have several");
+        System.out.println("  categories, so these columns can sum to more than 100%.");
+        System.out.println("% of issues: share of all ambiguity issues found (unit = issue, not prompt). Sums to 100%.");
     }
 
     private void truncateTablesFromTestCases(Path testCasesDir) {
