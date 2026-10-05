@@ -5,6 +5,8 @@ import com.example.llmdyn.model.ErrorCode;
 import com.example.llmdyn.model.FailureDetail;
 import com.example.llmdyn.model.FailureLevel;
 import com.example.llmdyn.model.PromptProfile;
+import com.example.llmdyn.model.RunMode;
+import com.example.llmdyn.model.TestCase;
 import com.example.llmdyn.runtime.BeanRegistrar;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -16,6 +18,7 @@ import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,6 +26,7 @@ import java.util.regex.Pattern;
 public class TestRunner {
 
     private final TestCaseExecutorService testCaseExecutorService;
+    private final PromptRefinementService promptRefinementService;
     private final BeanRegistrar beanRegistrar;
     private final DatabaseCleanupService databaseCleanupService;
     private final Path testCasesRootDir;
@@ -30,12 +34,14 @@ public class TestRunner {
 
     public TestRunner(
             TestCaseExecutorService testCaseExecutorService,
+            PromptRefinementService promptRefinementService,
             BeanRegistrar beanRegistrar,
             DatabaseCleanupService databaseCleanupService,
             @Value("${testcases.root-dir:${testcases.dir:src/main/resources/test-cases}}") String testCasesRootDir,
             @Value("${testcases.cleanup.drop-all-before-run-all:true}") boolean dropAllTablesBeforeRunAll
     ) {
         this.testCaseExecutorService = testCaseExecutorService;
+        this.promptRefinementService = promptRefinementService;
         this.beanRegistrar = beanRegistrar;
         this.databaseCleanupService = databaseCleanupService;
         this.testCasesRootDir = Path.of(testCasesRootDir);
@@ -68,7 +74,7 @@ public class TestRunner {
                                            String group,
                                            Boolean includeJpaGuidelines,
                                            Boolean refinePrompt) {
-        return runAllTests(promptProfile, includeProjectContext, group, includeJpaGuidelines, refinePrompt, false);
+        return runAllTests(promptProfile, includeProjectContext, group, includeJpaGuidelines, refinePrompt, false, false, true);
     }
 
     /**
@@ -76,13 +82,20 @@ public class TestRunner {
      *                        only a failing test goes through the refinement step, and it is regenerated and
      *                        re-tested only if the prompt was actually refined. Table 2 and the totals always
      *                        describe the first (unrefined) attempt.
+     * @param refineWithFeedback like refineOnFailure, but the refinement step is given the test cases together
+     *                           with the failed run's actual results/errors instead of judging the prompt alone.
+     * @param refineWithTests    whether the refinement step (in any mode) is shown the test cases. When false the
+     *                           LLM has to choose an explicit interpretation without knowing the expected results.
      */
     public Map<String, Object> runAllTests(PromptProfile promptProfile,
                                            boolean includeProjectContext,
                                            String group,
                                            Boolean includeJpaGuidelines,
                                            Boolean refinePrompt,
-                                           boolean refineOnFailure) {
+                                           boolean refineOnFailure,
+                                           boolean refineWithFeedback,
+                                           boolean refineWithTests) {
+        boolean retryFailures = refineOnFailure || refineWithFeedback;
         try {
             PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
             String selectedGroup = normalizeGroup(group);
@@ -94,8 +107,11 @@ public class TestRunner {
             System.out.println("╚════════════════════════════════════════════════════╝\n");
             System.out.println("Prompt profile: " + effectiveProfile + ", includeProjectContext=" + includeProjectContext);
             System.out.println("Include JPA guidelines: " + (includeJpaGuidelines == null ? "default" : includeJpaGuidelines));
-            System.out.println("Prompt refinement: " + (refineOnFailure ? "on failure only (retry with refined prompt)"
-                    : refinePrompt == null ? "default" : refinePrompt));
+            System.out.println("Prompt refinement: " + (refineWithFeedback
+                    ? "on failure, using the failed run's results (retry with refined prompt)"
+                    : refineOnFailure ? "on failure only (retry with refined prompt)"
+                    : refinePrompt == null ? "default" : refinePrompt)
+                    + ", refinement " + (refineWithTests ? "WITH" : "WITHOUT") + " test cases");
             System.out.println("Selected test group: " + selectedGroupValue + ", directory=" + resolvedTestDir);
 
             // One-time reset at the beginning of batch execution.
@@ -140,7 +156,9 @@ public class TestRunner {
                                     effectiveProfile,
                                     includeProjectContext,
                                     includeJpaGuidelines,
-                                    refineOnFailure ? Boolean.FALSE : refinePrompt
+                                    retryFailures ? Boolean.FALSE : refinePrompt,
+                                    false,
+                                    refineWithTests
                             );
 
 
@@ -214,12 +232,12 @@ public class TestRunner {
                     }
                     results.add(resultMap);
 
-                    if (refineOnFailure) {
+                    if (retryFailures) {
                         if (failed == 0) {
                             passedFirstTime++;
                         } else {
                             retries.add(retryWithRefinement(testFile, fileName, effectiveProfile, includeProjectContext,
-                                    includeJpaGuidelines, passed, failed));
+                                    includeJpaGuidelines, result, refineWithFeedback, refineWithTests));
                         }
                     }
 
@@ -255,8 +273,8 @@ public class TestRunner {
             printFinalReport(results, totalPassed, totalFailed);
             printTable2(table2);
             printErrorCodeDistribution(firstFailureErrorCodeDistribution);
-            if (refineOnFailure) {
-                printRetryTable(retries, passedFirstTime);
+            if (retryFailures) {
+                printRetryTable(retries, passedFirstTime, refineWithFeedback, refineWithTests);
                 List<PromptRefinementService.PromptRefinementResult> retryRefinements = new ArrayList<>();
                 for (RetryRow row : retries) {
                     if (row.refinement() != null) {
@@ -267,7 +285,7 @@ public class TestRunner {
                     printAmbiguitySummary(buildAmbiguitySummary(retryRefinements));
                 }
             } else if (!refinements.isEmpty()) {
-                printRefinementTable(refinements);
+                printRefinementTable(refinements, refineWithTests);
                 List<PromptRefinementService.PromptRefinementResult> refinementResults = new ArrayList<>();
                 for (RefinementRow row : refinements) {
                     refinementResults.add(row.refinement());
@@ -282,7 +300,9 @@ public class TestRunner {
                     "group", selectedGroupValue,
                     "includeJpaGuidelines", includeJpaGuidelines == null ? "default" : includeJpaGuidelines,
                     "refinePrompt", refinePrompt == null ? "default" : refinePrompt,
-                    "refineOnFailure", refineOnFailure
+                    "refineOnFailure", refineOnFailure,
+                    "refineWithFeedback", refineWithFeedback,
+                    "refineWithTests", refineWithTests
             ));
             response.put("selectedGroup", selectedGroupValue);
             response.put("resolvedTestCasesDir", resolvedTestDir.toString());
@@ -311,6 +331,351 @@ public class TestRunner {
                     "totalFailed", 0,
                     "results", List.of()
             );
+        }
+    }
+
+    private record ModeOutcome(int passed,
+                               int failed,
+                               FailureDetail firstFailure,
+                               PromptRefinementService.PromptRefinementResult refinement,
+                               boolean sameAsBaseline,
+                               String crash) {
+        boolean allPassed() {
+            return crash == null && failed == 0;
+        }
+    }
+
+    private record ComparisonRow(String fileName,
+                                 PromptRefinementService.PromptRefinementResult detection,
+                                 Map<RunMode, ModeOutcome> outcomes) {
+    }
+
+    /**
+     * Runs every test file under each of the given modes (see {@link RunMode}) and prints a comparison.
+     * Modes 2 and 3 share one ambiguity detection per file. When the baseline is part of the run and the prompt
+     * is not refined (not ambiguous), modes 2/3 reuse the baseline result instead of regenerating the same
+     * prompt, so a difference between modes can only come from a different prompt.
+     */
+    public Map<String, Object> runModes(PromptProfile promptProfile,
+                                        boolean includeProjectContext,
+                                        String group,
+                                        Boolean includeJpaGuidelines,
+                                        List<RunMode> modes) {
+        try {
+            PromptProfile effectiveProfile = promptProfile == null ? PromptProfile.ENHANCED : promptProfile;
+            String selectedGroup = normalizeGroup(group);
+            Path resolvedTestDir = resolveTestCasesDir(selectedGroup);
+            String selectedGroupValue = selectedGroup == null ? "default" : selectedGroup;
+
+            System.out.println("\n╔════════════════════════════════════════════════════╗");
+            System.out.println("║       STARTING MODE COMPARISON RUN                 ║");
+            System.out.println("╚════════════════════════════════════════════════════╝\n");
+            System.out.println("Prompt profile: " + effectiveProfile + ", includeProjectContext=" + includeProjectContext);
+            System.out.println("Selected test group: " + selectedGroupValue + ", directory=" + resolvedTestDir);
+            System.out.println("Modes:");
+            for (RunMode mode : modes) {
+                System.out.println("  " + mode.getNumber() + ". " + mode.getLabel() + " - " + mode.getDescription());
+            }
+
+            if (dropAllTablesBeforeRunAll) {
+                databaseCleanupService.dropAllPublicTables();
+            } else {
+                truncateTablesFromTestCases(resolvedTestDir);
+            }
+
+            List<Path> testFiles = findYamlTestFiles(resolvedTestDir);
+            if (testFiles.isEmpty()) {
+                System.out.println("❌ No test files found in " + resolvedTestDir.toAbsolutePath());
+                return Map.of("error", "No test files found", "selectedGroup", selectedGroupValue);
+            }
+
+            boolean hasBaseline = modes.contains(RunMode.BASELINE);
+            List<ComparisonRow> rows = new ArrayList<>();
+            for (Path testFile : testFiles) {
+                String fileName = toRelativePath(resolvedTestDir, testFile);
+                System.out.println("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+                System.out.println("📄 Executing: " + fileName);
+                System.out.println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+
+                PromptRefinementService.PromptRefinementResult[] detection = new PromptRefinementService.PromptRefinementResult[1];
+                Map<RunMode, ModeOutcome> outcomes = new EnumMap<>(RunMode.class);
+                for (RunMode mode : modes) {
+                    System.out.println("\n▶ Mode " + mode.getNumber() + " - " + mode.getLabel() + " (" + mode.getDescription() + ")");
+                    ModeOutcome outcome = runMode(testFile, mode, effectiveProfile, includeProjectContext,
+                            includeJpaGuidelines, detection, hasBaseline ? outcomes.get(RunMode.BASELINE) : null);
+                    outcomes.put(mode, outcome);
+                    System.out.println("  ⇒ Mode " + mode.getNumber() + " result: " + outcomeCell(outcome));
+                }
+                rows.add(new ComparisonRow(fileName, detection[0], outcomes));
+            }
+
+            printComparisonTable(rows, modes);
+            printComparisonPrompts(rows, modes);
+            printComparisonSummary(rows, modes);
+
+            List<PromptRefinementService.PromptRefinementResult> ambiguity = new ArrayList<>();
+            for (ComparisonRow row : rows) {
+                PromptRefinementService.PromptRefinementResult r = refinementFor(row, RunMode.REFINE_WITH_TESTS);
+                if (r == null) {
+                    r = refinementFor(row, RunMode.REFINE_WITHOUT_TESTS);
+                }
+                if (r == null) {
+                    r = row.detection();
+                }
+                if (r != null) {
+                    ambiguity.add(r);
+                }
+            }
+            if (!ambiguity.isEmpty()) {
+                printAmbiguitySummary(buildAmbiguitySummary(ambiguity));
+            }
+
+            RunMode taxonomyMode = modes.get(0);
+            Map<FailureLevel, Integer> levelCounts = initializeFailureCounts();
+            Map<ErrorCode, Integer> codeCounts = initializeErrorCodeCounts();
+            int denominator = 0;
+            for (ComparisonRow row : rows) {
+                ModeOutcome o = row.outcomes().get(taxonomyMode);
+                if (o != null && !o.allPassed()) {
+                    denominator++;
+                    FailureDetail fd = o.firstFailure();
+                    levelCounts.merge(fd != null ? fd.getLevel() : FailureLevel.UNCLASSIFIED, 1, Integer::sum);
+                    codeCounts.merge(fd != null ? fd.getErrorCode() : ErrorCode.UNCLASSIFIED, 1, Integer::sum);
+                }
+            }
+            System.out.println("\n(Failure taxonomy below: mode " + taxonomyMode.getNumber() + " - " + taxonomyMode.getLabel() + ")");
+            printTable2(buildTable2(levelCounts, denominator));
+            printErrorCodeDistribution(buildFirstFailureErrorCodeDistribution(codeCounts, denominator));
+
+            Map<String, Object> perMode = new LinkedHashMap<>();
+            for (RunMode mode : modes) {
+                int filesPassed = 0;
+                for (ComparisonRow row : rows) {
+                    if (row.outcomes().get(mode).allPassed()) {
+                        filesPassed++;
+                    }
+                }
+                perMode.put(mode.name(), Map.of("filesPassed", filesPassed, "files", rows.size()));
+            }
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("modes", modes.stream().map(RunMode::name).toList());
+            response.put("selectedGroup", selectedGroupValue);
+            response.put("results", perMode);
+            return response;
+        } catch (Throwable e) {
+            System.err.println("[ERROR] Unexpected error in runModes: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+            e.printStackTrace();
+            return Map.of("error", "Test execution failed", "message", String.valueOf(e.getMessage()));
+        }
+    }
+
+    private ModeOutcome runMode(Path testFile,
+                                RunMode mode,
+                                PromptProfile profile,
+                                boolean includeProjectContext,
+                                Boolean includeJpaGuidelines,
+                                PromptRefinementService.PromptRefinementResult[] detection,
+                                ModeOutcome baseline) {
+        Function<TestCase, PromptRefinementService.PromptRefinementResult> transform = switch (mode) {
+            case BASELINE -> null;
+            case REFINE_WITH_TESTS, REFINE_WITHOUT_TESTS -> testCase -> {
+                if (detection[0] == null) {
+                    detection[0] = promptRefinementService.detectAmbiguity(testCase.getPrompt());
+                }
+                return promptRefinementService.refineDetected(detection[0], testCase.getTests(),
+                        mode == RunMode.REFINE_WITH_TESTS);
+            };
+            case TESTS_IN_PROMPT -> testCase ->
+                    promptRefinementService.appendTestCases(testCase.getPrompt(), testCase.getTests());
+        };
+        boolean reuseBaseline = baseline != null
+                && (mode == RunMode.REFINE_WITH_TESTS || mode == RunMode.REFINE_WITHOUT_TESTS);
+        try {
+            TestCaseExecutorService.TestCaseResult result = testCaseExecutorService.executeWithPromptTransform(
+                    testFile, profile, includeProjectContext, includeJpaGuidelines, transform, reuseBaseline);
+            databaseCleanupService.dropAllPublicTables();
+            PromptRefinementService.PromptRefinementResult refinement = result.getPromptRefinement();
+            if (reuseBaseline && refinement != null && !refinement.isRefined()) {
+                System.out.println("  Prompt not refined; reusing the baseline result.");
+                return new ModeOutcome(baseline.passed(), baseline.failed(), baseline.firstFailure(), refinement,
+                        true, baseline.crash());
+            }
+            return new ModeOutcome(result.getPassed(), result.getFailed(), result.getFirstFailure(), refinement,
+                    false, null);
+        } catch (Throwable e) {
+            System.out.println("❌ Mode " + mode.getNumber() + " crashed: " + e.getMessage());
+            printStackTraceIndented(e, "   ");
+            try {
+                databaseCleanupService.dropAllPublicTables();
+            } catch (Throwable ignored) {
+                // cleanup failure must not stop the batch
+            }
+            FailureDetail failureDetail = ErrorClassifier.classify("runner", e, e.getMessage());
+            return new ModeOutcome(0, 1, failureDetail, null, false,
+                    e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
+    private PromptRefinementService.PromptRefinementResult refinementFor(ComparisonRow row, RunMode mode) {
+        ModeOutcome o = row.outcomes().get(mode);
+        return o != null ? o.refinement() : null;
+    }
+
+    private String outcomeCell(ModeOutcome o) {
+        if (o == null) {
+            return "";
+        }
+        if (o.crash() != null && !o.sameAsBaseline()) {
+            return "CRASH";
+        }
+        String cell = (o.allPassed() ? "PASS " : "FAIL ") + o.passed() + "/" + (o.passed() + o.failed());
+        return o.sameAsBaseline() ? cell + " (=1)" : cell;
+    }
+
+    private void printComparisonTable(List<ComparisonRow> rows, List<RunMode> modes) {
+        boolean refines = modes.contains(RunMode.REFINE_WITH_TESTS) || modes.contains(RunMode.REFINE_WITHOUT_TESTS);
+        List<Integer> widths = new ArrayList<>(List.of(3, 30, 11));
+        List<String> header = new ArrayList<>(List.of("#", "Test file", "Ambiguities"));
+        for (RunMode mode : modes) {
+            widths.add(17);
+            header.add(mode.getNumber() + " " + mode.getLabel());
+        }
+        if (refines) {
+            widths.add(11);
+            header.add("Leak?");
+        }
+        int[] w = widths.stream().mapToInt(Integer::intValue).toArray();
+
+        System.out.println("\n\nMODE COMPARISON TABLE");
+        String border = tableBorder(w);
+        System.out.println(border);
+        printTableRow(w, header.toArray(new String[0]));
+        System.out.println(border.replace('-', '='));
+        int index = 1;
+        for (ComparisonRow row : rows) {
+            List<String> cells = new ArrayList<>();
+            cells.add(String.valueOf(index++));
+            cells.add(row.fileName().substring(row.fileName().lastIndexOf('/') + 1));
+            cells.add(row.detection() == null ? "-"
+                    : row.detection().getError() != null ? "ERROR" : ambiguityCell(row.detection()));
+            for (RunMode mode : modes) {
+                cells.add(outcomeCell(row.outcomes().get(mode)));
+            }
+            if (refines) {
+                List<String> leaks = new ArrayList<>();
+                for (RunMode mode : List.of(RunMode.REFINE_WITH_TESTS, RunMode.REFINE_WITHOUT_TESTS)) {
+                    if (modes.contains(mode)) {
+                        PromptRefinementService.PromptRefinementResult r = refinementFor(row, mode);
+                        leaks.add(mode.getNumber() + ":" + (r == null || !r.isRefined() ? "-" : r.isLeaking() ? "YES" : "NO"));
+                    }
+                }
+                cells.add(String.join(" ", leaks));
+            }
+            printTableRow(w, cells.toArray(new String[0]));
+            System.out.println(border);
+        }
+        System.out.println("Ambiguities: issues found by the detector (prompt only), followed by their category numbers "
+                + "(1=Formula, 2=Convention, 3=Aggregation, 4=Scale/unit, 5=Edge case, 6=Contradictory).");
+        System.out.println("(=1): prompt was not refined, so the mode reuses the baseline result instead of regenerating.");
+        if (refines) {
+            System.out.println("Leak?: per refinement mode, YES = the refined prompt contains expected test value(s) "
+                    + "that the original did not. In mode 3 the LLM never saw the tests, so a YES there is a false alarm.");
+        }
+    }
+
+    private void printComparisonPrompts(List<ComparisonRow> rows, List<RunMode> modes) {
+        List<RunMode> refineModes = new ArrayList<>();
+        for (RunMode mode : List.of(RunMode.REFINE_WITH_TESTS, RunMode.REFINE_WITHOUT_TESTS)) {
+            if (modes.contains(mode)) {
+                refineModes.add(mode);
+            }
+        }
+        if (refineModes.isEmpty()) {
+            return;
+        }
+        List<Integer> widths = new ArrayList<>(List.of(3, 30, 44));
+        List<String> header = new ArrayList<>(List.of("#", "Test file", "Before refinement (original)"));
+        for (RunMode mode : refineModes) {
+            widths.add(44);
+            header.add(mode == RunMode.REFINE_WITH_TESTS ? "After refinement WITH test cases (2)"
+                    : "After refinement WITHOUT test cases (3)");
+        }
+        int[] w = widths.stream().mapToInt(Integer::intValue).toArray();
+
+        System.out.println("\n\nPROMPTS BEFORE / AFTER REFINEMENT");
+        String border = tableBorder(w);
+        System.out.println(border);
+        printTableRow(w, header.toArray(new String[0]));
+        System.out.println(border.replace('-', '='));
+        int index = 1;
+        for (ComparisonRow row : rows) {
+            List<String> cells = new ArrayList<>();
+            cells.add(String.valueOf(index++));
+            cells.add(row.fileName().substring(row.fileName().lastIndexOf('/') + 1));
+            String original = row.detection() != null ? row.detection().getOriginalPrompt() : "";
+            cells.add(original);
+            for (RunMode mode : refineModes) {
+                PromptRefinementService.PromptRefinementResult r = refinementFor(row, mode);
+                cells.add(r == null ? "(mode crashed)"
+                        : r.isRefined() ? r.getRefinedPrompt()
+                        : r.getError() != null ? "(not refined) " + r.getError()
+                        : "(not ambiguous; original prompt used)");
+            }
+            printTableRow(w, cells.toArray(new String[0]));
+            System.out.println(border);
+        }
+    }
+
+    private void printComparisonSummary(List<ComparisonRow> rows, List<RunMode> modes) {
+        boolean hasBaseline = modes.contains(RunMode.BASELINE);
+        int files = rows.size();
+        System.out.println("\n\nMODE COMPARISON SUMMARY (" + files + " test files)");
+        String line = "-".repeat(hasBaseline ? 100 : 72);
+        System.out.println(line);
+        if (hasBaseline) {
+            System.out.printf("%-22s %-22s %-24s %14s %14s%n", "Mode", "Files fully passed", "Scenarios passed",
+                    "Fixed vs 1", "Broken vs 1");
+        } else {
+            System.out.printf("%-22s %-22s %-24s%n", "Mode", "Files fully passed", "Scenarios passed");
+        }
+        System.out.println(line);
+        for (RunMode mode : modes) {
+            int filesPassed = 0;
+            int scenariosPassed = 0;
+            int scenarios = 0;
+            int fixed = 0;
+            int broken = 0;
+            for (ComparisonRow row : rows) {
+                ModeOutcome o = row.outcomes().get(mode);
+                if (o.allPassed()) {
+                    filesPassed++;
+                }
+                scenariosPassed += o.passed();
+                scenarios += o.passed() + o.failed();
+                if (hasBaseline && mode != RunMode.BASELINE) {
+                    boolean base = row.outcomes().get(RunMode.BASELINE).allPassed();
+                    if (!base && o.allPassed()) {
+                        fixed++;
+                    } else if (base && !o.allPassed()) {
+                        broken++;
+                    }
+                }
+            }
+            String filesCell = String.format("%d/%d (%.2f%%)", filesPassed, files, percent(filesPassed, files));
+            String scenarioCell = String.format("%d/%d (%.2f%%)", scenariosPassed, scenarios, percent(scenariosPassed, scenarios));
+            String name = mode.getNumber() + " " + mode.getLabel();
+            if (hasBaseline) {
+                boolean isBase = mode == RunMode.BASELINE;
+                System.out.printf("%-22s %-22s %-24s %14s %14s%n", name, filesCell, scenarioCell,
+                        isBase ? "-" : String.valueOf(fixed), isBase ? "-" : String.valueOf(broken));
+            } else {
+                System.out.printf("%-22s %-22s %-24s%n", name, filesCell, scenarioCell);
+            }
+        }
+        System.out.println(line);
+        if (hasBaseline) {
+            System.out.println("Fixed vs 1: files that fail in the baseline but fully pass in this mode. "
+                    + "Broken vs 1: files that pass in the baseline but fail in this mode.");
         }
     }
 
@@ -545,12 +910,20 @@ public class TestRunner {
                                          PromptProfile profile,
                                          boolean includeProjectContext,
                                          Boolean includeJpaGuidelines,
-                                         int firstPassed,
-                                         int firstFailed) {
-        System.out.println("\n  ↻ Test failed with the original prompt; checking ambiguity and retrying with a refined prompt");
+                                         TestCaseExecutorService.TestCaseResult firstRun,
+                                         boolean useFeedback,
+                                         boolean withTests) {
+        int firstPassed = firstRun.getPassed();
+        int firstFailed = firstRun.getFailed();
+        System.out.println(useFeedback
+                ? "\n  ↻ Test failed with the original prompt; refining it from the test cases and the failed results"
+                : "\n  ↻ Test failed with the original prompt; checking ambiguity and retrying with a refined prompt");
         try {
-            TestCaseExecutorService.TestCaseResult retry = testCaseExecutorService.executeTestCase(
-                    testFile, profile, includeProjectContext, includeJpaGuidelines, Boolean.TRUE, true);
+            TestCaseExecutorService.TestCaseResult retry = useFeedback
+                    ? testCaseExecutorService.retryWithFeedbackRefinement(
+                            testFile, profile, includeProjectContext, includeJpaGuidelines, firstRun, withTests)
+                    : testCaseExecutorService.executeTestCase(
+                            testFile, profile, includeProjectContext, includeJpaGuidelines, Boolean.TRUE, true, withTests);
             databaseCleanupService.dropAllPublicTables();
             PromptRefinementService.PromptRefinementResult refinement = retry.getPromptRefinement();
             boolean retried = refinement != null && refinement.isRefined();
@@ -573,29 +946,35 @@ public class TestRunner {
         }
     }
 
-    private static final int[] RETRY_TABLE_WIDTHS = {3, 32, 11, 42, 42, 10, 10, 8};
+    private static final int[] RETRY_TABLE_WIDTHS = {3, 30, 11, 40, 40, 10, 10, 8, 10};
 
-    /** End-of-run table for refine-on-failure mode: only tests that failed with the original prompt. */
-    private void printRetryTable(List<RetryRow> rows, int passedFirstTime) {
+    /** End-of-run table for the retry modes: only tests that failed with the original prompt. */
+    private void printRetryTable(List<RetryRow> rows, int passedFirstTime, boolean useFeedback, boolean withTests) {
+        String mode = (useFeedback ? "REFINE-WITH-FEEDBACK" : "REFINE-ON-FAILURE")
+                + (withTests ? " [WITH TEST CASES]" : " [WITHOUT TEST CASES]");
         int refinedCount = 0;
         int fixed = 0;
+        int fixedWithoutLeak = 0;
         int improved = 0;
         for (RetryRow row : rows) {
             if (row.retried()) {
                 refinedCount++;
                 if (row.retryFailed() == 0) {
                     fixed++;
+                    if (!row.refinement().isLeaking()) {
+                        fixedWithoutLeak++;
+                    }
                 } else if (row.retryPassed() > row.firstPassed()) {
                     improved++;
                 }
             }
         }
 
-        System.out.println("\n\nREFINE-ON-FAILURE TABLE (tests that failed with the original prompt)");
+        System.out.println("\n\n" + mode + " TABLE (tests that failed with the original prompt)");
         String border = tableBorder(RETRY_TABLE_WIDTHS);
         System.out.println(border);
         printTableRow(RETRY_TABLE_WIDTHS, "#", "Test file", "Ambiguities", "Before refinement", "After refinement",
-                "Original", "Refined", "Fixed?");
+                "Original", "Refined", "Fixed?", "Leak?");
         System.out.println(border.replace('-', '='));
         int index = 1;
         for (RetryRow row : rows) {
@@ -624,25 +1003,28 @@ public class TestRunner {
                 } else {
                     after = r.getError() != null ? "(not refined) " + r.getError()
                             : r.isAmbiguous() ? "(ambiguous but not refined; no retry)"
+                            : useFeedback ? "(failure not caused by the prompt; no retry)"
                             : "(not ambiguous; no retry)";
                     refinedResult = "-";
                     fixedCell = "-";
                 }
             }
             printTableRow(RETRY_TABLE_WIDTHS, String.valueOf(index++), testName, ambiguities, before, after,
-                    original, refinedResult, fixedCell);
+                    original, refinedResult, fixedCell, leakCell(r));
             System.out.println(border);
         }
 
         int failedFirst = rows.size();
         int total = passedFirstTime + failedFirst;
-        System.out.println("\nREFINE-ON-FAILURE SUMMARY");
+        System.out.println("\n" + mode + " SUMMARY");
         System.out.printf("  Test files                         : %d%n", total);
         System.out.printf("  Passed with original prompt        : %d%n", passedFirstTime);
         System.out.printf("  Failed with original prompt        : %d%n", failedFirst);
         System.out.printf("  Refined and retried                : %d (%.2f%% of failed)%n", refinedCount, percent(refinedCount, failedFirst));
         System.out.printf("  Fixed by refinement (all pass)     : %d (%.2f%% of retried, %.2f%% of failed)%n",
                 fixed, percent(fixed, refinedCount), percent(fixed, failedFirst));
+        System.out.printf("  Fixed without leaking values       : %d (%.2f%% of failed)%n",
+                fixedWithoutLeak, percent(fixedWithoutLeak, failedFirst));
         System.out.printf("  Improved but still failing         : %d%n", improved);
         System.out.printf("  Passing after refinement (overall) : %d/%d (%.2f%%, was %.2f%%)%n",
                 passedFirstTime + fixed, total, percent(passedFirstTime + fixed, total), percent(passedFirstTime, total));
@@ -650,6 +1032,7 @@ public class TestRunner {
                 + "(1=Formula, 2=Convention, 3=Aggregation, 4=Scale/unit, 5=Edge case, 6=Contradictory).");
         System.out.println("Fixed?: YES = all tests pass after refinement, BETTER = more pass, NO = same, WORSE = fewer, "
                 + "- = not retried.");
+        printLeakFootnote(rows.stream().map(RetryRow::refinement).toList());
     }
 
     private String ambiguityCell(PromptRefinementService.PromptRefinementResult r) {
@@ -669,19 +1052,20 @@ public class TestRunner {
                                  int failed) {
     }
 
-    private static final int[] REFINEMENT_TABLE_WIDTHS = {3, 32, 11, 46, 46, 7, 10};
+    private static final int[] REFINEMENT_TABLE_WIDTHS = {3, 32, 11, 44, 44, 7, 10, 10};
 
     /**
      * End-of-run table: one row per test file with the prompt before and after refinement, how many
      * ambiguity issues were found, whether the rewrite happened and whether the tests then passed.
      * Printed at the end so it survives when the per-test output has scrolled out of the console buffer.
      */
-    private void printRefinementTable(List<RefinementRow> rows) {
-        System.out.println("\n\nPROMPT REFINEMENT TABLE (BEFORE / AFTER)");
+    private void printRefinementTable(List<RefinementRow> rows, boolean withTests) {
+        System.out.println("\n\nPROMPT REFINEMENT TABLE (BEFORE / AFTER)"
+                + (withTests ? " [WITH TEST CASES]" : " [WITHOUT TEST CASES]"));
         String border = tableBorder(REFINEMENT_TABLE_WIDTHS);
         System.out.println(border);
         printTableRow(REFINEMENT_TABLE_WIDTHS, "#", "Test file", "Ambiguities", "Before refinement", "After refinement",
-                "Refined", "Tests");
+                "Refined", "Tests", "Leak?");
         System.out.println(border.replace('-', '='));
         int index = 1;
         for (RefinementRow row : rows) {
@@ -696,13 +1080,37 @@ public class TestRunner {
             String tests = (row.failed() == 0 ? "PASS " : "FAIL ") + row.passed() + "/" + total;
             String testName = row.fileName().substring(row.fileName().lastIndexOf('/') + 1);
             printTableRow(REFINEMENT_TABLE_WIDTHS, String.valueOf(index++), testName, ambiguities, r.getOriginalPrompt(),
-                    after, refined, tests);
+                    after, refined, tests, leakCell(r));
             System.out.println(border);
         }
         System.out.println("Ambiguities: number of issues found, followed by their category numbers "
                 + "(1=Formula, 2=Convention, 3=Aggregation, 4=Scale/unit, 5=Edge case, 6=Contradictory).");
         System.out.println("Refined: YES = the refined prompt was used for generation. "
                 + "Tests: result of the generated code against the test cases.");
+        printLeakFootnote(rows.stream().map(RefinementRow::refinement).toList());
+    }
+
+    private String leakCell(PromptRefinementService.PromptRefinementResult r) {
+        if (r == null || !r.isRefined()) {
+            return "-";
+        }
+        return r.getLeakedValues().isEmpty() ? "NO" : "YES " + String.join(", ", r.getLeakedValues());
+    }
+
+    private void printLeakFootnote(List<PromptRefinementService.PromptRefinementResult> refinements) {
+        int refinedCount = 0;
+        int leaking = 0;
+        for (PromptRefinementService.PromptRefinementResult r : refinements) {
+            if (r != null && r.isRefined()) {
+                refinedCount++;
+                if (r.isLeaking()) {
+                    leaking++;
+                }
+            }
+        }
+        System.out.printf("Leak?: YES = the refined prompt contains expected test value(s) that the original did not "
+                + "(trivial values 0, 1, -1, 100 ignored). Leaking refined prompts: %d/%d (%.2f%%)%n",
+                leaking, refinedCount, percent(leaking, refinedCount));
     }
 
     private String tableBorder(int[] widths) {

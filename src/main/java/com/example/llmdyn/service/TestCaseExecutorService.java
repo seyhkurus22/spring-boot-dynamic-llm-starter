@@ -16,6 +16,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -114,6 +115,69 @@ public class TestCaseExecutorService {
                                           Boolean includeJpaGuidelines,
                                           Boolean refinePrompt,
                                           boolean skipIfNotRefined) throws Exception {
+        return executeTestCase(testCasePath, promptProfile, includeProjectContext, includeJpaGuidelines, refinePrompt,
+                skipIfNotRefined, true);
+    }
+
+    /** @param refineWithTests whether the refinement step is shown the test cases. */
+    public TestCaseResult executeTestCase(Path testCasePath,
+                                          PromptProfile promptProfile,
+                                          boolean includeProjectContext,
+                                          Boolean includeJpaGuidelines,
+                                          Boolean refinePrompt,
+                                          boolean skipIfNotRefined,
+                                          boolean refineWithTests) throws Exception {
+        Function<TestCase, PromptRefinementService.PromptRefinementResult> refiner =
+                promptRefinementService.isEnabled(refinePrompt) ? ambiguityCheckRefiner(refineWithTests) : null;
+        return executeFromFile(testCasePath, promptProfile, includeProjectContext, includeJpaGuidelines,
+                refiner, skipIfNotRefined);
+    }
+
+    /**
+     * Re-runs a test case whose previous run failed, after asking the LLM to refine the prompt using the test
+     * cases and the previous run's actual results. Generation is skipped when the prompt was not refined.
+     *
+     * @param refineWithTests when false, the LLM only learns which methods failed and how, not the test inputs,
+     *                        expected values or actual values.
+     */
+    public TestCaseResult retryWithFeedbackRefinement(Path testCasePath,
+                                                      PromptProfile promptProfile,
+                                                      boolean includeProjectContext,
+                                                      Boolean includeJpaGuidelines,
+                                                      TestCaseResult previousRun,
+                                                      boolean refineWithTests) throws Exception {
+        Function<TestCase, PromptRefinementService.PromptRefinementResult> refiner = testCase ->
+                promptRefinementService.refineWithFeedback(testCase.getPrompt(),
+                        buildRunFeedback(testCase, previousRun, refineWithTests), refineWithTests);
+        return executeFromFile(testCasePath, promptProfile, includeProjectContext, includeJpaGuidelines, refiner, true);
+    }
+
+    /**
+     * Runs a test file with a caller-supplied prompt transformation (refinement, test cases appended, ...).
+     *
+     * @param promptTransform  null to use the original prompt unchanged
+     * @param skipIfNotRefined when true, generation is skipped if the transform did not produce a new prompt
+     */
+    public TestCaseResult executeWithPromptTransform(Path testCasePath,
+                                                     PromptProfile promptProfile,
+                                                     boolean includeProjectContext,
+                                                     Boolean includeJpaGuidelines,
+                                                     Function<TestCase, PromptRefinementService.PromptRefinementResult> promptTransform,
+                                                     boolean skipIfNotRefined) throws Exception {
+        return executeFromFile(testCasePath, promptProfile, includeProjectContext, includeJpaGuidelines,
+                promptTransform, skipIfNotRefined);
+    }
+
+    private Function<TestCase, PromptRefinementService.PromptRefinementResult> ambiguityCheckRefiner(boolean withTests) {
+        return testCase -> promptRefinementService.refineIfAmbiguous(testCase.getPrompt(), testCase.getTests(), withTests);
+    }
+
+    private TestCaseResult executeFromFile(Path testCasePath,
+                                           PromptProfile promptProfile,
+                                           boolean includeProjectContext,
+                                           Boolean includeJpaGuidelines,
+                                           Function<TestCase, PromptRefinementService.PromptRefinementResult> refiner,
+                                           boolean skipIfNotRefined) throws Exception {
 
         // Optional per-test isolation. Batch run-all can disable this and reset once before starting.
         if (clearBeforeEachTestCase) {
@@ -135,7 +199,7 @@ public class TestCaseExecutorService {
                     : testCase.getIncludeJpaGuidelines();               // Use YAML default
 
             return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, effectiveIncludeJpaGuidelines,
-                    refinePrompt, skipIfNotRefined);
+                    refiner, skipIfNotRefined);
         }
     }
 
@@ -190,6 +254,17 @@ public class TestCaseExecutorService {
                                           Boolean includeJpaGuidelines,
                                           Boolean refinePrompt,
                                           boolean skipIfNotRefined) {
+        return executeTestCase(testCase, promptProfile, includeProjectContext, runLabel, includeJpaGuidelines,
+                promptRefinementService.isEnabled(refinePrompt) ? ambiguityCheckRefiner(true) : null, skipIfNotRefined);
+    }
+
+    private TestCaseResult executeTestCase(TestCase testCase,
+                                           PromptProfile promptProfile,
+                                           boolean includeProjectContext,
+                                           String runLabel,
+                                           Boolean includeJpaGuidelines,
+                                           Function<TestCase, PromptRefinementService.PromptRefinementResult> refiner,
+                                           boolean skipIfNotRefined) {
         TestCaseResult result = new TestCaseResult(testCase.getFullClassName(), testCase.getPrompt());
         String generatedSourceSnapshot = null;
         codeGenerationService.clearLastGeneratedSource();
@@ -197,9 +272,12 @@ public class TestCaseExecutorService {
         // Optional ambiguity check + prompt rewrite. Off unless requested per run or enabled in config,
         // so before/after comparisons only differ by this one step.
         String effectivePrompt = testCase.getPrompt();
-        if (promptRefinementService.isEnabled(refinePrompt)) {
-            PromptRefinementService.PromptRefinementResult refinement =
-                    promptRefinementService.refineIfAmbiguous(testCase.getPrompt(), testCase.getTests());
+        if (refiner != null) {
+            PromptRefinementService.PromptRefinementResult refinement = refiner.apply(testCase);
+            if (refinement.isRefined() && !refinement.isTestsAppended()) {
+                refinement.setLeakedValues(PromptLeakDetector.findLeakedValues(
+                        testCase.getPrompt(), refinement.getRefinedPrompt(), testCase.getTests()));
+            }
             result.setPromptRefinement(refinement);
             effectivePrompt = refinement.effectivePrompt();
             System.out.println(refinement.toConsoleReport(testCase.getFullClassName()));
@@ -354,6 +432,60 @@ public class TestCaseExecutorService {
         }
 
         return result;
+    }
+
+    private static final int FEEDBACK_ERROR_CHARS = 600;
+
+    /**
+     * Renders each test case next to what the previous run's generated code did with it. Scenario results are
+     * recorded in test order, so they are paired by position; when generation or compilation failed before any
+     * test ran, the error is reported once below the test list. Without tests, only the method name and the
+     * kind of failure (wrong value / error message) are given: no inputs, expected or actual values.
+     */
+    private String buildRunFeedback(TestCase testCase, TestCaseResult previousRun, boolean includeTests) {
+        List<TestCase.TestScenario> tests = testCase.getTests() != null ? testCase.getTests() : List.of();
+        List<ScenarioResult> scenarios = previousRun != null ? previousRun.getScenarioResults() : List.of();
+        boolean paired = scenarios.size() == tests.size();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < tests.size(); i++) {
+            TestCase.TestScenario test = tests.get(i);
+            sb.append(i + 1).append(". method=").append(test.getMethodName());
+            if (includeTests) {
+                sb.append(", args=").append(toJsonSafe(test.getArgs()))
+                        .append(", expected=").append(toJsonSafe(test.getExpectedResult()));
+            }
+            if (paired) {
+                ScenarioResult scenario = scenarios.get(i);
+                if (scenario.isSuccess()) {
+                    sb.append(" -> PASSED");
+                } else if (scenario.getTestResult() != null) {
+                    sb.append(includeTests
+                            ? " -> FAILED, actual=" + toJsonSafe(scenario.getTestResult().getActualResult())
+                            : " -> FAILED (returned a different value than intended)");
+                } else {
+                    sb.append(" -> ERROR: ").append(abbreviate(scenario.getError()));
+                }
+            }
+            sb.append('\n');
+        }
+        if (!paired) {
+            for (ScenarioResult scenario : scenarios) {
+                if (!scenario.isSuccess()) {
+                    sb.append("Run error (").append(scenario.getMethodName()).append("): ")
+                            .append(abbreviate(scenario.getError())).append('\n');
+                    break;
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private String abbreviate(String text) {
+        if (text == null) {
+            return "(no message)";
+        }
+        String oneLine = text.replaceAll("\\s+", " ").trim();
+        return oneLine.length() <= FEEDBACK_ERROR_CHARS ? oneLine : oneLine.substring(0, FEEDBACK_ERROR_CHARS) + "...";
     }
 
     private String deriveRunLabel(TestCase testCase) {
