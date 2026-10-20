@@ -28,6 +28,9 @@ public class DeepSeekService implements LLMService {
     @Value("${llm.providers.deepseek.temperature:0.1}")
     private double temperature;
 
+    @Value("${llm.providers.deepseek.timeout-seconds:30}")
+    private long timeoutSeconds;
+
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
@@ -59,7 +62,7 @@ public class DeepSeekService implements LLMService {
                 .uri(URI.create(deepseekBaseUrl + "/v1/chat/completions"))
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + apiKey)
-                .timeout(Duration.ofSeconds(30))
+                .timeout(Duration.ofSeconds(timeoutSeconds))
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
                 .build();
 
