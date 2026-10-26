@@ -1,7 +1,7 @@
 llm:
   api:
     key: PUT_YOUR_API_KEY_HERE
-  provider: deepseek
+  provider: chatgpt
   default-provider: ollama
   providers:
     ollama:
@@ -12,8 +12,7 @@ llm:
     openai:
       api-key: ${OPENAI_API_KEY}
       base-url: https://api.openai.com/v1
-      model: gpt-4
-      temperature: 0.1
+      model: gpt-6.1-sol
     gemini:
       api-key: ${GEMINI_API_KEY}
       base-url: https://generativelanguage.googleapis.com/v1beta

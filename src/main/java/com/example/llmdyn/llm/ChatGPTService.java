@@ -21,11 +21,12 @@ public class ChatGPTService implements LLMService {
     @Value("${llm.providers.openai.base-url:https://api.openai.com/v1}")
     private String openaiBaseUrl;
 
-    @Value("${llm.providers.openai.model:gpt-4}")
+    @Value("${llm.providers.openai.model:gpt-6.1-sol}")
     private String model;
 
-    @Value("${llm.providers.openai.temperature:0.1}")
-    private double temperature;
+    // Reasoning models (e.g. gpt-6.1-sol) reject a non-default temperature, so it is only sent when configured
+    @Value("${llm.providers.openai.temperature:#{null}}")
+    private Double temperature;
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -40,7 +41,9 @@ public class ChatGPTService implements LLMService {
 
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("model", model);
-        payload.put("temperature", temperature);
+        if (temperature != null) {
+            payload.put("temperature", temperature);
+        }
 
         ArrayNode messages = payload.putArray("messages");
 
