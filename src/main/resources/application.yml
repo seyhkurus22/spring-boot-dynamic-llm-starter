@@ -1,7 +1,7 @@
 llm:
   api:
     key: PUT_YOUR_API_KEY_HERE
-  provider: chatgpt
+  provider: claude
   default-provider: ollama
   providers:
     ollama:
@@ -21,16 +21,18 @@ llm:
     deepseek:
       api-key: ${DEEPSEEK_API_KEY}
       base-url: https://api.deepseek.com
-      model: deepseek-reasoner
+      #model: deepseek-reasoner
+      model: deepseek-chat
       timeout-seconds: 300
       temperature: 0.1
       max-tokens: 4096
     claude:
       api-key: ${ANTHROPIC_API_KEY}
       base-url: https://api.anthropic.com/v1
-      model: claude-sonnet-4-6
-      temperature: 0.1
-      max-tokens: 8096
+      model: claude-sonnet-5-5
+      max-tokens: 16000
+      timeout-seconds: 300
+      # effort: medium   # optional: low | medium | high | xhigh | max (model default is high)
 
 dynamic:
   compile:
@@ -60,6 +62,8 @@ spring:
 testcases:
   root-dir: src/main/resources/test-cases
   dir: src/main/resources/test-cases
+  # Each /api/test-runner/run-all call saves its full console output here as a timestamped .txt file
+  run-log-dir: research-results/run-logs
   cleanup:
     drop-all-before-run-all: true
     clear-before-each-case: true
