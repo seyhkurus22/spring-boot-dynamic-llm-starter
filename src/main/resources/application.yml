@@ -32,7 +32,7 @@ llm:
       model: claude-sonnet-5-5
       max-tokens: 16000
       timeout-seconds: 300
-      # effort: medium   # optional: low | medium | high | xhigh | max (model default is high)
+      effort: medium   # optional: low | medium | high | xhigh | max (model default is high)
 
 dynamic:
   compile:
